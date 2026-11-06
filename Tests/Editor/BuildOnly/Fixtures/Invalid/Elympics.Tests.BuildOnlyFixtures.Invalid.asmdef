@@ -1,0 +1,22 @@
+{
+    "name": "Elympics.Tests.BuildOnlyFixtures.Invalid",
+    "rootNamespace": "Elympics.Tests.BuildOnlyFixtures.Invalid",
+    "references": [
+        "Elympics",
+        "Elympics.Tests.BuildOnlyFixtures",
+        "Elympics.Tests.BuildOnlyFixtures.NoElympics"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

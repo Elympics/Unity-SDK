@@ -140,6 +140,18 @@ Important, non-obvious knowledge about this package. Use this file as your memor
 - **Example:** on 2026-10-30, `--include …/Runtime/Util/Parameters` exited 0 while CI's `verify-formatting` failed twice on files in that folder (IDE0059, IDE0005); `…/Parameters/` exited 2. On MR !612 (2026-11-02), with the package in a sibling dir, a file flagged 19 times by the whole-csproj run gave no warnings with any `--include` form (relative, absolute, `folder/`, glob).
 - **Time scope:** If `dotnet format` starts failing on an `--include` that matches nothing, remove this.
 
+### IDE0010 fails CI on switch statements over enums, even with a default arm
+- **Rule:** for a `switch` statement over an enum (or a Cecil `Code`), list every case or add a `default:` arm, and prefer a switch expression (its IDE0072 is only a suggestion) or an `if` chain. A `switch` statement with no `default:` is flagged too.
+- **Reason:** `.editorconfig` raises IDE0010 to a warning, so `--severity warn` fails `verify-formatting`, and the compiler says nothing.
+- **Example:** on 2026-11-06, seven IDE0010 warnings in the build-only weaver (`switch (instruction.OpCode.Code)` with `default: return false;`, and `switch (type.MetadataType)`) became switch expressions.
+- **Time scope:** If `.editorconfig` lowers IDE0010 below warning, remove this.
+
+### Unity's NUnit has no Has.One
+- **Rule:** write `Has.Exactly(1).Matches(...)` / `Has.Exactly(1).EqualTo(...)`, not `Has.One`.
+- **Reason:** the Test Framework ships NUnit 3.5-based `nunit.framework`, which predates `Has.One`; it fails with CS0117 in Unity only.
+- **Example:** nine `Has.One` asserts in `Tests/Editor/BuildOnly/` failed to compile on 2026-11-06.
+- **Time scope:** If `com.unity.test-framework` moves to an NUnit with `Has.One`, remove this.
+
 ### Compile and test evidence
 - **Rule:** compile with the redirected `dotnet build` from the host project dir (see CLAUDE.md), never a plain one. For tests:
   - Drive the running Editor with the Unity CLI (`unity command`; this package depends on `com.unity.pipeline`). See "Driving the Editor through the pipeline CLI".

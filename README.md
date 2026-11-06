@@ -27,3 +27,10 @@ Simply add this package in Unity (using Unity Package Manager and git) with `htt
 The idea behind parallel simulation execution is available [here](https://elympics.medium.com/elympics-multiplayer-services-how-it-works-3205bff2b2ff)
 
 Find out more in our official documentation: https://docs.elympics.cc/.
+
+## Keeping server code out of client builds
+
+`[ElympicsServerBuildOnly]` and `[ElympicsClientBuildOnly]` strip the code of marked methods and types from the other
+side's player builds. **Stripped methods still exist and return `default`, the attributes are not a role check (keep
+your `Elympics.IsServer` guards), and fields and serialized data are not stripped.** Read
+[Build-only code stripping](Documentation~/BuildOnlyStripping.md) before you use them.

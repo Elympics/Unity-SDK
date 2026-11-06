@@ -19,6 +19,21 @@ namespace Elympics
         private const string StubResultDescription = "returns default (null/0/false, a completed Task, and null for an IEnumerator, so a coroutine "
             + "or foreach over it throws; out parameters default)";
 
+        // The Editor's post-build scan reads these from the built assembly, so it judges the build by the defines the weaver saw.
+        internal const bool CompiledForServer =
+#if UNITY_SERVER
+            true;
+#else
+            false;
+#endif
+
+        internal const bool CompiledToKeepServerBuildOnlyCode =
+#if ELYMPICS_KEEP_SERVER_BUILD_ONLY_CODE
+            true;
+#else
+            false;
+#endif
+
         public static void ReportStrippedMethodCall(ref bool reported, string method, bool serverBuildOnly, bool asError)
         {
             if (reported)

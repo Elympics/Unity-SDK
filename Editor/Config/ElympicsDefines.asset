@@ -41,3 +41,6 @@ MonoBehaviour:
   - name: ELYMPICS_DISABLE_PHYSICS2D_SCENE_CHECK
     description: "Editor only. Stops the automatic check that reports scenes using 2D physics without an Elympics 2D physics simulator, in builds and in Play Mode. The \"Add 2D Physics Simulator\" menu item keeps working; without the simulator, 2D physics runs on Unity's timer instead of Elympics ticks."
     buildTargets: []
+  - name: ELYMPICS_KEEP_SERVER_BUILD_ONLY_CODE
+    description: "Keeps [ElympicsServerBuildOnly] code in client players, so they can run single-player and half-remote server matches (without it, client players with stripped server code reject those launches with UnsupportedMode). The server code then ships in the client build and can be decompiled. Leave it off in release builds."
+    buildTargets: []

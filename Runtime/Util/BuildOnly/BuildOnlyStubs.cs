@@ -1,6 +1,5 @@
 #nullable enable
 
-using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Reflection;
@@ -17,14 +16,17 @@ namespace Elympics
         internal const string ServerCodeStrippedMessage = "this client build has [ElympicsServerBuildOnly] code stripped, so it can't run the server simulation. "
             + "Define ELYMPICS_KEEP_SERVER_BUILD_ONLY_CODE to keep that code; the server code then ships in this build. " + DocsHint;
 
+        private const string StubResultDescription = "returns default (null/0/false, a completed Task, and null for an IEnumerator, so a coroutine "
+            + "or foreach over it throws; out parameters default)";
+
         public static void ReportStrippedMethodCall(ref bool reported, string method, bool serverBuildOnly, bool asError)
         {
             if (reported)
                 return;
             reported = true;
             var (attribute, build, guard) = DescribeMark(serverBuildOnly);
-            Log($"{method} is {attribute}, so its body was stripped from this {build} build. It ran as a stub that does nothing and returns default "
-                + $"(null/0/false; out parameters default). {attribute} is not a role check: guard the call with {guard}. {DocsHint}", asError);
+            Log($"{method} is {attribute}, so its body was stripped from this {build} build. It ran as a stub that does nothing and "
+                + $"{StubResultDescription}. {attribute} is not a role check: guard the call with {guard}. {DocsHint}", asError);
         }
 
         public static void ReportStrippedTypeUse(ref bool reported, string type, bool serverBuildOnly, bool asError)
@@ -34,7 +36,7 @@ namespace Elympics
             reported = true;
             var (attribute, build, guard) = DescribeMark(serverBuildOnly);
             Log($"{type} is {attribute}, so all its code was stripped from this {build} build, but it was still created or accessed. "
-                + $"Its methods do nothing and return default (null/0/false; out parameters default). {attribute} is not a role check: "
+                + $"Each of its methods does nothing and {StubResultDescription}. {attribute} is not a role check: "
                 + $"create the type only under {guard} and never place it in a scene or prefab. {DocsHint}", asError);
         }
 
@@ -55,17 +57,12 @@ namespace Elympics
         private static bool? isServerBuildOnlyCodeStripped;
 #endif
 
-        internal static bool IsServerBuildOnlyCodeStripped
-        {
-            get
-            {
+        internal static bool IsServerBuildOnlyCodeStripped =>
 #if UNITY_EDITOR || UNITY_SERVER || ELYMPICS_KEEP_SERVER_BUILD_ONLY_CODE
-                return false;
+            false;
 #else
-                return isServerBuildOnlyCodeStripped ??= HasServerBuildOnlyStrippedMarker(AppDomain.CurrentDomain.GetAssemblies());
+            isServerBuildOnlyCodeStripped ??= HasServerBuildOnlyStrippedMarker(System.AppDomain.CurrentDomain.GetAssemblies());
 #endif
-            }
-        }
 
         internal static bool HasServerBuildOnlyStrippedMarker(IEnumerable<Assembly> assemblies)
         {

@@ -56,7 +56,8 @@ reward rolls, validation), so they can't be decompiled from it. A server build d
 ## What you can mark
 
 - **A method, property or event**: its body (both accessors) is stripped. Constructors and fields can't be marked:
-  mark the type instead.
+  mark the type instead. An auto-property initializer (`{ get; } = ...`) or a field-like event initializer runs in
+  the type's constructor, so its data and lambdas ship unless the whole type is marked.
 - **A class, struct or interface**: every member with code is stripped, nested types included. Fields are kept as
   declarations (see warning 3).
 
@@ -76,7 +77,7 @@ reward rolls, validation), so they can't be decompiled from it. A server build d
 | `async` method | Skips the whole body, every `await` included, and returns as above. |
 | Property | The getter returns `default`; the setter does nothing. |
 | Event | `add` and `remove` do nothing: handlers are never subscribed, so they never run. |
-| Constructor of a marked class | Calls only the base constructor. **Field initializers don't run**, so every non-serialized field stays `default`. |
+| Constructor of a marked class | Calls only the base constructor. **Field initializers don't run**, so every non-serialized field stays `default`. The base or `this` constructor gets the constructor's own parameters if that's all it was passed, and `default` arguments otherwise, so a base constructor that checks its arguments throws. |
 | Constructor of a marked struct | Zeroes the struct. |
 | Static constructor of a marked type | Does nothing: static fields stay `default`. |
 | Lambdas, local functions, `async` and iterator state machines inside a stripped body | Stripped too. |
@@ -177,8 +178,9 @@ Don't define it for builds whose server code you want to protect. It doesn't cha
 ## Build errors and warnings
 
 The weaver runs only when you build a player, not when the Editor compiles. A client build checks the
-`[ElympicsServerBuildOnly]` rules, a server build checks the `[ElympicsClientBuildOnly]` rules, and every build checks
-for conflicting marks. Build both kinds before you release.
+`[ElympicsServerBuildOnly]` rules, a server build checks the `[ElympicsClientBuildOnly]` rules, and both check for
+conflicting marks. A client build with `ELYMPICS_KEEP_SERVER_BUILD_ONLY_CODE` checks nothing. Build both kinds before
+you release.
 
 These **errors** fail the build:
 
@@ -215,7 +217,8 @@ After the weaver, the Elympics post-build check reads the built assemblies:
   separately. It does this on cached builds too.
 - It writes the same list to `Logs/ElympicsBuildOnlyStripping-<platform>-<client|server>.txt` in your project. The
   list never goes into the build output folder: it's a map of what was hidden.
-- A build with nothing marked logs nothing.
+- A build with nothing marked logs nothing to the console unless `ELYMPICS_KEEP_SERVER_BUILD_ONLY_CODE` is defined. It
+  still writes the `Logs/` file.
 
 ## Known limitations
 

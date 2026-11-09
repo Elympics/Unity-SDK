@@ -28,7 +28,8 @@ namespace Elympics.Editor.Weaving.BuildOnly
         /// <summary>Types the walk needed but couldn't resolve. A mark on them, or on their members, would be missed.</summary>
         public IReadOnlyList<UnresolvedReference> Unresolved => _unresolved;
 
-        /// <summary>Overrides and interface implementations that can't be linked safely; a problem only when its marked method is stripped.</summary>
+        /// <summary>Overrides and interface implementations that can't be linked safely; a problem only when its marked method is stripped.
+        /// Checking a problem can add problems of referenced assemblies, so iterate it by index.</summary>
         public IReadOnlyList<LinkProblem> LinkProblems => _linkProblems;
 
         /// <summary>
@@ -46,8 +47,8 @@ namespace Elympics.Editor.Weaving.BuildOnly
                     if (marks.GetMethodMark(method).Sides.Has(strippedSide))
                         return true;
             }
-            foreach (var problem in marks.LinkProblems)
-                if (marks.IsActiveLinkProblem(problem, module, strippedSide))
+            for (var i = 0; i < marks.LinkProblems.Count; i++)
+                if (marks.IsActiveLinkProblem(marks.LinkProblems[i], module, strippedSide))
                     return true;
             return false;
         }

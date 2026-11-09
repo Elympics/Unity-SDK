@@ -178,6 +178,23 @@ namespace Elympics.Tests.BuildOnlyFixtures
         public void Keep() => FixtureLog.Use("ELYMPICS_KEEP:method-marked");
     }
 
+    public interface IUnmarkedLogic
+    {
+        void Other();
+    }
+
+    public class UnmarkedLogicBase : IUnmarkedLogic
+    {
+        public void Other() => FixtureLog.Use("ELYMPICS_KEEP:unmarked-logic-base");
+    }
+
+    /// <summary>Re-implements <see cref="IUnmarkedLogic"/> through its base class, so its interface map records a base-class implementation.</summary>
+    public class MarkedRunBase : UnmarkedLogicBase, IUnmarkedLogic
+    {
+        [ElympicsServerBuildOnly]
+        public virtual void Run() => FixtureLog.Use("ELYMPICS_CANARY_SERVER:marked-run-base");
+    }
+
     public class ExplicitMethodMarkedLogic : IMethodMarkedLogic
     {
         void IMethodMarkedLogic.Run() => FixtureLog.Use("ELYMPICS_CANARY_SERVER:explicit");

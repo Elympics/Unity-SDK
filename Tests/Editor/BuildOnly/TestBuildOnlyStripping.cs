@@ -246,6 +246,7 @@ namespace Elympics.Editor.Tests.BuildOnly
             Assert.That(result.Modified, Is.False);
             Assert.That(fixture.Logger.Errors, Has.Exactly(1).Contains($"{LinkOnlyAssembly}.Spawner implements {MainAssembly}.IMethodMarkedLogic.Run, which is {ServerAttribute}, "
                 + $"with {LinkOnlyAssembly}.SpawnerBase.Run, inherited from a base class."));
+            Assert.That(fixture.Logger.Errors, Has.None.Contains("MarkedBaseSpawner"));
         }
 
         private const string Invalid = InvalidAssembly + ".";

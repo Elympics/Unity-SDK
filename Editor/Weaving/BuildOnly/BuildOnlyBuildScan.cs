@@ -121,10 +121,13 @@ namespace Elympics.Editor.Weaving.BuildOnly
             foreach (var target in collection.Targets)
                 if (!BuildOnlyStubEmitter.IsStubShaped(target))
                     Failures.Add($"{BuildOnlyNames.GetMethodName(target)} is {attribute}, but its body ships in this {BuildName} build: the Elympics weaver didn't stub it.");
-            foreach (var problem in marks.LinkProblems)
+            for (var i = 0; i < marks.LinkProblems.Count; i++)
+            {
+                var problem = marks.LinkProblems[i];
                 if (marks.IsActiveLinkProblem(problem, module, side))
                     Failures.Add($"{BuildOnlyNames.GetTypeName(problem.Type)}: the Elympics weaver should have reported a {problem.Kind} problem with "
                         + $"{BuildOnlyNames.GetMethodName(problem.MarkedMethod)}, which is {attribute}, and failed the build.");
+            }
         }
 
         public string FormatReport()

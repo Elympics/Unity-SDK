@@ -260,8 +260,9 @@ namespace Elympics.Editor.Weaving.BuildOnly
 
             private void ValidateLinkProblems()
             {
-                foreach (var problem in _marks.LinkProblems)
+                for (var i = 0; i < _marks.LinkProblems.Count; i++)
                 {
+                    var problem = _marks.LinkProblems[i];
                     if (!_marks.IsActiveLinkProblem(problem, _module, _side))
                         continue;
                     var typeName = BuildOnlyNames.GetTypeName(problem.Type);

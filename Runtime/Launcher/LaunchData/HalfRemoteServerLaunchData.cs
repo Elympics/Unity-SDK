@@ -52,7 +52,7 @@ namespace Elympics
         {
             if (!platform.CanListen)
                 return Fail(ElympicsLaunchErrorCode.UnsupportedMode, $"{ModeName} is not supported: {ElympicsLaunchPlatform.CannotListenMessage}.", out failure);
-            if (BuildOnlyStubs.IsServerBuildOnlyCodeStripped)
+            if (!platform.HasServerBuildOnlyCode)
                 return Fail(ElympicsLaunchErrorCode.UnsupportedMode, $"{ModeName} is not supported: {BuildOnlyStubs.ServerCodeStrippedMessage}", out failure);
             if (Protocols is { } protocols && (protocols == 0 || (protocols & ~ElympicsHalfRemoteProtocols.Both) != 0))
                 return Fail(ElympicsLaunchErrorCode.InvalidPayload, $"{nameof(Protocols)} must be {nameof(ElympicsHalfRemoteProtocols.TcpUdp)}, "

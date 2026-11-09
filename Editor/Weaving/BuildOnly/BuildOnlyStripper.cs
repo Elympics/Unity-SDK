@@ -34,11 +34,15 @@ namespace Elympics.Editor.Weaving.BuildOnly
         private static readonly string ElympicsVarFullName = typeof(ElympicsVar).FullName!;
 
         /// <summary>The side a player build compiled with <paramref name="defines"/> strips; <c>null</c> when the opt-out define keeps the server code of a client build.</summary>
-        public static BuildOnlySides? GetStrippedSide(IReadOnlyCollection<string> defines)
+        public static BuildOnlySides? GetStrippedSide(IReadOnlyCollection<string> defines) =>
+            GetStrippedSide(defines.Contains(ServerDefine), defines.Contains(KeepServerCodeDefine));
+
+        /// <summary>The side a player build strips; <c>null</c> when <paramref name="keepServerCode"/> keeps the server code of a client build.</summary>
+        public static BuildOnlySides? GetStrippedSide(bool serverBuild, bool keepServerCode)
         {
-            if (defines.Contains(ServerDefine))
+            if (serverBuild)
                 return BuildOnlySides.Client;
-            return defines.Contains(KeepServerCodeDefine) ? null : BuildOnlySides.Server;
+            return keepServerCode ? null : BuildOnlySides.Server;
         }
 
         /// <summary>Strips <paramref name="module"/> of a player build compiled with <paramref name="defines"/>; <c>null</c> when there is nothing to do.</summary>
@@ -88,7 +92,7 @@ namespace Elympics.Editor.Weaving.BuildOnly
             return fields;
         }
 
-        /// <summary>D8: blobs that only stubbed bodies used would still ship their data. The compiler shares blobs, so zero only those nothing else references.</summary>
+        /// <summary>Blobs that only stubbed bodies used would still ship their data. The compiler shares blobs, so zero only those nothing else references.</summary>
         private static void ZeroOrphanedRvaFields(ModuleDefinition module, HashSet<FieldDefinition> candidates)
         {
             if (candidates.Count == 0)
@@ -190,7 +194,6 @@ namespace Elympics.Editor.Weaving.BuildOnly
                 }
             }
 
-            /// <summary>D4/D10: a class-marked type exists in one kind of build only, so it can't take part in the snapshot.</summary>
             private void ValidateElympicsVars()
             {
                 foreach (var type in _module.GetTypes())

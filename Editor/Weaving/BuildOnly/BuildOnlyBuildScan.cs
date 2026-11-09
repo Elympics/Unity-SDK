@@ -17,9 +17,9 @@ namespace Elympics.Editor.Weaving.BuildOnly
         private const string RuntimeAssemblyName = "Elympics";
         private static readonly string StubsTypeFullName = typeof(BuildOnlyStubs).FullName!;
 
-        private BuildOnlyBuildScan(bool serverBuild, BuildOnlySides? strippedSide) => (ServerBuild, StrippedSide) = (serverBuild, strippedSide);
+        private BuildOnlyBuildScan(BuildOnlySides? strippedSide) => StrippedSide = strippedSide;
 
-        public bool ServerBuild { get; }
+        public bool ServerBuild => StrippedSide == BuildOnlySides.Client;
         /// <summary>The side this build strips; <c>null</c> when <c>ELYMPICS_KEEP_SERVER_BUILD_ONLY_CODE</c> keeps the server code of a client build.</summary>
         public BuildOnlySides? StrippedSide { get; }
         public List<string> StrippedTypes { get; } = new();
@@ -33,7 +33,7 @@ namespace Elympics.Editor.Weaving.BuildOnly
 
         /// <param name="managedDirectory">The folder that holds the build's script, engine and BCL assemblies.</param>
         /// <param name="assemblyNames">The names of the build's user and package script assemblies.</param>
-        /// <returns><c>null</c> when the build has no Elympics assembly, so nothing in it can be marked.</returns>
+        /// <returns><c>null</c> when the build has no Elympics assembly, so nothing in it can be marked, or when that assembly has no build constants and nothing is marked.</returns>
         /// <exception cref="InvalidOperationException">The Elympics assembly has no build constants, but some assembly is marked.</exception>
         public static BuildOnlyBuildScan? Run(string managedDirectory, IEnumerable<string> assemblyNames)
         {
@@ -45,8 +45,8 @@ namespace Elympics.Editor.Weaving.BuildOnly
                     ? throw new InvalidOperationException($"The built {RuntimeAssemblyName} assembly has no {StubsTypeFullName} build constants, so the kind of build is unknown.")
                     : null;
 
-            var strippedSide = serverBuild ? BuildOnlySides.Client : keepServerCode ? (BuildOnlySides?)null : BuildOnlySides.Server;
-            var scan = new BuildOnlyBuildScan(serverBuild, strippedSide);
+            var strippedSide = BuildOnlyStripper.GetStrippedSide(serverBuild, keepServerCode);
+            var scan = new BuildOnlyBuildScan(strippedSide);
             if (strippedSide is not { } side)
                 return scan;
 

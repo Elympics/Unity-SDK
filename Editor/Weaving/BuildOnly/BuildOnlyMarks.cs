@@ -14,8 +14,8 @@ namespace Elympics.Editor.Weaving.BuildOnly
     /// </summary>
     internal sealed class BuildOnlyMarks
     {
-        internal const string ServerAttributeFullName = "Elympics.ElympicsServerBuildOnlyAttribute";
-        internal const string ClientAttributeFullName = "Elympics.ElympicsClientBuildOnlyAttribute";
+        private static readonly string ServerAttributeFullName = typeof(ElympicsServerBuildOnlyAttribute).FullName!;
+        private static readonly string ClientAttributeFullName = typeof(ElympicsClientBuildOnlyAttribute).FullName!;
 
         private readonly Dictionary<TypeDefinition, TypeMark> _typeMarks = new();
         private readonly Dictionary<MethodDefinition, MethodMark> _methodMarks = new();

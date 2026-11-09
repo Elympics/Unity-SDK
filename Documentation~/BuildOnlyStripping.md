@@ -172,7 +172,8 @@ code stripped, `SinglePlayerLaunchData` and `HalfRemoteServerLaunchData` launche
 `ElympicsLaunchErrorCode.UnsupportedMode`.** A client build without marks launches them as before.
 
 `SnapshotReplayLaunchData` launches still work in such a build: a replay applies the recorded snapshots and doesn't run
-`ElympicsUpdate`. It does call `IServerHandlerGuid.OnServerInit`, which does nothing there if it's stripped.
+`ElympicsUpdate`. It does call `IServerHandlerGuid.OnServerInit`. If that's stripped, its stub does nothing and logs
+(an error in development builds, see [What a stub does](#what-a-stub-does)).
 
 If a client build must run these modes, define `ELYMPICS_KEEP_SERVER_BUILD_ONLY_CODE` (Project Settings > Elympics).
 That build keeps all `[ElympicsServerBuildOnly]` code, so **the server code ships in it and can be decompiled**.

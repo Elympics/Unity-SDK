@@ -76,7 +76,7 @@ namespace Elympics
 #if UNITY_EDITOR || UNITY_SERVER || ELYMPICS_KEEP_SERVER_BUILD_ONLY_CODE
             false;
 #else
-            isServerBuildOnlyCodeStripped ??= HasServerBuildOnlyStrippedMarker(System.AppDomain.CurrentDomain.GetAssemblies());
+            isServerBuildOnlyCodeStripped ??= HasServerBuildOnlyStrippedMarker(LoadedAssemblies.Get());
 #endif
 
         internal static bool HasServerBuildOnlyStrippedMarker(IEnumerable<Assembly> assemblies)

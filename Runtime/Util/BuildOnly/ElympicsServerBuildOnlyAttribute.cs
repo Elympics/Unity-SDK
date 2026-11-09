@@ -5,7 +5,7 @@ namespace Elympics
 {
     /// <summary>
     /// <para><b>WARNING: build-only code stripping, not a role check.</b> In every player build without <c>UNITY_SERVER</c> (clients, WebGL),
-    /// the body of the marked method, or of every member of the marked type, is replaced with a stub.</para>
+    /// unless <c>ELYMPICS_KEEP_SERVER_BUILD_ONLY_CODE</c> is defined, the body of the marked method, or of every member of the marked type, is replaced with a stub.</para>
     /// <para><b>1. A stripped member still exists and is still called.</b> It does nothing and <b>returns <c>default</c></b>
     /// (<c>null</c>, <c>0</c>, <c>false</c>, an empty struct; <c>out</c> parameters are set to <c>default</c>), so the caller keeps running on wrong values.</para>
     /// <para><b>2. It does not replace <c>Elympics.IsServer</c>.</b> Keep guarding server code with <c>IsServer</c>.

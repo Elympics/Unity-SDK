@@ -197,7 +197,7 @@ These **errors** fail the build:
 | A marked interface method is implemented by a method inherited from an unmarked base class, or by a method that only forwards to one | Mark that base method, or implement the method in the derived type. |
 | The weaver can't match an override or interface implementation to a marked method | Mark the method or the type explicitly, as the error says. |
 | A constructor of a marked type calls no base or `this` constructor (only possible in hand-written IL) | Call a base constructor. |
-| A marked body ships unstripped (the post-build check below) | Report it to Elympics. |
+| A marked body ships unstripped (the post-build check below) | Check that the code isn't in a precompiled DLL. Otherwise, report it to Elympics. |
 
 These **warnings** don't fail it:
 
@@ -217,11 +217,11 @@ These **warnings** don't fail it:
 After the weaver, the Elympics post-build check reads the built assemblies:
 
 - It **fails the build** if any marked body would ship unstripped, for example because the weaver didn't run on an
-  assembly, and if it can't tell the kind of build while anything is marked. It checks the same assemblies as the
-  weaver, so marks in the excluded assemblies listed in [What is stripped where](#what-is-stripped-where) aren't
-  checked.
-- It logs one message listing the stripped types and members, with the four warnings on top, and logs each warning
-  separately. It does this on cached builds too.
+  assembly, and if it can't tell the kind of build while anything is marked. It skips the same excluded assemblies as
+  the weaver, listed in [What is stripped where](#what-is-stripped-where), so marks in them aren't checked.
+- It logs one message listing the stripped types and members, headed by the four warnings from the top of this page,
+  and logs each inherited-mark and `extern` warning separately. It does this on cached builds too. The weaver's
+  *"Couldn't resolve"* warnings appear only in builds where the weaver runs.
 - It writes the same list to `Logs/ElympicsBuildOnlyStripping-<platform>-<client|server>.txt` in your project. The
   list never goes into the build output folder: it's a map of what was hidden.
 - A build with nothing marked logs nothing to the console unless `ELYMPICS_KEEP_SERVER_BUILD_ONLY_CODE` is defined. It
@@ -237,5 +237,7 @@ After the weaver, the Elympics post-build check reads the built assemblies:
 - Reflection still finds marked members. Invoking them runs the stub.
 - A stubbed coroutine returns `null`, so `StartCoroutine` throws. Guard coroutine starts with `Elympics.IsServer` /
   `Elympics.IsClient`.
-- `extern` methods are kept (see the warning above).
+- `extern` methods are kept (see [Build errors and warnings](#build-errors-and-warnings)).
+- Only code Unity compiles from source (`Assembly-CSharp`, assembly definitions, source packages) is stripped. A
+  precompiled DLL (a managed plugin) isn't processed, so marks in it strip nothing. Keep build-only code in source.
 - The Editor never strips, so you see stub behaviour only in a player build.

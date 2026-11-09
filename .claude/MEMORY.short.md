@@ -18,7 +18,7 @@ Generated from `MEMORY.md`; don't edit by hand. Details, reasons, examples and t
 
 ## Verification
 - **dotnet format --include:** file paths, `folder/` or a glob; nothing outside the host dir (use the csproj); no match exits 0.
-- **IDE0010 fails CI:** enum switch statements need every case or `default:`; prefer switch expressions.
+- **IDE0010 fails CI:** enum switch statements need every case and `default:`; prefer switch expressions.
 - **Unity's NUnit has no Has.One:** use `Has.Exactly(1)`.
 - **Compile and test evidence:** redirected `dotnet build`; tests via `unity command`, batchmode, or the open Editor.
 - **Generated csprojs follow the build target:** also compile the other side of each platform `#if`.

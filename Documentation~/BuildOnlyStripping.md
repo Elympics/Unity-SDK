@@ -171,6 +171,9 @@ These modes run the server simulation inside a client build. **In a client build
 code stripped, `SinglePlayerLaunchData` and `HalfRemoteServerLaunchData` launches fail with
 `ElympicsLaunchErrorCode.UnsupportedMode`.** A client build without marks launches them as before.
 
+`SnapshotReplayLaunchData` launches still work in such a build: a replay applies the recorded snapshots and doesn't run
+`ElympicsUpdate`. It does call `IServerHandlerGuid.OnServerInit`, which does nothing there if it's stripped.
+
 If a client build must run these modes, define `ELYMPICS_KEEP_SERVER_BUILD_ONLY_CODE` (Project Settings > Elympics).
 That build keeps all `[ElympicsServerBuildOnly]` code, so **the server code ships in it and can be decompiled**.
 Don't define it for builds whose server code you want to protect. It doesn't change `[ElympicsClientBuildOnly]`.
@@ -202,8 +205,11 @@ These **warnings** don't fail it:
 - *"... is an extern method ... with no body to strip, so it ships"*: `extern` and P/Invoke methods hold no C# code,
   so they're kept and their native library still ships. Exclude the library from that kind of build in its plugin
   import settings.
-- *"Couldn't resolve ..."*: the weaver couldn't load an assembly to look for inherited marks. The post-build check
-  still fails the build if this let marked code ship.
+- *"Couldn't resolve ... from assembly ..., which ... needs"*: the weaver couldn't load an assembly to look for
+  inherited marks. The post-build check still fails the build if this let marked code ship.
+- *"Couldn't resolve ..., the type of ..., so Elympics can't check that it isn't an ElympicsVar"*: the weaver couldn't
+  check that field of a marked type against the [no `ElympicsVar` rule](#using-it-correctly), and no later check does.
+  Make sure the field isn't an `ElympicsVar`.
 
 ## The build report
 

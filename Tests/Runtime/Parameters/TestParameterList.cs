@@ -322,6 +322,21 @@ namespace Elympics.Tests
         }
 
         [Test]
+        public void SensitiveParameterValueShouldNotLeakThroughValidationErrorInParsingErrorLog()
+        {
+            const string secretValue = "super-secret-value";
+            var invalidParameter = new FakeParameter(validate: _ => false) { IsSensitive = true };
+            invalidParameter.SetRawValue(secretValue, 2);
+
+            var parameters = new Parameter[] { invalidParameter };
+            var parameterNames = new Dictionary<Parameter, string> { { invalidParameter, "invalid parameter" } };
+
+            LogAssert.Expect(LogType.Exception, new Regex($"(?s)^(?!.*{secretValue}).*value: {Parameter.RedactedValue}"));
+
+            Assert.False(ParameterList.TryParseAllParameters(parameters, parameterNames));
+        }
+
+        [Test]
         public void ListOfValidParametersShouldBeParsedCorrectly()
         {
             const string emptyParameterName = "empty parameter";

@@ -290,9 +290,13 @@ namespace Elympics
                 catch (Exception e)
                 {
                     success = false;
-                    ElympicsLogger.LogException(new ElympicsException("Error parsing the value of application parameter "
+                    var message = "Error parsing the value of application parameter "
                         + $"{names[parameter]}. Source: {parameter.ValueSource}, priority: {parameter.Priority}, "
-                        + $"value: {(parameter.IsSensitive ? Parameter.RedactedValue : parameter.GetRawValue())}", e));
+                        + $"value: {(parameter.IsSensitive ? Parameter.RedactedValue : parameter.GetRawValue())}";
+                    // The validator's or parser's exception may quote the raw value.
+                    ElympicsLogger.LogException(parameter.IsSensitive
+                        ? new ElympicsException($"{message} ({e.GetType().Name})")
+                        : new ElympicsException(message, e));
                 }
 
             return success;

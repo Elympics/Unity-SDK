@@ -400,6 +400,48 @@ namespace Elympics.Tests
             Assert.That(_server.ShouldIgnorePlayerRpc(CreateRpc(sender: 0, sentOnTick: 100)), Is.True);
         }
 
+        [Test]
+        public void PlayerRpcSentAheadOfTheServerIsHeldUntilThePredictedStartIsScheduled()
+        {
+            SetConfigField("startDelayAfterReadySeconds", 0f);
+            SetHumanPlayers(0);
+            _server.RunTick();
+            var startTick = _server.Tick + 3;
+            _server.RpcMessagesToInvoke.Add(CreateRpc(sender: 0, sentOnTick: startTick));
+
+            _server.InvokeQueuedRpcMessages();
+            Assert.That(_server.RpcMessagesToInvoke, Has.Count.EqualTo(1), "The ready message hasn't been processed yet.");
+
+            MarkPlayerReady(0, startTick);
+            _server.RunTick();
+            _server.InvokeQueuedRpcMessages();
+
+            Assert.That(_server.GameStartTick, Is.EqualTo(startTick));
+            Assert.That(_server.RpcMessagesToInvoke, Is.Empty);
+            Assert.That(_server.ShouldIgnorePlayerRpc(CreateRpc(sender: 0, sentOnTick: startTick)), Is.False);
+        }
+
+        [Test]
+        public void PlayerRpcNotAheadOfTheServerIsNotHeldBeforeTheStart()
+        {
+            SetHumanPlayers(0);
+            _server.RunTick();
+            _server.RpcMessagesToInvoke.Add(CreateRpc(sender: 0, sentOnTick: _server.Tick));
+
+            _server.InvokeQueuedRpcMessages();
+
+            Assert.That(_server.RpcMessagesToInvoke, Is.Empty);
+        }
+
+        [Test]
+        public void ServerRpcIsNotHeldBeforeTheStart()
+        {
+            SetHumanPlayers(0);
+            _server.RunTick();
+
+            Assert.That(_server.ShouldHoldPlayerRpc(CreateRpc(sender: -1, sentOnTick: _server.Tick + 3)), Is.False);
+        }
+
         private static ElympicsRpcMessage CreateRpc(int sender, long sentOnTick) => new() { Sender = sender, SentOnTick = sentOnTick };
 
         private void SetHumanPlayers(params int[] playerIndices)

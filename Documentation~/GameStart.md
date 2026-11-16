@@ -50,7 +50,9 @@ a single-player game starts in the tick of the "Play" click.
   clients learn about the start before they predict it.
 - If the last ready message reaches the server too late for that tick, the server starts the game the delay after its
   current tick instead. The client then corrects its prediction like any other: `IGameStartHandler.OnGameStarted` may
-  have run a few ticks early.
+  have run a few ticks early, and the server ignores player-to-server RPCs sent before the actual start.
+- Player-to-server RPCs sent from the predicted start on can reach the server before the ready message is processed.
+  The server holds them until it schedules the start.
 - In local modes, the game starts the delay after `MarkReady()`, without the minimum.
 
 The setting replaced `gameStartDelaySeconds`, whose value isn't carried over: existing game configs start with 0.

@@ -140,7 +140,7 @@ namespace Elympics
             lock (RpcMessagesToInvokeLock)
                 for (var i = RpcMessagesToInvoke.Count - 1; i >= 0; i--)
                 {
-                    if (RpcMessagesToInvoke[i].ExecuteNotBeforeTick > Tick)
+                    if (RpcMessagesToInvoke[i].ExecuteNotBeforeTick > Tick || ShouldHoldPlayerRpc(RpcMessagesToInvoke[i]))
                         continue;
                     _rpcMessagesToInvokeInCurrentTick.Insert(0, RpcMessagesToInvoke[i]);
                     RpcMessagesToInvoke.RemoveAt(i);
@@ -153,6 +153,9 @@ namespace Elympics
         }
 
         internal virtual bool ShouldIgnorePlayerRpc(ElympicsRpcMessage rpcMessage) => false;
+
+        /// <summary>Keeps the RPC queued, because <see cref="ShouldIgnorePlayerRpc"/> can't decide on it yet.</summary>
+        internal virtual bool ShouldHoldPlayerRpc(ElympicsRpcMessage rpcMessage) => false;
 
         internal void SendQueuedRpcMessages()
         {

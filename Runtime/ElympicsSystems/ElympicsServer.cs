@@ -236,6 +236,13 @@ namespace Elympics
             base.OnGameStarted(startTick);
         }
 
+        /// <remarks>
+        /// The last ready player's client predicts the start, so its RPCs from the start tick on can arrive before (or with) its ready message.
+        /// A start scheduled later is after the current tick, so only RPCs sent after it are held: at most the client's prediction lead.
+        /// </remarks>
+        internal override bool ShouldHoldPlayerRpc(ElympicsRpcMessage rpcMessage) =>
+            !IsLocalMode && rpcMessage.Sender >= 0 && !_gameStartTick.HasValue && rpcMessage.SentOnTick > Tick;
+
         internal override bool ShouldIgnorePlayerRpc(ElympicsRpcMessage rpcMessage)
         {
             if (IsGameStartedAt(rpcMessage.SentOnTick))

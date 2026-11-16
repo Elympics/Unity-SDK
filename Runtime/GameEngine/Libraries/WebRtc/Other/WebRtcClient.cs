@@ -195,7 +195,7 @@ namespace Elympics.GameEngine.Libraries.WebRtc
             var offerOp = _peerConnection.CreateOffer(ref options);
             await offerOp;
             var offer = offerOp.Desc;
-            logger.LogInfo("[WebRTC] Created offer\n" + JsonUtility.ToJson((SessionDescription)offer));
+            logger.LogInfo("[WebRTC] Created offer\n" + SdpLogRedaction.Redact(JsonUtility.ToJson((SessionDescription)offer)));
             await _peerConnection.SetLocalDescription(ref offer);
             logger.LogInfo("[WebRTC] Gathering ICE candidates...");
 
@@ -211,7 +211,7 @@ namespace Elympics.GameEngine.Libraries.WebRtc
             var updatedOffer = _peerConnection.LocalDescription;
 
             var offerJson = JsonUtility.ToJson((SessionDescription)updatedOffer);
-            logger.LogInfo("[WebRTC] Offer created\n" + offerJson);
+            logger.LogInfo("[WebRTC] Offer created\n" + SdpLogRedaction.Redact(offerJson));
 
             return offerJson;
         }
@@ -219,7 +219,7 @@ namespace Elympics.GameEngine.Libraries.WebRtc
         public async UniTask OnAnswer(string answerJson)
         {
             var logger = _logger.WithMethodName();
-            logger.LogInfo("[WebRTC] Answer received\n" + answerJson);
+            logger.LogInfo("[WebRTC] Answer received\n" + SdpLogRedaction.Redact(answerJson));
             var answerCustom = JsonUtility.FromJson<SessionDescription>(answerJson);
             var answer = (RTCSessionDescription)answerCustom;
             var asyncOp = _peerConnection.SetRemoteDescription(ref answer);

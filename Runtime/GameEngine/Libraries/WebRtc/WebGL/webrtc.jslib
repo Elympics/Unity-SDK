@@ -61,6 +61,7 @@
  *   instances: {[key: number]: WebRtcClient},
  *   lastId: number,
  *   logToConsole: (message: string) => void,
+ *   redactSdp: (sdp: string) => string,
  *   offerAnnouncingDelay: number,
  *   onChannelOpened: FunctionPointer | null,
  *   onChannelReceived: FunctionPointer | null,
@@ -91,6 +92,8 @@ const LibraryWebRtc = {
         lastId: 0,
 
         logToConsole: (/** @type {string} */ message) => console.log(`[${new Date().toISOString()}] [WebRTC] ${message}`),
+        // Masks the ICE credentials in SDP text, raw or JSON-escaped, before it is logged.
+        redactSdp: (/** @type {string} */ sdp) => sdp.replace(/(a=ice-(?:ufrag|pwd):)[^\r\n\\"]*/g, '$1***'),
 
         offerAnnouncingDelay: 1000,
         /** @type {FunctionPointer | null} */ onChannelOpened: null,
@@ -258,7 +261,7 @@ const LibraryWebRtc = {
 
             this.createOffer = async (/** @type {boolean} */ iceRestart) => {
                 const offer = await this.pc.createOffer({iceRestart});
-                logCallback('createOffer', `Created offer\n${JSON.stringify(offer)}`);
+                logCallback('createOffer', `Created offer\n${webRtcState.redactSdp(JSON.stringify(offer))}`);
                 await this.pc.setLocalDescription(offer);
 
                 /** @type {() => void} */ let resolver = () => {};
@@ -289,7 +292,7 @@ const LibraryWebRtc = {
             this.candidatePairCt = [false];
 
             this.onAnswer = async (/** @type {string} */ answerJson) => {
-                logCallback('onAnswer', `Answer received\n${answerJson}`);
+                logCallback('onAnswer', `Answer received\n${webRtcState.redactSdp(answerJson)}`);
                 const answer = JSON.parse(answerJson);
                 await this.pc.setRemoteDescription(answer);
                 this.candidatePairCt[0] = true;

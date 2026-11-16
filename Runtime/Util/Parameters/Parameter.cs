@@ -20,6 +20,10 @@ namespace Elympics
         public int? ArgumentIndex { get; init; }
         /// <summary>Describes the values that pass validation, for the error message.</summary>
         public string ExpectedFormat { get; init; }
+        /// <summary>The value is a secret, so logs show <see cref="RedactedValue"/> instead.</summary>
+        public bool IsSensitive { get; init; }
+
+        public const string RedactedValue = "<redacted>";
 
         protected bool IsPresent { get; private set; }
         protected string RawValue { get; private set; }

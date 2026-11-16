@@ -291,6 +291,37 @@ namespace Elympics.Tests
         }
 
         [Test]
+        public void SensitiveParameterValueShouldBeRedactedInParsingResultsLog()
+        {
+            const string secretValue = "super-secret-value";
+            var sensitiveParameter = new FakeParameter { IsSensitive = true };
+            sensitiveParameter.SetRawValue(secretValue, 3);
+            sensitiveParameter.ValidateAndParseRawValue();
+
+            var parameters = new Parameter[] { sensitiveParameter };
+            var parameterNames = new Dictionary<Parameter, string> { { sensitiveParameter, "sensitive parameter" } };
+
+            LogAssert.Expect(LogType.Log, new Regex($"(?s)^(?!.*{secretValue}).*sensitive parameter: {Parameter.RedactedValue}"));
+
+            ParameterList.LogResults(parameters, parameterNames);
+        }
+
+        [Test]
+        public void SensitiveParameterValueShouldBeRedactedInParsingErrorLog()
+        {
+            const string secretValue = "super-secret-value";
+            var invalidParameter = new FakeParameterThrowingWhenParsed { IsSensitive = true };
+            invalidParameter.SetRawValue(secretValue, 2);
+
+            var parameters = new Parameter[] { invalidParameter };
+            var parameterNames = new Dictionary<Parameter, string> { { invalidParameter, "invalid parameter" } };
+
+            LogAssert.Expect(LogType.Exception, new Regex($"(?s)^(?!.*{secretValue}).*value: {Parameter.RedactedValue}"));
+
+            Assert.False(ParameterList.TryParseAllParameters(parameters, parameterNames));
+        }
+
+        [Test]
         public void ListOfValidParametersShouldBeParsedCorrectly()
         {
             const string emptyParameterName = "empty parameter";

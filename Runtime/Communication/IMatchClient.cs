@@ -12,7 +12,7 @@ namespace Elympics
         void AddInputToSendBuffer(ElympicsInput input);
         void SendRpcMessageList(ElympicsRpcMessageList rpcMessageList, bool reliable);
         void SendBufferInput(long tick);
-        void SendReady();
+        void SendReady(long tick);
         void SetLastReceivedSnapshot(long tick);
     }
 }

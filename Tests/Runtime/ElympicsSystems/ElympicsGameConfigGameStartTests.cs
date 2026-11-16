@@ -17,31 +17,28 @@ namespace Elympics.Tests
         [TearDown]
         public void TearDown() => Object.DestroyImmediate(_config);
 
-        // Defaults: input lag 2 + snapshot period 1 + prediction limit 25 = 28 ticks, plus the margin of 2 = 30 ticks.
-        [TestCase(1f, 30, 30L, Description = "Seconds and the prediction limit give the same ticks.")]
-        [TestCase(5f, 30, 150L, Description = "The configured delay is longer than the minimum.")]
-        [TestCase(0f, 30, 30L, Description = "No delay is raised to the minimum.")]
-        [TestCase(0.5f, 30, 30L, Description = "A too short delay is raised to the minimum.")]
+        [TestCase(0f, 30, 0L, Description = "No delay.")]
+        [TestCase(1f, 30, 30L, Description = "Seconds are converted to ticks.")]
+        [TestCase(0.5f, 30, 15L, Description = "A delay shorter than the prediction limit is kept.")]
         [TestCase(1.01f, 30, 31L, Description = "Seconds are rounded up to whole ticks.")]
         [TestCase(2f, 60, 120L, Description = "Ticks per second scale the delay.")]
-        public void GameStartDelayTicksIsTheLongerOfConfiguredDelayAndPredictionLimit(float seconds, int ticksPerSecond, long expectedTicks)
+        public void GameStartDelayTicksIsTheConfiguredDelay(float seconds, int ticksPerSecond, long expectedTicks)
         {
-            SetField("gameStartDelaySeconds", seconds);
+            SetField("startDelayAfterReadySeconds", seconds);
             SetField("ticksPerSecond", ticksPerSecond);
 
-            Assert.That(_config.TotalPredictionLimitInTicks + ElympicsGameConfig.GameStartDelayMarginTicks, Is.EqualTo(30));
             Assert.That(_config.GameStartDelayTicks, Is.EqualTo(expectedTicks));
-            Assert.That(_config.GameStartDelaySeconds, Is.EqualTo(expectedTicks * _config.TickDuration).Within(1e-5f));
         }
 
         [Test]
-        public void GameStartDelayTicksFollowsThePredictionLimit()
-        {
-            SetField("gameStartDelaySeconds", 0f);
-            SetField("predictionLimitInTicks", 50);
+        public void StartDelayDefaultsToZero() => Assert.That(_config.GameStartDelayTicks, Is.EqualTo(0L));
 
-            Assert.That(_config.GameStartDelayTicks, Is.EqualTo(_config.TotalPredictionLimitInTicks + ElympicsGameConfig.GameStartDelayMarginTicks));
-            Assert.That(_config.GameStartDelayTicks, Is.EqualTo(55L));
+        [Test]
+        public void StartDelayUnderTheOldSerializedNameIsNotLoaded()
+        {
+            JsonUtility.FromJsonOverwrite("{\"gameStartDelaySeconds\": 1.0}", _config);
+
+            Assert.That(_config.GameStartDelayTicks, Is.EqualTo(0L));
         }
 
         private void SetField(string name, object value) =>

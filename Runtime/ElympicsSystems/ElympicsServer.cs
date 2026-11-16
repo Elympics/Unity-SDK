@@ -49,6 +49,7 @@ namespace Elympics
         private long? _gameStartTick;
         private DateTime? _gameStartUtc;
         private bool _clientsInServerReady;
+        private long? _lastReadyTick;
         private long? _rejoinDeadlineTick;
         private bool _preStartRpcIgnored;
 
@@ -162,17 +163,46 @@ namespace Elympics
             if (_gameStartTick.HasValue || _endGameRequested)
                 return;
 
-            if (_clientsInServerReady || ReadyPlayers.Count == HumanPlayers.Count)
-                ScheduleGameStart();
+            if (_clientsInServerReady)
+                ScheduleGameStart(Tick + Config.GameStartDelayTicks);
+            else if (ReadyPlayers.Count == HumanPlayers.Count)
+                ScheduleGameStart(CalculateStartTickFromLastReady());
             else if (FirstHumanConnectedUtc is { } firstConnectedUtc)
                 EndGameIfReadyTimedOut(firstConnectedUtc);
             else
                 EndGameIfNoPlayerTimedOut();
         }
 
-        private void ScheduleGameStart()
+        /// <summary>
+        /// Counts from the tick of the last ready message, so that its sender can predict the start (see <see cref="LastReadyStartDelayTicks"/>).
+        /// Never earlier than the delay from the current tick, so that a late message doesn't start the game in the past of other clients.
+        /// </summary>
+        private long CalculateStartTickFromLastReady()
         {
-            _gameStartTick = Tick + Config.GameStartDelayTicks;
+            var delay = StartDelayTicks;
+            var earliest = Tick + delay;
+            if (_lastReadyTick is not { } readyTick)
+                return earliest;
+            var requested = readyTick + delay;
+            if (requested < earliest)
+            {
+                _logger.LogInfo($"The last ready message (tick {readyTick}) arrived {Tick - readyTick} ticks late. Starting the game at tick {earliest} instead of {requested}.");
+                return earliest;
+            }
+            return Math.Min(requested, earliest + Config.TotalPredictionLimitInTicks + ElympicsGameConfig.GameStartDelayMarginTicks);
+        }
+
+        /// <summary>With more than one human player, the start must be beyond every client's prediction when it learns about it.</summary>
+        private long StartDelayTicks => HumanPlayers.Count > 1
+            ? Math.Max(Config.GameStartDelayTicks, Config.TotalPredictionLimitInTicks + ElympicsGameConfig.GameStartDelayMarginTicks)
+            : Config.GameStartDelayTicks;
+
+        internal override long? LastReadyStartDelayTicks =>
+            !_gameStartTick.HasValue && !HandlingClientsInServer && !_isReplay && HumanPlayers.Count - ReadyPlayers.Count == 1 ? StartDelayTicks : null;
+
+        private void ScheduleGameStart(long startTick)
+        {
+            _gameStartTick = startTick;
             _logger.LogInfo($"All players are ready. The game starts at tick {_gameStartTick} (current tick: {Tick}).");
         }
 
@@ -236,11 +266,15 @@ namespace Elympics
             return result;
         }
 
-        private void OnPlayerReadyReceived(ElympicsPlayer player) => Enqueue(() =>
+        private void OnPlayerReadyReceived(ElympicsPlayer player, long tick) => Enqueue(() => AddReadyPlayer(player, tick));
+
+        internal void AddReadyPlayer(ElympicsPlayer player, long tick)
         {
-            if (HumanPlayers.Contains(player) && ReadyPlayers.Add(player))
-                _logger.LogInfo($"Player {player} is ready.");
-        });
+            if (!HumanPlayers.Contains(player) || !ReadyPlayers.Add(player))
+                return;
+            _lastReadyTick = tick;
+            _logger.LogInfo($"Player {player} is ready (tick {tick}).");
+        }
 
         private void OnPlayerConnected(ElympicsPlayer player) => Enqueue(() =>
         {

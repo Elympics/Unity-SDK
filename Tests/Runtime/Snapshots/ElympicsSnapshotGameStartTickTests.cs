@@ -97,5 +97,45 @@ namespace Elympics.Tests.Runtime.Snapshots
             state.MergeWithSnapshot(CreateSnapshot(3, null));
             Assert.That(state.GameStartTick, Is.EqualTo(40));
         }
+
+        [TestCase(null)]
+        [TestCase(7L)]
+        public void LastReadyStartDelaySurvivesSerialization(long? delay)
+        {
+            var snapshot = CreateSnapshot(5, null);
+            snapshot.LastReadyStartDelayTicks = delay;
+
+            var bytes = MessagePackSerializer.Serialize<IFromServer>(snapshot);
+            var deserialized = (ElympicsSnapshot)MessagePackSerializer.Deserialize<IFromServer>(bytes);
+
+            Assert.That(deserialized.LastReadyStartDelayTicks, Is.EqualTo(delay));
+        }
+
+        [Test]
+        public void CopiesKeepAndResetClearsLastReadyStartDelay()
+        {
+            var snapshot = CreateSnapshot(5, null);
+            snapshot.LastReadyStartDelayTicks = 7;
+
+            Assert.That(ElympicsSnapshot.CreateDeepCopy(snapshot).LastReadyStartDelayTicks, Is.EqualTo(7));
+            Assert.That(new ElympicsSnapshotWithMetadata(snapshot, DateTime.UtcNow).LastReadyStartDelayTicks, Is.EqualTo(7));
+
+            snapshot.ResetToEmpty();
+            Assert.That(snapshot.LastReadyStartDelayTicks, Is.Null);
+        }
+
+        [Test]
+        public void MergeTakesTheReceivedLastReadyStartDelayEvenWhenNull()
+        {
+            var state = CreateSnapshot(1, null);
+            var withDelay = CreateSnapshot(2, null);
+            withDelay.LastReadyStartDelayTicks = 7;
+
+            state.MergeWithSnapshot(withDelay);
+            Assert.That(state.LastReadyStartDelayTicks, Is.EqualTo(7));
+
+            state.MergeWithSnapshot(CreateSnapshot(3, null));
+            Assert.That(state.LastReadyStartDelayTicks, Is.Null);
+        }
     }
 }

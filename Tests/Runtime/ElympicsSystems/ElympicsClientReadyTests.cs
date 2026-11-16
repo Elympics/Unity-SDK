@@ -1,4 +1,5 @@
 using System;
+using System.Reflection;
 using System.Threading;
 using Elympics.Communication.Models.Public;
 using Elympics.Cysharp.Threading.Tasks;
@@ -15,6 +16,7 @@ namespace Elympics.Tests
     public class ElympicsClientReadyTests
     {
         private const int MaxPlayers = 2;
+        private const long Tick = 40;
 
         private GameObject _clientObject;
         private ElympicsClient _client;
@@ -41,20 +43,21 @@ namespace Elympics.Tests
         [Test]
         public void ReadyIsNotSentUntilMarkReadyIsCalled()
         {
-            _client.SendReadyIfPending();
+            _client.SendReadyIfPending(Tick);
 
             Assert.That(_matchClient.SendReadyCalls, Is.EqualTo(0));
         }
 
         [Test]
-        public void ReadyIsSentOnceAfterMarkReady()
+        public void ReadyIsSentOnceAfterMarkReadyWithTheGivenTick()
         {
             _client.MarkReady();
 
-            _client.SendReadyIfPending();
-            _client.SendReadyIfPending();
+            _client.SendReadyIfPending(Tick);
+            _client.SendReadyIfPending(Tick + 1);
 
             Assert.That(_matchClient.SendReadyCalls, Is.EqualTo(1));
+            Assert.That(_matchClient.LastReadyTick, Is.EqualTo(Tick));
         }
 
         [Test]
@@ -63,19 +66,77 @@ namespace Elympics.Tests
             _client.MarkReady();
             _matchClient.ThrowOnNextSendReady = true;
 
-            _ = Assert.Throws<InvalidOperationException>(_client.SendReadyIfPending);
-            _client.SendReadyIfPending();
-            _client.SendReadyIfPending();
+            _ = Assert.Throws<InvalidOperationException>(() => _client.SendReadyIfPending(Tick));
+            _client.SendReadyIfPending(Tick);
+            _client.SendReadyIfPending(Tick);
 
             Assert.That(_matchClient.SendReadyCalls, Is.EqualTo(2));
         }
 
         [Test]
+        public void StartIsPredictedWhenThisPlayerIsTheLastOneNotReady()
+        {
+            SetServerWorldState(startDelay: 3);
+            _client.MarkReady();
+
+            _client.SendReadyIfPending(Tick);
+
+            Assert.That(_client.GameStartTick, Is.EqualTo(Tick + 3));
+        }
+
+        [Test]
+        public void StartIsNotPredictedWhileOtherPlayersAreNotReady()
+        {
+            _client.MarkReady();
+
+            _client.SendReadyIfPending(Tick);
+
+            Assert.That(_client.GameStartTick, Is.Null);
+        }
+
+        [Test]
+        public void ServerStartTickOverridesThePrediction()
+        {
+            SetServerWorldState(startDelay: 3);
+            _client.MarkReady();
+            _client.SendReadyIfPending(Tick);
+
+            SetServerWorldState(startDelay: null, startTick: Tick + 5);
+
+            Assert.That(_client.GameStartTick, Is.EqualTo(Tick + 5));
+        }
+
+        [Test]
+        public void ReconnectClearsThePredictionAndTheResendDoesNotPredict()
+        {
+            SetServerWorldState(startDelay: 3);
+            _client.MarkReady();
+            _client.SendReadyIfPending(Tick);
+
+            _ = typeof(ElympicsClient).GetMethod("ResetForReconnect", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(_client, null);
+            Assert.That(_client.GameStartTick, Is.Null);
+
+            SetServerWorldState(startDelay: 3);
+            _client.SendReadyIfPending(Tick + 20);
+
+            Assert.That(_matchClient.SendReadyCalls, Is.EqualTo(2));
+            Assert.That(_client.GameStartTick, Is.Null);
+        }
+
+        [Test]
         public void GameStartUtcIsServerOnly() => _ = Assert.Throws<SupportedOnlyByServerException>(() => _ = _client.GameStartUtc);
+
+        private void SetServerWorldState(long? startDelay, long? startTick = null)
+        {
+            var state = (ElympicsSnapshot)typeof(ElympicsClient).GetField("_serverWorldState", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(_client);
+            state.LastReadyStartDelayTicks = startDelay;
+            state.GameStartTick = startTick;
+        }
 
         private class FakeMatchClient : IMatchClient
         {
             public int SendReadyCalls { get; private set; }
+            public long? LastReadyTick { get; private set; }
             public bool ThrowOnNextSendReady { get; set; }
 
 #pragma warning disable CS0067 // The client only subscribes to these.
@@ -84,9 +145,10 @@ namespace Elympics.Tests
             public event Action<ElympicsRpcMessageList> RpcMessageListReceived;
 #pragma warning restore CS0067
 
-            public void SendReady()
+            public void SendReady(long tick)
             {
                 SendReadyCalls++;
+                LastReadyTick = tick;
                 if (!ThrowOnNextSendReady)
                     return;
                 ThrowOnNextSendReady = false;

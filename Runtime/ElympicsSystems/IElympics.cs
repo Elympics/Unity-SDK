@@ -48,7 +48,9 @@ namespace Elympics
         /// Call it on every player client from a player action, such as a "Ready" or "Play" button. Bots are ready automatically.
         /// </summary>
         /// <remarks>
-        /// When all players are ready, the server schedules the game start (<see cref="GameStartTick"/>) a few ticks ahead (see <see cref="ElympicsGameConfig.GameStartDelaySeconds"/>).
+        /// The game starts (<see cref="GameStartTick"/>) the configured start delay after the tick of the last player's call (<see cref="ElympicsGameConfig"/>, "Start delay after ready").
+        /// With more than one human player, the delay is at least the total prediction limit plus 2 ticks.
+        /// A client whose call completes the ready set predicts the start without waiting for the server.
         /// If not all players are ready within <see cref="ElympicsGameConfig.ReadyTimeoutSeconds"/> from the first player connection,
         /// or no player connects within <see cref="ElympicsGameConfig.NoPlayerTimeoutSeconds"/>, the server ends the match with no result.
         /// Inputs for ticks before <see cref="GameStartTick"/>, and player-to-server RPCs sent before it, are ignored.

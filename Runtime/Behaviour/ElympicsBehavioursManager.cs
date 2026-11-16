@@ -220,6 +220,7 @@ namespace Elympics
             {
                 TickStartUtc = _elympics.TickStartUtc,
                 GameStartTick = _elympics.GameStartTick,
+                LastReadyStartDelayTicks = _elympics.LastReadyStartDelayTicks,
             };
 
             //Behaviours should always be added to snapshot in that order, so they remain ordered by ID and other code can use that for optimization

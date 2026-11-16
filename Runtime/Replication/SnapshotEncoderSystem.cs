@@ -47,7 +47,10 @@ namespace Elympics.Replication
                         ? new Dictionary<int, TickToPlayerInput>(fullSnapshot.TickToPlayersInputData)
                         : null,
                     fullSnapshot.GameStartTick
-                );
+                )
+                {
+                    LastReadyStartDelayTicks = fullSnapshot.LastReadyStartDelayTicks,
+                };
 
                 _ = playerSnapshot.TickToPlayersInputData?.Remove((int)player);
 

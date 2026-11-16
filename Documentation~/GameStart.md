@@ -40,8 +40,20 @@ Before the start:
 | `Any` (one) or `All` players leave after the start (`terminateWhenPlayersLeave`) and don't rejoin within `rejoinTimeoutSeconds` (default 0, ending at once) | as `EndGame()` |
 | Players leave with `terminateWhenPlayersLeave` set to `None` | nothing: the game must call `EndGame()` |
 
-`gameStartDelaySeconds` sets how far ahead the start is scheduled once everyone is ready. It's at least the total
-prediction limit plus 2 ticks. `ElympicsGameConfig.GameStartDelaySeconds` returns the effective value.
+## Start delay
+
+The game starts `startDelayAfterReadySeconds` (game config "Start delay after ready", default 0) after the tick in
+which the last player called `MarkReady()`. That player's client predicts the start itself, so with the default delay
+a single-player game starts in the tick of the "Play" click.
+
+- With more than one human player, the delay is at least the total prediction limit plus 2 ticks, so that the other
+  clients learn about the start before they predict it.
+- If the last ready message reaches the server too late for that tick, the server starts the game the delay after its
+  current tick instead. The client then corrects its prediction like any other: `IGameStartHandler.OnGameStarted` may
+  have run a few ticks early.
+- In local modes, the game starts the delay after `MarkReady()`, without the minimum.
+
+The setting replaced `gameStartDelaySeconds`, whose value isn't carried over: existing game configs start with 0.
 
 ## Migrating from `DefaultServerHandler`
 

@@ -33,6 +33,8 @@ namespace Elympics.Tests
             config.maxPlayers = MaxPlayers;
             _updateLoop = new RecordingServerUpdateLoop();
             _server.InitializeInternal(config, null!, behavioursManager, new NullServerPlayerHandler(), null!, _updateLoop);
+            // Keeps the start a few ticks ahead, so that tests can act before it.
+            SetConfigField("startDelayAfterReadySeconds", 1f);
             behavioursManager.InitializeInternal(_server, MaxPlayers);
             _server.MarkInitialized();
             _submittedPlayers = new List<int>();
@@ -106,7 +108,104 @@ namespace Elympics.Tests
             var tickOfScheduling = _server.Tick;
             _server.RunTick();
 
+            Assert.That(_server.GameStartTick, Is.EqualTo(tickOfScheduling + CalculateMultiHumanDelayTicks()));
+        }
+
+        [TestCase(0f)]
+        [TestCase(0.5f)]
+        public void SingleHumanGameStartsAtTheReadyTickPlusTheConfiguredDelay(float delaySeconds)
+        {
+            SetConfigField("startDelayAfterReadySeconds", delaySeconds);
+            SetHumanPlayers(0);
+            RunTicks(3);
+
+            var readyTick = _server.Tick + 4;
+            MarkPlayerReady(0, readyTick);
+            _server.RunTick();
+
+            Assert.That(_server.GameStartTick, Is.EqualTo(readyTick + _server.Config.GameStartDelayTicks));
+        }
+
+        [Test]
+        public void MultiHumanGameStartsAtTheLastReadyTickPlusTheFloor()
+        {
+            SetConfigField("startDelayAfterReadySeconds", 0f);
+            SetHumanPlayers(0, 1);
+            MarkPlayerReady(0, _server.Tick + 20);
+            _server.RunTick();
+
+            var lastReadyTick = _server.Tick + 3;
+            MarkPlayerReady(1, lastReadyTick);
+            _server.RunTick();
+
+            Assert.That(_server.GameStartTick, Is.EqualTo(lastReadyTick + CalculateMultiHumanDelayTicks()));
+        }
+
+        [TestCase(1)]
+        [TestCase(2)]
+        public void LateReadyStartsTheGameTheDelayAfterTheCurrentTick(int humanCount)
+        {
+            SetConfigField("startDelayAfterReadySeconds", 0f);
+            SetHumanPlayers(humanCount == 1 ? new[] { 0 } : new[] { 0, 1 });
+            RunTicks(10);
+            for (var i = 0; i < humanCount; i++)
+                MarkPlayerReady(i, _server.Tick - 3);
+
+            var tickOfScheduling = _server.Tick;
+            _server.RunTick();
+
+            var expectedDelay = humanCount == 1 ? _server.Config.GameStartDelayTicks : CalculateMultiHumanDelayTicks();
+            Assert.That(_server.GameStartTick, Is.EqualTo(tickOfScheduling + expectedDelay));
+        }
+
+        [Test]
+        public void ReadyFarInTheFutureIsClamped()
+        {
+            SetConfigField("startDelayAfterReadySeconds", 0f);
+            SetHumanPlayers(0);
+            MarkPlayerReady(0, _server.Tick + 10_000);
+
+            var tickOfScheduling = _server.Tick;
+            _server.RunTick();
+
+            Assert.That(_server.GameStartTick, Is.EqualTo(tickOfScheduling + _server.Config.TotalPredictionLimitInTicks + ElympicsGameConfig.GameStartDelayMarginTicks));
+        }
+
+        [Test]
+        public void LocalModeStartsTheConfiguredDelayAfterMarkReadyWithoutTheFloor()
+        {
+            typeof(ElympicsServer).GetProperty("HandlingClientsInServer", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(_server, true);
+            SetConfigField("startDelayAfterReadySeconds", 0f);
+            SetHumanPlayers(0, 1);
+            _server.MarkReady();
+
+            var tickOfScheduling = _server.Tick;
+            _server.RunTick();
+
             Assert.That(_server.GameStartTick, Is.EqualTo(tickOfScheduling + _server.Config.GameStartDelayTicks));
+            Assert.That(_server.GameStartTick, Is.LessThan(tickOfScheduling + CalculateMultiHumanDelayTicks()));
+        }
+
+        [Test]
+        public void LastReadyStartDelayIsSentOnlyWhileExactlyOneHumanIsNotReady()
+        {
+            SetHumanPlayers(0, 1);
+            Assert.That(_server.LastReadyStartDelayTicks, Is.Null, "Two players aren't ready.");
+
+            MarkPlayerReady(0);
+            Assert.That(_server.LastReadyStartDelayTicks, Is.EqualTo(CalculateMultiHumanDelayTicks()));
+
+            MarkPlayerReady(1);
+            _server.RunTick();
+            Assert.That(_server.LastReadyStartDelayTicks, Is.Null, "The start is scheduled.");
+        }
+
+        [Test]
+        public void LastReadyStartDelayOfASingleHumanIsTheConfiguredDelay()
+        {
+            SetHumanPlayers(0);
+
+            Assert.That(_server.LastReadyStartDelayTicks, Is.EqualTo(_server.Config.GameStartDelayTicks));
         }
 
         [Test]
@@ -311,7 +410,10 @@ namespace Elympics.Tests
         }
 
         // The connection and ready callbacks are queued to the main thread, so their effects are applied directly.
-        private void MarkPlayerReady(int playerIndex) => _ = _server.ReadyPlayers.Add(ElympicsPlayer.FromIndex(playerIndex));
+        private void MarkPlayerReady(int playerIndex, long? tick = null) => _server.AddReadyPlayer(ElympicsPlayer.FromIndex(playerIndex), tick ?? _server.Tick);
+
+        private long CalculateMultiHumanDelayTicks() =>
+            Math.Max(_server.Config.GameStartDelayTicks, _server.Config.TotalPredictionLimitInTicks + ElympicsGameConfig.GameStartDelayMarginTicks);
 
         private void Connect(params int[] playerIndices)
         {

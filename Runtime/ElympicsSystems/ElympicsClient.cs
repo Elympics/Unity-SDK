@@ -75,10 +75,12 @@ namespace Elympics
         {
             NotRequested,
             Pending,
+            PendingResend,
             Sent,
         }
 
         private ReadyState _readyState;
+        private long? _predictedGameStartTick;
 
         private DateTime? _lastClientPrintNetworkConditions;
         private uint _currentTicksWithoutPrediction;
@@ -291,7 +293,8 @@ namespace Elympics
             _replayedCount = 0;
             _serverWorldState.ResetToEmpty();
             if (_readyState == ReadyState.Sent)
-                _readyState = ReadyState.Pending;
+                _readyState = ReadyState.PendingResend;
+            _predictedGameStartTick = null;
             _currentTicksWithoutPrediction = 0;
             _previousTick = 0;
             _lastDelayedInputTick = 0;
@@ -338,7 +341,8 @@ namespace Elympics
                     ProcessInput();
 
             SendBufferInput(Tick);
-            SendReadyIfPending();
+            if (_clientTickCalculator.Results.CanPredict)
+                SendReadyIfPending(_clientTickCalculator.Results.CurrentTick);
 
             _snapshotTracker.ProcessNewSnapshot(_serverWorldState);
 
@@ -453,20 +457,27 @@ namespace Elympics
             input.Player = Player;
         }
 
-        public override long? GameStartTick => _serverWorldState.GameStartTick;
+        public override long? GameStartTick => _serverWorldState.GameStartTick ?? _predictedGameStartTick;
 
-        /// <remarks>Sent reliably on the next tick, and again after each reconnect.</remarks>
+        /// <remarks>Sent reliably on the next predicted tick, and again after each reconnect.</remarks>
         public override void MarkReady()
         {
             if ((int)Player >= 0 && _readyState == ReadyState.NotRequested)
                 _readyState = ReadyState.Pending;
         }
 
-        internal void SendReadyIfPending()
+        /// <summary>
+        /// Sends the ready message with <paramref name="tick"/>, the tick being predicted.
+        /// If this player is the last one not ready, the start is predicted from it (see <see cref="ElympicsSnapshot.LastReadyStartDelayTicks"/>).
+        /// </summary>
+        internal void SendReadyIfPending(long tick)
         {
-            if (_readyState != ReadyState.Pending)
+            if (_readyState is not (ReadyState.Pending or ReadyState.PendingResend))
                 return;
-            _matchClient.SendReady();
+            _matchClient.SendReady(tick);
+            // A resend after a reconnect may come after another player's ready, so only the first send predicts.
+            if (_readyState == ReadyState.Pending && _serverWorldState.LastReadyStartDelayTicks is { } startDelay)
+                _predictedGameStartTick = tick + startDelay;
             _readyState = ReadyState.Sent;
         }
 

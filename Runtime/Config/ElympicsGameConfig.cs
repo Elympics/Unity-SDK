@@ -47,9 +47,10 @@ namespace Elympics
         [Tooltip("The server ends the match with no result if no player connects within this time from the server init.")]
         [Min(30)]
         [SerializeField] private float noPlayerTimeoutSeconds = 180;
-        [Tooltip("How far ahead the server schedules the game start once all players are ready. It's at least the total prediction limit plus 2 ticks.")]
+        [Tooltip("How long after the tick of the last IElympics.MarkReady() call the game starts. "
+            + "With more than one human player, it's at least the total prediction limit plus 2 ticks.")]
         [Min(0)]
-        [SerializeField] private float gameStartDelaySeconds = 1;
+        [SerializeField] private float startDelayAfterReadySeconds;
         [Tooltip("After the game start, the server ends the match if any or all (human) players leave.")]
         [SerializeField] private TerminationOption terminateWhenPlayersLeave = TerminationOption.All;
         [Tooltip("How long the server waits for players to rejoin before ending the match because they left. 0 ends it at once.")]
@@ -117,11 +118,10 @@ namespace Elympics
         public int TotalPredictionLimitInTicks => inputLagTicks + snapshotSendingPeriodInTicks + predictionLimitInTicks;
         public float ReadyTimeoutSeconds => readyTimeoutSeconds;
         public float NoPlayerTimeoutSeconds => noPlayerTimeoutSeconds;
-        /// <summary>Added to the total prediction limit, so that no client has predicted past the start.</summary>
+        /// <summary>Added to the total prediction limit in matches with more than one human player, so that no client has predicted past the start.</summary>
         internal const int GameStartDelayMarginTicks = 2;
-        internal long GameStartDelayTicks => Math.Max((long)Math.Ceiling(gameStartDelaySeconds * ticksPerSecond), TotalPredictionLimitInTicks + GameStartDelayMarginTicks);
-        /// <summary>The effective start delay: the configured one, rounded up to whole ticks and at least the total prediction limit plus <see cref="GameStartDelayMarginTicks"/>.</summary>
-        public float GameStartDelaySeconds => GameStartDelayTicks * TickDuration;
+        /// <summary>The configured start delay, rounded up to whole ticks.</summary>
+        internal long GameStartDelayTicks => (long)Math.Ceiling(startDelayAfterReadySeconds * ticksPerSecond);
         public TerminationOption TerminateWhenPlayersLeave => terminateWhenPlayersLeave;
         public float RejoinTimeoutSeconds => rejoinTimeoutSeconds;
         internal long RejoinTimeoutTicks => (long)Math.Ceiling(rejoinTimeoutSeconds * ticksPerSecond);

@@ -92,8 +92,8 @@ const LibraryWebRtc = {
         lastId: 0,
 
         logToConsole: (/** @type {string} */ message) => console.log(`[${new Date().toISOString()}] [WebRTC] ${message}`),
-        // Masks the ICE credentials in SDP text, raw or JSON-escaped, before it is logged.
-        redactSdp: (/** @type {string} */ sdp) => sdp.replace(/(a=ice-(?:ufrag|pwd):)[^\r\n\\"]*/g, '$1***'),
+        // Masks the ICE password in SDP text, raw or JSON-escaped, before it is logged.
+        redactSdp: (/** @type {string} */ sdp) => sdp.replace(/(a=ice-pwd:)[^\r\n\\"]*/g, '$1***'),
 
         offerAnnouncingDelay: 1000,
         /** @type {FunctionPointer | null} */ onChannelOpened: null,

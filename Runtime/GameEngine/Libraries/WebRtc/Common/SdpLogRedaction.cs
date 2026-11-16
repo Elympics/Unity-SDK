@@ -5,11 +5,11 @@ using System.Text;
 
 namespace WebRtcWrapper
 {
-    /// <summary>Masks the ICE credentials (ufrag and pwd) in SDP text, raw or JSON-escaped, before it is logged.</summary>
+    /// <summary>Masks the ICE password in SDP text, raw or JSON-escaped, before it is logged. The ufrag isn't masked: it isn't secret.</summary>
     internal static class SdpLogRedaction
     {
+        private const string PasswordAttribute = "a=ice-pwd:";
         private const string Mask = "***";
-        private static readonly string[] SensitiveAttributes = { "a=ice-ufrag:", "a=ice-pwd:" };
 
         public static string Redact(string? sdp)
         {
@@ -18,32 +18,19 @@ namespace WebRtcWrapper
 
             StringBuilder? sb = null;
             var copiedUpTo = 0;
-            var position = 0;
-            while (TryFindNextAttribute(sdp, position, out var valueStart))
+            int attributeIndex;
+            while ((attributeIndex = sdp.IndexOf(PasswordAttribute, copiedUpTo, StringComparison.Ordinal)) >= 0)
             {
-                var valueEnd = FindValueEnd(sdp, valueStart);
+                var valueStart = attributeIndex + PasswordAttribute.Length;
                 sb ??= new StringBuilder(sdp.Length);
                 _ = sb.Append(sdp, copiedUpTo, valueStart - copiedUpTo).Append(Mask);
-                copiedUpTo = valueEnd;
-                position = valueEnd;
+                copiedUpTo = FindValueEnd(sdp, valueStart);
             }
 
             if (sb == null)
                 return sdp;
             _ = sb.Append(sdp, copiedUpTo, sdp.Length - copiedUpTo);
             return sb.ToString();
-        }
-
-        private static bool TryFindNextAttribute(string sdp, int startIndex, out int valueStart)
-        {
-            valueStart = -1;
-            foreach (var attribute in SensitiveAttributes)
-            {
-                var index = sdp.IndexOf(attribute, startIndex, StringComparison.Ordinal);
-                if (index >= 0 && (valueStart < 0 || index + attribute.Length < valueStart))
-                    valueStart = index + attribute.Length;
-            }
-            return valueStart >= 0;
         }
 
         // Stops at a line break, or at the backslash or quote that ends the value inside JSON.

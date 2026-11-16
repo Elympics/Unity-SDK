@@ -7,29 +7,30 @@ namespace Elympics.Tests
     internal class SdpLogRedactionTests
     {
         [Test]
-        public void IceCredentialsInRawSdpShouldBeMasked()
+        public void IcePasswordInRawSdpShouldBeMasked()
         {
             const string sdp = "v=0\r\na=ice-ufrag:abcd\r\na=ice-pwd:secretpassword123\r\na=fingerprint:sha-256 AA:BB\r\n";
 
             var redacted = SdpLogRedaction.Redact(sdp);
 
-            Assert.AreEqual("v=0\r\na=ice-ufrag:***\r\na=ice-pwd:***\r\na=fingerprint:sha-256 AA:BB\r\n", redacted);
+            Assert.AreEqual("v=0\r\na=ice-ufrag:abcd\r\na=ice-pwd:***\r\na=fingerprint:sha-256 AA:BB\r\n", redacted);
         }
 
         [Test]
-        public void IceCredentialsInJsonEscapedSdpShouldBeMasked()
+        public void IcePasswordInJsonEscapedSdpShouldBeMasked()
         {
             const string json = "{\"type\":\"offer\",\"sdp\":\"v=0\\r\\na=ice-pwd:secretpassword123\\r\\na=ice-ufrag:abcd\"}";
 
             var redacted = SdpLogRedaction.Redact(json);
 
-            Assert.AreEqual("{\"type\":\"offer\",\"sdp\":\"v=0\\r\\na=ice-pwd:***\\r\\na=ice-ufrag:***\"}", redacted);
+            Assert.AreEqual("{\"type\":\"offer\",\"sdp\":\"v=0\\r\\na=ice-pwd:***\\r\\na=ice-ufrag:abcd\"}", redacted);
         }
 
         [TestCase(null, "")]
         [TestCase("", "")]
         [TestCase("v=0\r\na=group:BUNDLE 0\r\n", "v=0\r\na=group:BUNDLE 0\r\n")]
-        public void TextWithoutIceCredentialsShouldBeUnchanged(string input, string expected) =>
+        [TestCase("v=0\r\na=ice-ufrag:abcd\r\n", "v=0\r\na=ice-ufrag:abcd\r\n")]
+        public void TextWithoutIcePasswordShouldBeUnchanged(string input, string expected) =>
             Assert.AreEqual(expected, SdpLogRedaction.Redact(input));
     }
 }

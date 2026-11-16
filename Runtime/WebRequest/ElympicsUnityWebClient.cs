@@ -91,7 +91,7 @@ namespace Elympics
                 if (typeof(T) == typeof(string))
                 {
                     var text = requestOp.webRequest.downloadHandler.text;
-                    if (text[0] == '"' && text[^1] == '"' && text?.Count(x => x == '"') == 2)
+                    if (text is { Length: >= 2 } && text[0] == '"' && text[^1] == '"' && text.Count(x => x == '"') == 2)
                         text = text[1..^1];
                     RunCallback(Result<T, Exception>.Success((T)(object)text));
                     return;

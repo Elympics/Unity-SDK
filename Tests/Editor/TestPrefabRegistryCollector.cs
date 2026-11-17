@@ -89,6 +89,27 @@ namespace Elympics.Editor.Tests
             Assert.That(PrefabRegistryCollector.RescanAll(), Is.False);
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void RemovingTheRegistryAssetForcesAFullRescan(bool deleted)
+        {
+            var registryPaths = new[] { PrefabRegistryCollector.RegistryAssetPath };
+            var none = System.Array.Empty<string>();
+            var scannedVersion = SessionState.GetInt(PrefabRegistryCollector.ScannedVersionKey, 0);
+            try
+            {
+                SessionState.SetInt(PrefabRegistryCollector.ScannedVersionKey, PrefabRegistryCollector.CollectorVersion);
+
+                PrefabRegistryCollector.OnAssetsChanged(none, deleted ? registryPaths : none, none, deleted ? none : registryPaths);
+
+                Assert.That(SessionState.GetInt(PrefabRegistryCollector.ScannedVersionKey, 0), Is.Zero);
+            }
+            finally
+            {
+                SessionState.SetInt(PrefabRegistryCollector.ScannedVersionKey, scannedVersion);
+            }
+        }
+
         private static bool TryCreateEntry(string path, out ElympicsPrefabRegistry.Entry entry) =>
             PrefabRegistryCollector.TryCreateEntry(path, AssetDatabase.AssetPathToGUID(path), out entry);
 

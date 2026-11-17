@@ -30,7 +30,7 @@ namespace Elympics
         private const string EditorFolder = "Editor";
         private const string PrefabExtension = ".prefab";
         private const string PendingPathsKey = "Elympics.PrefabRegistry.PendingPaths";
-        private const string ScannedVersionKey = "Elympics.PrefabRegistry.ScannedVersion";
+        internal const string ScannedVersionKey = "Elympics.PrefabRegistry.ScannedVersion";
 
         private static bool isUpdateScheduled;
         private static string? elympicsBehaviourScriptPath;
@@ -283,8 +283,22 @@ namespace Elympics
             {
                 if (PlayModeInstance.IsVirtualPlayer)
                     return;
-                AddPendingPaths(importedAssets.Concat(deletedAssets).Concat(movedAssets).Concat(movedFromAssetPaths));
+                OnAssetsChanged(importedAssets, deletedAssets, movedAssets, movedFromAssetPaths);
             }
+        }
+
+        internal static void OnAssetsChanged(string[] importedAssets, string[] deletedAssets, string[] movedAssets, string[] movedFromAssetPaths)
+        {
+            // Rebuilding a deleted registry from the changed prefabs alone would drop every other prefab.
+            if (deletedAssets.Contains(RegistryAssetPath, StringComparer.OrdinalIgnoreCase)
+                || movedFromAssetPaths.Contains(RegistryAssetPath, StringComparer.OrdinalIgnoreCase))
+            {
+                SessionState.EraseInt(ScannedVersionKey);
+                SessionState.EraseString(PendingPathsKey);
+                ScheduleUpdate();
+                return;
+            }
+            AddPendingPaths(importedAssets.Concat(deletedAssets).Concat(movedAssets).Concat(movedFromAssetPaths));
         }
     }
 }

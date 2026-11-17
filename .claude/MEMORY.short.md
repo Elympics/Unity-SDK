@@ -22,6 +22,7 @@ Generated from `MEMORY.md`; don't edit by hand. Details, reasons, examples and t
 - **dotnet format --include:** file paths, `folder/` or a glob; nothing outside the host dir (use the csproj); no match exits 0.
 - **IDE0010 fails CI:** enum switch statements need every case and `default:`; prefer switch expressions.
 - **Unity's NUnit has no Has.One:** use `Has.Exactly(1)`.
+- **dotnet format on CI's SDK (8):** pin it with a temporary host `global.json`; Unity objects: `x ? x : y`, not `??`.
 - **Compile and test evidence:** redirected `dotnet build`; tests via `unity command`, batchmode, or the open Editor.
 - **Generated csprojs follow the build target:** also compile the other side of each platform `#if`.
 - **Stale host csprojs:** after adding files, regenerate them (Rider `SyncSolution` via `eval`) before mpc or `dotnet build`.

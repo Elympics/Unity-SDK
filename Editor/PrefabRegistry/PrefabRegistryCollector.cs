@@ -2,7 +2,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using Elympics.Core.Logger;
 using Elympics.Editor;
@@ -21,7 +20,7 @@ namespace Elympics
     internal static class PrefabRegistryCollector
     {
         /// <summary>Bump whenever the entry rule or the hash recipe changes, so existing registries get rescanned.</summary>
-        internal const int CollectorVersion = 2;
+        internal const int CollectorVersion = 3;
         /// <summary>The SDK's own Resources/Elympics.prefab, which games never spawn.</summary>
         internal const string SdkPrefabGuid = "f96262bc694c229408688203398b88ed";
         internal const string RegistryAssetPath = ElympicsConfig.ElympicsResourcesPath + "/ElympicsPrefabRegistry.asset";
@@ -84,17 +83,6 @@ namespace Elympics
 
         /// <summary>True if <paramref name="assetPath"/> is in a Resources folder that is included in player builds.</summary>
         internal static bool IsInPlayerResources(string assetPath) => GetResourcesFolderIndex(SplitPath(assetPath)) >= 0;
-
-        /// <summary>The <see cref="Resources.Load(string)"/> path of the asset, or an empty string if it isn't in player Resources.</summary>
-        internal static string GetResourcesPath(string assetPath)
-        {
-            var segments = SplitPath(assetPath);
-            var resourcesIndex = GetResourcesFolderIndex(segments);
-            if (resourcesIndex < 0)
-                return string.Empty;
-            segments[^1] = Path.GetFileNameWithoutExtension(segments[^1]);
-            return string.Join("/", segments, resourcesIndex + 1, segments.Length - resourcesIndex - 1);
-        }
 
         /// <summary>Finds the asset path of the prefab whose root is <paramref name="behaviour"/>, in the Project window or in Prefab Mode.</summary>
         internal static bool TryGetPrefabRootAssetPath(ElympicsBehaviour behaviour, out string prefabPath)
@@ -204,7 +192,7 @@ namespace Elympics
                 : prefab.TryGetComponent<ElympicsBehaviour>(out var rootBehaviour) && rootBehaviour.spawnable;
             if (!isRegistered)
                 return false;
-            entry = new ElympicsPrefabRegistry.Entry(guid, prefab, inResources ? GetResourcesPath(path) : string.Empty);
+            entry = new ElympicsPrefabRegistry.Entry(guid, prefab);
             return true;
         }
 
@@ -272,7 +260,7 @@ namespace Elympics
             public static readonly EntryComparer Instance = new();
 
             public bool Equals(ElympicsPrefabRegistry.Entry x, ElympicsPrefabRegistry.Entry y) =>
-                x.guid == y.guid && x.prefab == y.prefab && x.resourcesPath == y.resourcesPath;
+                x.guid == y.guid && x.prefab == y.prefab;
 
             public int GetHashCode(ElympicsPrefabRegistry.Entry entry) => entry.guid.GetHashCode();
         }

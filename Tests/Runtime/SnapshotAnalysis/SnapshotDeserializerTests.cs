@@ -85,7 +85,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             var snapshot = CreateTestSnapshot(0);
             var stream = CreateVersion010Stream(snapshot, ResourcesPaths);
 
-            var deserialized = SnapshotDeserializer.DeserializeSnapshots(stream, CreateRegistry(ResourcesPaths));
+            var deserialized = SnapshotDeserializer.DeserializeSnapshots(stream, CreateRegistry(), LoadFromFakeResources);
 
             AssertSnapshotsAreEqual(snapshot, deserialized.Snapshots[0]);
         }
@@ -95,7 +95,7 @@ namespace Elympics.Tests.SnapshotAnalysis
         {
             var stream = CreateVersion010Stream(CreateTestSnapshot(0), new[] { "a/zero", "missing/prefab", "c/two" });
 
-            var exception = Assert.Catch(() => SnapshotDeserializer.DeserializeSnapshots(stream, CreateRegistry(ResourcesPaths)));
+            var exception = Assert.Catch(() => SnapshotDeserializer.DeserializeSnapshots(stream, CreateRegistry(), LoadFromFakeResources));
 
             while (exception.InnerException != null)
                 exception = exception.InnerException;
@@ -104,13 +104,30 @@ namespace Elympics.Tests.SnapshotAnalysis
         }
 
         private static readonly string[] ResourcesPaths = { "a/zero", "b/one", "c/two" };
+        private readonly Dictionary<string, UnityEngine.GameObject> _prefabsInFakeResources = new(StringComparer.OrdinalIgnoreCase);
 
-        private static ElympicsPrefabRegistry CreateRegistry(string[] resourcesPaths)
+        [TearDown]
+        public void DestroyFakePrefabs()
         {
+            foreach (var prefab in _prefabsInFakeResources.Values)
+                UnityEngine.Object.DestroyImmediate(prefab);
+            _prefabsInFakeResources.Clear();
+        }
+
+        private ElympicsPrefabRegistry CreateRegistry()
+        {
+            var entries = ResourcesPaths.Select((path, id) =>
+            {
+                var prefab = new UnityEngine.GameObject(path);
+                _prefabsInFakeResources.Add(path, prefab);
+                return new ElympicsPrefabRegistry.Entry(id.ToString(), prefab);
+            }).ToArray();
             var registry = UnityEngine.ScriptableObject.CreateInstance<ElympicsPrefabRegistry>();
-            registry.SetContents(resourcesPaths.Select((path, id) => new ElympicsPrefabRegistry.Entry(id.ToString(), null, path)).ToArray(), default, 0);
+            registry.SetContents(entries, default, 0);
             return registry;
         }
+
+        private UnityEngine.GameObject LoadFromFakeResources(string path) => _prefabsInFakeResources.GetValueOrDefault(path);
 
         /// <summary>Writes a file in the 0.1.0 format, which identified spawned prefabs by their Resources paths.</summary>
         private static MemoryStream CreateVersion010Stream(ElympicsSnapshotWithMetadata snapshot, string[] pathsByPrefabId)

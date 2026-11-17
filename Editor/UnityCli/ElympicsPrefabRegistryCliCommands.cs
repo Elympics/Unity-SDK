@@ -28,7 +28,6 @@ namespace Elympics.Editor.UnityCli
                     {
                         id,
                         path = AssetDatabase.GUIDToAssetPath(entry.guid),
-                        resourcesPath = entry.resourcesPath.Length > 0 ? entry.resourcesPath : null,
                     }).ToArray(),
             };
         });

@@ -11,26 +11,20 @@ namespace Elympics.Editor.Tests
     {
         private const string TempFolder = "Assets/ElympicsPrefabRegistryTestTemp";
 
-        [TestCase("Assets/Resources/Units/Tank.prefab", "Units/Tank")]
-        [TestCase("Assets/Game/Resources/Tank.prefab", "Tank")]
-        [TestCase("Packages/com.example.game/Runtime/Resources/A/B.prefab", "A/B")]
-        [TestCase("Assets/Game/Resources/Outer/Resources/Tank.prefab", "Tank")]
-        public void PrefabsInPlayerResourcesHaveTheirLoadPath(string assetPath, string resourcesPath)
-        {
+        [TestCase("Assets/Resources/Units/Tank.prefab")]
+        [TestCase("Assets/Game/Resources/Tank.prefab")]
+        [TestCase("Packages/com.example.game/Runtime/Resources/A/B.prefab")]
+        [TestCase("Assets/Game/Resources/Outer/Resources/Tank.prefab")]
+        public void PrefabsInPlayerResourcesAreDetected(string assetPath) =>
             Assert.That(PrefabRegistryCollector.IsInPlayerResources(assetPath), Is.True);
-            Assert.That(PrefabRegistryCollector.GetResourcesPath(assetPath), Is.EqualTo(resourcesPath));
-        }
 
         [TestCase("Assets/Editor/Resources/Tank.prefab")]
         [TestCase("Assets/Game/Editor/Tools/Resources/Tank.prefab")]
         [TestCase("Assets/Prefabs/Tank.prefab")]
         [TestCase("Assets/Resources.prefab")]
         [TestCase("Library/Resources/Tank.prefab")]
-        public void PrefabsOutsidePlayerResourcesHaveNoLoadPath(string assetPath)
-        {
+        public void PrefabsOutsidePlayerResourcesAreNotDetected(string assetPath) =>
             Assert.That(PrefabRegistryCollector.IsInPlayerResources(assetPath), Is.False);
-            Assert.That(PrefabRegistryCollector.GetResourcesPath(assetPath), Is.Empty);
-        }
 
         [Test]
         public void EmptyRegistryHashIsTheDefaultHash() =>
@@ -58,10 +52,9 @@ namespace Elympics.Editor.Tests
                 var inEditorResources = CreatePrefab("Editor/Resources/InEditor.prefab", false, false);
 
                 Assert.That(TryCreateEntry(spawnable, out var spawnableEntry), Is.True);
-                Assert.That(spawnableEntry.resourcesPath, Is.Empty);
                 Assert.That(spawnableEntry.guid, Is.EqualTo(AssetDatabase.AssetPathToGUID(spawnable)));
-                Assert.That(TryCreateEntry(nestedInResources, out var nestedEntry), Is.True);
-                Assert.That(nestedEntry.resourcesPath, Is.EqualTo("Units/Nested"));
+                Assert.That(spawnableEntry.prefab, Is.SameAs(AssetDatabase.LoadAssetAtPath<GameObject>(spawnable)));
+                Assert.That(TryCreateEntry(nestedInResources, out _), Is.True);
                 Assert.That(TryCreateEntry(notSpawnable, out _), Is.False);
                 Assert.That(TryCreateEntry(plainInResources, out _), Is.False);
                 Assert.That(TryCreateEntry(inEditorResources, out _), Is.False);
@@ -87,6 +80,25 @@ namespace Elympics.Editor.Tests
             _ = PrefabRegistryCollector.RescanAll();
 
             Assert.That(PrefabRegistryCollector.RescanAll(), Is.False);
+        }
+
+        [Test]
+        public void UnregisteredPrefabAssetThrowsWithTheSpawnableFix()
+        {
+            var registry = ScriptableObject.CreateInstance<ElympicsPrefabRegistry>();
+            try
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(CreatePrefab("NotSpawnable.prefab", false, false));
+
+                var exception = Assert.Throws<ElympicsException>(() => new PrefabRegistryLookup(registry).GetId(prefab));
+
+                StringAssert.Contains("Fix: enable Spawnable", exception.Message);
+            }
+            finally
+            {
+                Object.DestroyImmediate(registry);
+                _ = AssetDatabase.DeleteAsset(TempFolder);
+            }
         }
 
         [TestCase(true)]

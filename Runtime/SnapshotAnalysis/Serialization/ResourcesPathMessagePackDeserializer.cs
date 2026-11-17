@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 using MessagePack;
 using MessagePack.Formatters;
 using MessagePack.Resolvers;
@@ -30,6 +31,7 @@ namespace Elympics.SnapshotAnalysis.Serialization
         private sealed class InstanceDataWithResourcesPathFormatter : IMessagePackFormatter<DynamicElympicsBehaviourInstanceData>
         {
             private readonly PrefabRegistryLookup _prefabRegistry;
+            private readonly Dictionary<string, int> _prefabIdsByResourcesPath = new();
 
             public InstanceDataWithResourcesPathFormatter(PrefabRegistryLookup prefabRegistry) => _prefabRegistry = prefabRegistry;
 
@@ -61,10 +63,18 @@ namespace Elympics.SnapshotAnalysis.Serialization
                     }
                 reader.Depth--;
 
-                if (!_prefabRegistry.TryGetIdByResourcesPath(resourcesPath, out var prefabId))
+                return new DynamicElympicsBehaviourInstanceData(id, networkIds, GetPrefabId(resourcesPath));
+            }
+
+            private int GetPrefabId(string resourcesPath)
+            {
+                if (_prefabIdsByResourcesPath.TryGetValue(resourcesPath, out var prefabId))
+                    return prefabId;
+                if (!_prefabRegistry.TryGetIdByResourcesPath(resourcesPath, out prefabId))
                     throw new ElympicsException($"The snapshot file spawns prefab {resourcesPath}, which isn't in the prefab registry. "
                         + $"Fix: restore the prefab at Resources/{resourcesPath} with an {nameof(ElympicsBehaviour)}, then rescan the prefab registry.");
-                return new DynamicElympicsBehaviourInstanceData(id, networkIds, prefabId);
+                _prefabIdsByResourcesPath.Add(resourcesPath, prefabId);
+                return prefabId;
             }
         }
     }

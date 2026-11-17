@@ -23,14 +23,11 @@ namespace Elympics
         {
             public string guid;
             public GameObject prefab;
-            /// <summary>Path passed to <see cref="Resources.Load(string)"/>, or empty when the prefab is not in Resources.</summary>
-            public string resourcesPath;
 
-            public Entry(string guid, GameObject prefab, string resourcesPath)
+            public Entry(string guid, GameObject prefab)
             {
                 this.guid = guid;
                 this.prefab = prefab;
-                this.resourcesPath = resourcesPath;
             }
         }
 

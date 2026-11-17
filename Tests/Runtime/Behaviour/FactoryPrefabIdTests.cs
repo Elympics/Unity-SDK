@@ -22,8 +22,8 @@ namespace Elympics.Tests
             var registry = ScriptableObject.CreateInstance<ElympicsPrefabRegistry>();
             registry.SetContents(new[]
             {
-                new ElympicsPrefabRegistry.Entry("0a", CreatePrefab("Single", 1), string.Empty),
-                new ElympicsPrefabRegistry.Entry("0b", CreatePrefab("Double", 2), string.Empty),
+                new ElympicsPrefabRegistry.Entry("0a", CreatePrefab("Single", 1)),
+                new ElympicsPrefabRegistry.Entry("0b", CreatePrefab("Double", 2)),
             }, new Hash128(1, 2, 3, 4), 1);
             _lookup = new PrefabRegistryLookup(registry);
         }
@@ -62,7 +62,7 @@ namespace Elympics.Tests
             var server = CreateFactoryPart();
             _ = server.CreateInstance(1, null);
             var smallerRegistry = ScriptableObject.CreateInstance<ElympicsPrefabRegistry>();
-            smallerRegistry.SetContents(new[] { new ElympicsPrefabRegistry.Entry("0a", _createdObjects[0], string.Empty) }, default, 1);
+            smallerRegistry.SetContents(new[] { new ElympicsPrefabRegistry.Entry("0a", _createdObjects[0]) }, default, 1);
             var client = CreateFactoryPart(new PrefabRegistryLookup(smallerRegistry));
 
             var exception = Assert.Throws<ElympicsException>(() => client.ApplyState(server.GetState()));

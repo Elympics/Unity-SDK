@@ -81,6 +81,8 @@ namespace Elympics
         }
 
         private ReadyState _readyState;
+        private bool _isClientHelloPending;
+        private string _prefabRegistryHash = string.Empty;
         private long? _predictedGameStartTick;
         /// <summary>Set on the main thread from the server's messages. Fixed per match, so kept across <see cref="ResetForReconnect"/>.</summary>
         private long? _serverGameStartTick;
@@ -116,6 +118,8 @@ namespace Elympics
             _player = initialMatchPlayerData.Player;
             _matchConnectClient = matchConnectClient;
             _matchClient = matchClient;
+            _prefabRegistryHash = PrefabRegistry.Hash.ToString();
+            _isClientHelloPending = (int)_player >= 0;
             elympicsBehavioursManager.InitializeInternal(this, maxPlayerCount);
             _roundTripTimeCalculator = new RoundTripTimeCalculator();
             _logToFile = new ClientTickCalculatorNetworkDetailsToFile();
@@ -163,6 +167,7 @@ namespace Elympics
             _matchClient.SnapshotReceived += OnSnapshotReceived;
             _matchClient.Synchronized += OnMatchClientSynchronized;
             _matchClient.RpcMessageListReceived += QueueRpcMessagesFromServerToInvoke;
+            _matchClient.ServerHelloReceived += OnServerHelloReceived;
             _matchClient.GameStartReceived += OnGameStartReceived;
             _matchClient.StartDelayReceived += OnStartDelayReceived;
             _matchConnectClient.DisconnectedByServer += OnDisconnectedByServerHandler;
@@ -225,6 +230,7 @@ namespace Elympics
                 _matchClient.SnapshotReceived -= OnSnapshotReceived;
                 _matchClient.Synchronized -= OnMatchClientSynchronized;
                 _matchClient.RpcMessageListReceived -= QueueRpcMessagesFromServerToInvoke;
+                _matchClient.ServerHelloReceived -= OnServerHelloReceived;
                 _matchClient.GameStartReceived -= OnGameStartReceived;
                 _matchClient.StartDelayReceived -= OnStartDelayReceived;
                 _matchClient.Dispose();
@@ -318,6 +324,7 @@ namespace Elympics
             _serverWorldState.ResetToEmpty();
             if (_readyState == ReadyState.Sent)
                 _readyState = ReadyState.Resend;
+            _isClientHelloPending = (int)Player >= 0;
             // Once the predicted start has run, it stays the start tick until the server's arrives, which is reported as moved if it differs.
             if (!GameStartReached)
                 _predictedGameStartTick = null;
@@ -367,6 +374,7 @@ namespace Elympics
                     ProcessInput();
 
             SendBufferInput(Tick);
+            SendClientHelloIfPending();
             if (_clientTickCalculator.Results.CanPredict)
                 SendReadyIfPending(_clientTickCalculator.Results.CurrentTick);
 
@@ -515,6 +523,23 @@ namespace Elympics
                     return;
             }
             _readyState = ReadyState.Sent;
+        }
+
+        /// <remarks>Sent reliably once the tick loop runs, and again after each reconnect, so the server always gets to reply.</remarks>
+        internal void SendClientHelloIfPending()
+        {
+            if (!_isClientHelloPending)
+                return;
+            _matchClient.SendClientHello(_prefabRegistryHash);
+            _isClientHelloPending = false;
+        }
+
+        private void OnServerHelloReceived(ElympicsServerHelloMessage serverHello)
+        {
+            if (serverHello.PrefabRegistryHash != _prefabRegistryHash)
+                _logger.WithMethodName().LogError($"The server's prefab registry (hash {serverHello.PrefabRegistryHash}) differs from this client's "
+                    + $"(hash {_prefabRegistryHash}), so objects spawned with ElympicsInstantiate may fail to appear or be the wrong prefab. "
+                    + PrefabRegistryLookup.RebuildFix);
         }
 
         private void AddInputToSendBuffer(ElympicsInput input) => _matchClient.AddInputToSendBuffer(input);

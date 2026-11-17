@@ -12,6 +12,7 @@ namespace Elympics
         private readonly Action<int> _removeBehaviour;
 
         private readonly ElympicsPlayer _player;
+        private readonly PrefabRegistryLookup _prefabRegistry;
 
         private readonly FactoryNetworkIdEnumerator _currentNetworkId;
         private readonly DynamicElympicsBehaviourInstancesData _instancesData;
@@ -21,12 +22,14 @@ namespace Elympics
 
         internal ElympicsFactoryPart(
             ElympicsPlayer player,
+            PrefabRegistryLookup prefabRegistry,
             Func<ElympicsPlayer, GameObject, InstantiatedTransformConfig?, GameObject> instantiate,
             Action<ElympicsPlayer, GameObject> destroy,
             Action<ElympicsBehaviour> addBehaviour,
             Action<int> removeBehaviour)
         {
             _player = player;
+            _prefabRegistry = prefabRegistry;
 
             _currentNetworkId = new FactoryNetworkIdEnumerator((int)player);
             _instancesData = new DynamicElympicsBehaviourInstancesData(_currentNetworkId.GetCurrent());
@@ -61,46 +64,45 @@ namespace Elympics
                 DestroyInstanceInternal(instanceData.ID);
 
             foreach (var instanceData in instancesToAdd)
-                _ = CreateInstanceInternal(instanceData.ID, instanceData.InstanceType, null, instanceData.NetworkIds);
+                _ = CreateInstanceInternal(instanceData.ID, instanceData.PrefabId, null, instanceData.NetworkIds);
 
             _instancesData.ApplyIncomingInstances();
         }
 
-        internal GameObject CreateInstance(string pathInResources, InstantiatedTransformConfig? transformConfig)
+        internal GameObject CreateInstance(int prefabId, InstantiatedTransformConfig? transformConfig)
         {
-            var instanceWrapper = CreateInstanceInternal(null, pathInResources, transformConfig, null);
+            var instanceWrapper = CreateInstanceInternal(null, prefabId, transformConfig, null);
             // Record the instance now that we know its NetworkIds
-            var instanceId = _instancesData.Add(instanceWrapper.NetworkIds, pathInResources);
+            var instanceId = _instancesData.Add(instanceWrapper.NetworkIds, prefabId);
             _createdInstanceWrappersCache[instanceId] = instanceWrapper;
             _createdGameObjectsIds[instanceWrapper.GameObject] = instanceId;
             return instanceWrapper.GameObject;
         }
 
         /// <summary>
-        /// Creates an instance of the prefab at <paramref name="pathInResources"/>.
+        /// Creates an instance of the prefab with ID <paramref name="prefabId"/>.
         /// </summary>
         /// <param name="instanceId">
         /// When non-null the caller has already reserved the instanceId (client apply path).
         /// When null this method does NOT add to dictionaries — the caller does it after.
         /// </param>
-        /// <param name="pathInResources">Path passed to <see cref="Resources.Load{T}"/>.</param>
+        /// <param name="prefabId">Index of the prefab in the <see cref="ElympicsPrefabRegistry"/>.</param>
         /// <param name="transformConfig">Optional spawn transform.</param>
         /// <param name="explicitNetworkIds">
         /// When non-null (client path), assign these NetworkIds directly to each behaviour in order,
         /// and sync them with the enumerator so future server allocations do not collide.
         /// When null (server path), let the enumerator allocate new ids via <see cref="FactoryNetworkIdEnumerator.MoveNextAndGetCurrent"/>.
         /// </param>
-        private CreatedInstanceWrapper CreateInstanceInternal(int? instanceId, string pathInResources, InstantiatedTransformConfig? transformConfig, int[] explicitNetworkIds)
+        private CreatedInstanceWrapper CreateInstanceInternal(int? instanceId, int prefabId, InstantiatedTransformConfig? transformConfig, int[] explicitNetworkIds)
         {
-            var createdPrefab = Resources.Load<GameObject>(pathInResources)
-                                ?? throw new ArgumentException($"Prefab you want to instantiate ({pathInResources}) does not exist");
-            var createdGameObject = _instantiate(_player, createdPrefab, transformConfig);
+            var prefab = _prefabRegistry.GetPrefab(prefabId);
+            var createdGameObject = _instantiate(_player, prefab, transformConfig);
             var elympicsBehaviours = createdGameObject.GetComponentsInChildren<ElympicsBehaviour>(true);
 
             if (explicitNetworkIds != null && explicitNetworkIds.Length != elympicsBehaviours.Length)
                 throw new InvalidOperationException(
-                    $"NetworkIds array length ({explicitNetworkIds.Length}) does not match the number of ElympicsBehaviours ({elympicsBehaviours.Length}) on prefab '{pathInResources}'. "
-                    + "This indicates a prefab mismatch between server and client.");
+                    $"NetworkIds array length ({explicitNetworkIds.Length}) does not match the number of ElympicsBehaviours ({elympicsBehaviours.Length}) on prefab '{prefab.name}'. "
+                    + $"This indicates a prefab mismatch between server and client. {PrefabRegistryLookup.RebuildFix}");
 
             var assignedNetworkIds = new int[elympicsBehaviours.Length];
 
@@ -126,7 +128,7 @@ namespace Elympics
 
                 assignedNetworkIds[i] = networkId;
                 behaviour.PredictableFor = _player;
-                behaviour.PrefabName = pathInResources;
+                behaviour.PrefabName = prefab.name;
                 _addBehaviour?.Invoke(behaviour);
             }
 

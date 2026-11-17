@@ -8,18 +8,21 @@ namespace Elympics.SnapshotAnalysis.Serialization
 {
     internal static partial class SnapshotDeserializer
     {
-        public static SnapshotReplayData DeserializeSnapshots(Stream stream)
+        /// <param name="prefabRegistry">Maps the Resources paths of spawned prefabs in version 0.1.0 files to prefab IDs.
+        /// Defaults to the project's registry.</param>
+        public static SnapshotReplayData DeserializeSnapshots(Stream stream, ElympicsPrefabRegistry? prefabRegistry = null)
         {
             var serializerVersion = MessagePackSerializer.Deserialize<string>(stream);
-            return CreateMatchingDeserializer(serializerVersion).DeserializeSnapshots(stream);
+            return CreateMatchingDeserializer(serializerVersion, prefabRegistry).DeserializeSnapshots(stream);
         }
 
-        private static Deserializer CreateMatchingDeserializer(string version)
+        private static Deserializer CreateMatchingDeserializer(string version, ElympicsPrefabRegistry? prefabRegistry)
         {
             return version switch
             {
                 SerializationUtil.LatestVersion => new LatestMessagePackDeserializer(),
-                //Legacy deserializers can be addede here in the future
+                ResourcesPathMessagePackDeserializer.Version => new ResourcesPathMessagePackDeserializer(
+                    new PrefabRegistryLookup(prefabRegistry != null ? prefabRegistry : ElympicsPrefabRegistry.LoadOrCreateEmpty())),
                 _ => throw new ArgumentException($"Unknown deserializer version: {version}", nameof(version)),
             };
         }

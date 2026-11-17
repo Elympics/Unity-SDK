@@ -37,6 +37,8 @@ namespace Elympics
         public event Action<ElympicsRpcMessageList>? RpcMessageListReceived;
         /// <summary>Raised on the network thread, with the client's tick from <see cref="ElympicsReadyMessage.Tick"/>.</summary>
         internal event Action<ElympicsPlayer, long?>? PlayerReadyReceived;
+        /// <summary>Raised on the network thread.</summary>
+        internal event Action<ElympicsPlayer, ElympicsClientHelloMessage>? ClientHelloReceived;
 
         private InitialMatchData _initialMatchData = null!;
         private int UserCount => _initialMatchData.UserData.Count;
@@ -109,6 +111,8 @@ namespace Elympics
             }
             else if (deserializedData is ElympicsReadyMessage readyMessage)
                 PlayerReadyReceived?.Invoke(player, readyMessage.Tick);
+            else if (deserializedData is ElympicsClientHelloMessage clientHello)
+                ClientHelloReceived?.Invoke(player, clientHello);
         }
 
         private void ProcessReceivedInputList(ElympicsInputList inputList, ElympicsPlayer player)
@@ -197,6 +201,8 @@ namespace Elympics
         }
 
         internal void SendStartDelayToPlayer(ElympicsStartDelayMessage startDelay, ElympicsPlayer player) => SendDataToPlayer(startDelay, player, true);
+
+        internal void SendServerHelloToPlayer(ElympicsServerHelloMessage serverHello, ElympicsPlayer player) => SendDataToPlayer(serverHello, player, true);
 
         private void SendDataToPlayer(IFromServer data, ElympicsPlayer player, bool reliable) =>
             SendSerializedDataToPlayer(MessagePackSerializer.Serialize(data), player, reliable);

@@ -72,17 +72,17 @@ namespace MessagePack.Resolvers
                 { typeof(global::Elympics.DynamicElympicsBehaviourInstanceData), 20 },
                 { typeof(global::Elympics.DynamicElympicsBehaviourInstancesDataState), 21 },
                 { typeof(global::Elympics.ElympicsBehaviourMetadata), 22 },
-                { typeof(global::Elympics.ElympicsGameStartMessage), 23 },
+                { typeof(global::Elympics.ElympicsClientHelloMessage), 23 },
                 { typeof(global::Elympics.ElympicsInput), 24 },
                 { typeof(global::Elympics.ElympicsInputList), 25 },
                 { typeof(global::Elympics.ElympicsPlayer), 26 },
                 { typeof(global::Elympics.ElympicsReadyMessage), 27 },
                 { typeof(global::Elympics.ElympicsRpcMessage), 28 },
                 { typeof(global::Elympics.ElympicsRpcMessageList), 29 },
-                { typeof(global::Elympics.ElympicsSnapshot), 30 },
-                { typeof(global::Elympics.ElympicsSnapshotPlayerInput), 31 },
-                { typeof(global::Elympics.ElympicsSnapshotWithMetadata), 32 },
-                { typeof(global::Elympics.ElympicsStartDelayMessage), 33 },
+                { typeof(global::Elympics.ElympicsServerHelloMessage), 30 },
+                { typeof(global::Elympics.ElympicsSnapshot), 31 },
+                { typeof(global::Elympics.ElympicsSnapshotPlayerInput), 32 },
+                { typeof(global::Elympics.ElympicsSnapshotWithMetadata), 33 },
                 { typeof(global::Elympics.FactoryPartState), 34 },
                 { typeof(global::Elympics.FactoryState), 35 },
                 { typeof(global::Elympics.InitialMatchPlayerDataGuid), 36 },
@@ -126,17 +126,17 @@ namespace MessagePack.Resolvers
                 case 20: return new MessagePack.Formatters.Elympics.DynamicElympicsBehaviourInstanceDataFormatter();
                 case 21: return new MessagePack.Formatters.Elympics.DynamicElympicsBehaviourInstancesDataStateFormatter();
                 case 22: return new MessagePack.Formatters.Elympics.ElympicsBehaviourMetadataFormatter();
-                case 23: return new MessagePack.Formatters.Elympics.ElympicsGameStartMessageFormatter();
+                case 23: return new MessagePack.Formatters.Elympics.ElympicsClientHelloMessageFormatter();
                 case 24: return new MessagePack.Formatters.Elympics.ElympicsInputFormatter();
                 case 25: return new MessagePack.Formatters.Elympics.ElympicsInputListFormatter();
                 case 26: return new MessagePack.Formatters.Elympics.ElympicsPlayerFormatter();
                 case 27: return new MessagePack.Formatters.Elympics.ElympicsReadyMessageFormatter();
                 case 28: return new MessagePack.Formatters.Elympics.ElympicsRpcMessageFormatter();
                 case 29: return new MessagePack.Formatters.Elympics.ElympicsRpcMessageListFormatter();
-                case 30: return new MessagePack.Formatters.Elympics.ElympicsSnapshotFormatter();
-                case 31: return new MessagePack.Formatters.Elympics.ElympicsSnapshotPlayerInputFormatter();
-                case 32: return new MessagePack.Formatters.Elympics.ElympicsSnapshotWithMetadataFormatter();
-                case 33: return new MessagePack.Formatters.Elympics.ElympicsStartDelayMessageFormatter();
+                case 30: return new MessagePack.Formatters.Elympics.ElympicsServerHelloMessageFormatter();
+                case 31: return new MessagePack.Formatters.Elympics.ElympicsSnapshotFormatter();
+                case 32: return new MessagePack.Formatters.Elympics.ElympicsSnapshotPlayerInputFormatter();
+                case 33: return new MessagePack.Formatters.Elympics.ElympicsSnapshotWithMetadataFormatter();
                 case 34: return new MessagePack.Formatters.Elympics.FactoryPartStateFormatter();
                 case 35: return new MessagePack.Formatters.Elympics.FactoryStateFormatter();
                 case 36: return new MessagePack.Formatters.Elympics.InitialMatchPlayerDataGuidFormatter();
@@ -303,19 +303,17 @@ namespace MessagePack.Formatters.Elympics
 
         public IFromServerFormatter()
         {
-            this.typeToKeyAndJumpMap = new global::System.Collections.Generic.Dictionary<global::System.RuntimeTypeHandle, global::System.Collections.Generic.KeyValuePair<int, int>>(4, global::MessagePack.Internal.RuntimeTypeHandleEqualityComparer.Default)
+            this.typeToKeyAndJumpMap = new global::System.Collections.Generic.Dictionary<global::System.RuntimeTypeHandle, global::System.Collections.Generic.KeyValuePair<int, int>>(3, global::MessagePack.Internal.RuntimeTypeHandleEqualityComparer.Default)
             {
                 { typeof(global::Elympics.ElympicsSnapshot).TypeHandle, new global::System.Collections.Generic.KeyValuePair<int, int>(0, 0) },
                 { typeof(global::Elympics.ElympicsRpcMessageList).TypeHandle, new global::System.Collections.Generic.KeyValuePair<int, int>(1, 1) },
-                { typeof(global::Elympics.ElympicsGameStartMessage).TypeHandle, new global::System.Collections.Generic.KeyValuePair<int, int>(3, 2) },
-                { typeof(global::Elympics.ElympicsStartDelayMessage).TypeHandle, new global::System.Collections.Generic.KeyValuePair<int, int>(4, 3) },
+                { typeof(global::Elympics.ElympicsServerHelloMessage).TypeHandle, new global::System.Collections.Generic.KeyValuePair<int, int>(2, 2) },
             };
-            this.keyToJumpMap = new global::System.Collections.Generic.Dictionary<int, int>(4)
+            this.keyToJumpMap = new global::System.Collections.Generic.Dictionary<int, int>(3)
             {
                 { 0, 0 },
                 { 1, 1 },
-                { 3, 2 },
-                { 4, 3 },
+                { 2, 2 },
             };
         }
 
@@ -335,10 +333,7 @@ namespace MessagePack.Formatters.Elympics
                         global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<global::Elympics.ElympicsRpcMessageList>(options.Resolver).Serialize(ref writer, (global::Elympics.ElympicsRpcMessageList)value, options);
                         break;
                     case 2:
-                        global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<global::Elympics.ElympicsGameStartMessage>(options.Resolver).Serialize(ref writer, (global::Elympics.ElympicsGameStartMessage)value, options);
-                        break;
-                    case 3:
-                        global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<global::Elympics.ElympicsStartDelayMessage>(options.Resolver).Serialize(ref writer, (global::Elympics.ElympicsStartDelayMessage)value, options);
+                        global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<global::Elympics.ElympicsServerHelloMessage>(options.Resolver).Serialize(ref writer, (global::Elympics.ElympicsServerHelloMessage)value, options);
                         break;
                     default:
                         break;
@@ -380,10 +375,7 @@ namespace MessagePack.Formatters.Elympics
                     result = (global::Elympics.IFromServer)global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<global::Elympics.ElympicsRpcMessageList>(options.Resolver).Deserialize(ref reader, options);
                     break;
                 case 2:
-                    result = (global::Elympics.IFromServer)global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<global::Elympics.ElympicsGameStartMessage>(options.Resolver).Deserialize(ref reader, options);
-                    break;
-                case 3:
-                    result = (global::Elympics.IFromServer)global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<global::Elympics.ElympicsStartDelayMessage>(options.Resolver).Deserialize(ref reader, options);
+                    result = (global::Elympics.IFromServer)global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<global::Elympics.ElympicsServerHelloMessage>(options.Resolver).Deserialize(ref reader, options);
                     break;
                 default:
                     reader.Skip();
@@ -402,17 +394,19 @@ namespace MessagePack.Formatters.Elympics
 
         public IToServerFormatter()
         {
-            this.typeToKeyAndJumpMap = new global::System.Collections.Generic.Dictionary<global::System.RuntimeTypeHandle, global::System.Collections.Generic.KeyValuePair<int, int>>(3, global::MessagePack.Internal.RuntimeTypeHandleEqualityComparer.Default)
+            this.typeToKeyAndJumpMap = new global::System.Collections.Generic.Dictionary<global::System.RuntimeTypeHandle, global::System.Collections.Generic.KeyValuePair<int, int>>(4, global::MessagePack.Internal.RuntimeTypeHandleEqualityComparer.Default)
             {
                 { typeof(global::Elympics.ElympicsInputList).TypeHandle, new global::System.Collections.Generic.KeyValuePair<int, int>(0, 0) },
                 { typeof(global::Elympics.ElympicsRpcMessageList).TypeHandle, new global::System.Collections.Generic.KeyValuePair<int, int>(1, 1) },
                 { typeof(global::Elympics.ElympicsReadyMessage).TypeHandle, new global::System.Collections.Generic.KeyValuePair<int, int>(2, 2) },
+                { typeof(global::Elympics.ElympicsClientHelloMessage).TypeHandle, new global::System.Collections.Generic.KeyValuePair<int, int>(3, 3) },
             };
-            this.keyToJumpMap = new global::System.Collections.Generic.Dictionary<int, int>(3)
+            this.keyToJumpMap = new global::System.Collections.Generic.Dictionary<int, int>(4)
             {
                 { 0, 0 },
                 { 1, 1 },
                 { 2, 2 },
+                { 3, 3 },
             };
         }
 
@@ -433,6 +427,9 @@ namespace MessagePack.Formatters.Elympics
                         break;
                     case 2:
                         global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<global::Elympics.ElympicsReadyMessage>(options.Resolver).Serialize(ref writer, (global::Elympics.ElympicsReadyMessage)value, options);
+                        break;
+                    case 3:
+                        global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<global::Elympics.ElympicsClientHelloMessage>(options.Resolver).Serialize(ref writer, (global::Elympics.ElympicsClientHelloMessage)value, options);
                         break;
                     default:
                         break;
@@ -475,6 +472,9 @@ namespace MessagePack.Formatters.Elympics
                     break;
                 case 2:
                     result = (global::Elympics.IToServer)global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<global::Elympics.ElympicsReadyMessage>(options.Resolver).Deserialize(ref reader, options);
+                    break;
+                case 3:
+                    result = (global::Elympics.IToServer)global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<global::Elympics.ElympicsClientHelloMessage>(options.Resolver).Deserialize(ref reader, options);
                     break;
                 default:
                     reader.Skip();
@@ -525,7 +525,7 @@ namespace MessagePack.Formatters.Elympics
             writer.WriteArrayHeader(3);
             writer.Write(value.ID);
             global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<int[]>(formatterResolver).Serialize(ref writer, value.NetworkIds, options);
-            global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<string>(formatterResolver).Serialize(ref writer, value.InstanceType, options);
+            writer.Write(value.PrefabId);
         }
 
         public global::Elympics.DynamicElympicsBehaviourInstanceData Deserialize(ref global::MessagePack.MessagePackReader reader, global::MessagePack.MessagePackSerializerOptions options)
@@ -540,7 +540,7 @@ namespace MessagePack.Formatters.Elympics
             var length = reader.ReadArrayHeader();
             var __ID__ = default(int);
             var __NetworkIds__ = default(int[]);
-            var __InstanceType__ = default(string);
+            var __PrefabId__ = default(int);
 
             for (int i = 0; i < length; i++)
             {
@@ -553,7 +553,7 @@ namespace MessagePack.Formatters.Elympics
                         __NetworkIds__ = global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<int[]>(formatterResolver).Deserialize(ref reader, options);
                         break;
                     case 2:
-                        __InstanceType__ = global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<string>(formatterResolver).Deserialize(ref reader, options);
+                        __PrefabId__ = reader.ReadInt32();
                         break;
                     default:
                         reader.Skip();
@@ -561,7 +561,7 @@ namespace MessagePack.Formatters.Elympics
                 }
             }
 
-            var ____result = new global::Elympics.DynamicElympicsBehaviourInstanceData(__ID__, __NetworkIds__, __InstanceType__);
+            var ____result = new global::Elympics.DynamicElympicsBehaviourInstanceData(__ID__, __NetworkIds__, __PrefabId__);
             reader.Depth--;
             return ____result;
         }
@@ -665,10 +665,10 @@ namespace MessagePack.Formatters.Elympics
         }
     }
 
-    public sealed class ElympicsGameStartMessageFormatter : global::MessagePack.Formatters.IMessagePackFormatter<global::Elympics.ElympicsGameStartMessage>
+    public sealed class ElympicsClientHelloMessageFormatter : global::MessagePack.Formatters.IMessagePackFormatter<global::Elympics.ElympicsClientHelloMessage>
     {
 
-        public void Serialize(ref global::MessagePack.MessagePackWriter writer, global::Elympics.ElympicsGameStartMessage value, global::MessagePack.MessagePackSerializerOptions options)
+        public void Serialize(ref global::MessagePack.MessagePackWriter writer, global::Elympics.ElympicsClientHelloMessage value, global::MessagePack.MessagePackSerializerOptions options)
         {
             if (value == null)
             {
@@ -676,11 +676,12 @@ namespace MessagePack.Formatters.Elympics
                 return;
             }
 
+            global::MessagePack.IFormatterResolver formatterResolver = options.Resolver;
             writer.WriteArrayHeader(1);
-            writer.Write(value.StartTick);
+            global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<string>(formatterResolver).Serialize(ref writer, value.PrefabRegistryHash, options);
         }
 
-        public global::Elympics.ElympicsGameStartMessage Deserialize(ref global::MessagePack.MessagePackReader reader, global::MessagePack.MessagePackSerializerOptions options)
+        public global::Elympics.ElympicsClientHelloMessage Deserialize(ref global::MessagePack.MessagePackReader reader, global::MessagePack.MessagePackSerializerOptions options)
         {
             if (reader.TryReadNil())
             {
@@ -688,15 +689,16 @@ namespace MessagePack.Formatters.Elympics
             }
 
             options.Security.DepthStep(ref reader);
+            global::MessagePack.IFormatterResolver formatterResolver = options.Resolver;
             var length = reader.ReadArrayHeader();
-            var ____result = new global::Elympics.ElympicsGameStartMessage();
+            var ____result = new global::Elympics.ElympicsClientHelloMessage();
 
             for (int i = 0; i < length; i++)
             {
                 switch (i)
                 {
                     case 0:
-                        ____result.StartTick = reader.ReadInt64();
+                        ____result.PrefabRegistryHash = global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<string>(formatterResolver).Deserialize(ref reader, options);
                         break;
                     default:
                         reader.Skip();
@@ -844,9 +846,7 @@ namespace MessagePack.Formatters.Elympics
                 return;
             }
 
-            global::MessagePack.IFormatterResolver formatterResolver = options.Resolver;
-            writer.WriteArrayHeader(1);
-            global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<long?>(formatterResolver).Serialize(ref writer, value.Tick, options);
+            writer.WriteArrayHeader(0);
         }
 
         public global::Elympics.ElympicsReadyMessage Deserialize(ref global::MessagePack.MessagePackReader reader, global::MessagePack.MessagePackSerializerOptions options)
@@ -856,26 +856,8 @@ namespace MessagePack.Formatters.Elympics
                 return null;
             }
 
-            options.Security.DepthStep(ref reader);
-            global::MessagePack.IFormatterResolver formatterResolver = options.Resolver;
-            var length = reader.ReadArrayHeader();
-            var ____result = new global::Elympics.ElympicsReadyMessage();
-
-            for (int i = 0; i < length; i++)
-            {
-                switch (i)
-                {
-                    case 0:
-                        ____result.Tick = global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<long?>(formatterResolver).Deserialize(ref reader, options);
-                        break;
-                    default:
-                        reader.Skip();
-                        break;
-                }
-            }
-
-            reader.Depth--;
-            return ____result;
+            reader.Skip();
+            return new global::Elympics.ElympicsReadyMessage();
         }
     }
 
@@ -991,6 +973,52 @@ namespace MessagePack.Formatters.Elympics
         }
     }
 
+    public sealed class ElympicsServerHelloMessageFormatter : global::MessagePack.Formatters.IMessagePackFormatter<global::Elympics.ElympicsServerHelloMessage>
+    {
+
+        public void Serialize(ref global::MessagePack.MessagePackWriter writer, global::Elympics.ElympicsServerHelloMessage value, global::MessagePack.MessagePackSerializerOptions options)
+        {
+            if (value == null)
+            {
+                writer.WriteNil();
+                return;
+            }
+
+            global::MessagePack.IFormatterResolver formatterResolver = options.Resolver;
+            writer.WriteArrayHeader(1);
+            global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<string>(formatterResolver).Serialize(ref writer, value.PrefabRegistryHash, options);
+        }
+
+        public global::Elympics.ElympicsServerHelloMessage Deserialize(ref global::MessagePack.MessagePackReader reader, global::MessagePack.MessagePackSerializerOptions options)
+        {
+            if (reader.TryReadNil())
+            {
+                return null;
+            }
+
+            options.Security.DepthStep(ref reader);
+            global::MessagePack.IFormatterResolver formatterResolver = options.Resolver;
+            var length = reader.ReadArrayHeader();
+            var ____result = new global::Elympics.ElympicsServerHelloMessage();
+
+            for (int i = 0; i < length; i++)
+            {
+                switch (i)
+                {
+                    case 0:
+                        ____result.PrefabRegistryHash = global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<string>(formatterResolver).Deserialize(ref reader, options);
+                        break;
+                    default:
+                        reader.Skip();
+                        break;
+                }
+            }
+
+            reader.Depth--;
+            return ____result;
+        }
+    }
+
     public sealed class ElympicsSnapshotFormatter : global::MessagePack.Formatters.IMessagePackFormatter<global::Elympics.ElympicsSnapshot>
     {
 
@@ -1003,12 +1031,15 @@ namespace MessagePack.Formatters.Elympics
             }
 
             global::MessagePack.IFormatterResolver formatterResolver = options.Resolver;
-            writer.WriteArrayHeader(5);
+            writer.WriteArrayHeader(8);
             writer.Write(value.Tick);
             global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<global::System.DateTime>(formatterResolver).Serialize(ref writer, value.TickStartUtc, options);
             global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<global::Elympics.FactoryState>(formatterResolver).Serialize(ref writer, value.Factory, options);
             global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<global::System.Collections.Generic.Dictionary<int, byte[]>>(formatterResolver).Serialize(ref writer, value.Data, options);
             global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<global::System.Collections.Generic.Dictionary<int, global::Elympics.TickToPlayerInput>>(formatterResolver).Serialize(ref writer, value.TickToPlayersInputData, options);
+            writer.WriteNil();
+            writer.WriteNil();
+            global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<long?>(formatterResolver).Serialize(ref writer, value.GameStartTick, options);
         }
 
         public global::Elympics.ElympicsSnapshot Deserialize(ref global::MessagePack.MessagePackReader reader, global::MessagePack.MessagePackSerializerOptions options)
@@ -1025,6 +1056,7 @@ namespace MessagePack.Formatters.Elympics
             var __Factory__ = default(global::Elympics.FactoryState);
             var __Data__ = default(global::System.Collections.Generic.Dictionary<int, byte[]>);
             var __TickToPlayersInputData__ = default(global::System.Collections.Generic.Dictionary<int, global::Elympics.TickToPlayerInput>);
+            var __GameStartTick__ = default(long?);
             var __Tick__ = default(long);
 
             for (int i = 0; i < length; i++)
@@ -1046,6 +1078,9 @@ namespace MessagePack.Formatters.Elympics
                     case 4:
                         __TickToPlayersInputData__ = global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<global::System.Collections.Generic.Dictionary<int, global::Elympics.TickToPlayerInput>>(formatterResolver).Deserialize(ref reader, options);
                         break;
+                    case 7:
+                        __GameStartTick__ = global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<long?>(formatterResolver).Deserialize(ref reader, options);
+                        break;
                     default:
                         reader.Skip();
                         break;
@@ -1053,6 +1088,14 @@ namespace MessagePack.Formatters.Elympics
             }
 
             var ____result = new global::Elympics.ElympicsSnapshot(__Tick__, __TickStartUtc__, __Factory__, __Data__, __TickToPlayersInputData__);
+            if (length <= 7)
+            {
+                goto MEMBER_ASSIGNMENT_END;
+            }
+
+            ____result.GameStartTick = __GameStartTick__;
+
+        MEMBER_ASSIGNMENT_END:
             reader.Depth--;
             return ____result;
         }
@@ -1116,7 +1159,7 @@ namespace MessagePack.Formatters.Elympics
             }
 
             global::MessagePack.IFormatterResolver formatterResolver = options.Resolver;
-            writer.WriteArrayHeader(7);
+            writer.WriteArrayHeader(8);
             writer.Write(value.Tick);
             global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<global::System.DateTime>(formatterResolver).Serialize(ref writer, value.TickStartUtc, options);
             global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<global::Elympics.FactoryState>(formatterResolver).Serialize(ref writer, value.Factory, options);
@@ -1124,6 +1167,7 @@ namespace MessagePack.Formatters.Elympics
             global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<global::System.Collections.Generic.Dictionary<int, global::Elympics.TickToPlayerInput>>(formatterResolver).Serialize(ref writer, value.TickToPlayersInputData, options);
             global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<global::System.DateTime>(formatterResolver).Serialize(ref writer, value.TickEndUtc, options);
             global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<global::System.Collections.Generic.List<global::Elympics.ElympicsBehaviourMetadata>>(formatterResolver).Serialize(ref writer, value.Metadata, options);
+            global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<long?>(formatterResolver).Serialize(ref writer, value.GameStartTick, options);
         }
 
         public global::Elympics.ElympicsSnapshotWithMetadata Deserialize(ref global::MessagePack.MessagePackReader reader, global::MessagePack.MessagePackSerializerOptions options)
@@ -1142,6 +1186,7 @@ namespace MessagePack.Formatters.Elympics
             var __Factory__ = default(global::Elympics.FactoryState);
             var __Data__ = default(global::System.Collections.Generic.Dictionary<int, byte[]>);
             var __TickToPlayersInputData__ = default(global::System.Collections.Generic.Dictionary<int, global::Elympics.TickToPlayerInput>);
+            var __GameStartTick__ = default(long?);
             var __Tick__ = default(long);
 
             for (int i = 0; i < length; i++)
@@ -1169,50 +1214,8 @@ namespace MessagePack.Formatters.Elympics
                     case 6:
                         __Metadata__ = global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<global::System.Collections.Generic.List<global::Elympics.ElympicsBehaviourMetadata>>(formatterResolver).Deserialize(ref reader, options);
                         break;
-                    default:
-                        reader.Skip();
-                        break;
-                }
-            }
-
-            var ____result = new global::Elympics.ElympicsSnapshotWithMetadata(__Tick__, __TickStartUtc__, __Factory__, __Data__, __TickToPlayersInputData__, __TickEndUtc__, __Metadata__);
-            reader.Depth--;
-            return ____result;
-        }
-    }
-
-    public sealed class ElympicsStartDelayMessageFormatter : global::MessagePack.Formatters.IMessagePackFormatter<global::Elympics.ElympicsStartDelayMessage>
-    {
-
-        public void Serialize(ref global::MessagePack.MessagePackWriter writer, global::Elympics.ElympicsStartDelayMessage value, global::MessagePack.MessagePackSerializerOptions options)
-        {
-            if (value == null)
-            {
-                writer.WriteNil();
-                return;
-            }
-
-            writer.WriteArrayHeader(1);
-            writer.Write(value.DelayTicks);
-        }
-
-        public global::Elympics.ElympicsStartDelayMessage Deserialize(ref global::MessagePack.MessagePackReader reader, global::MessagePack.MessagePackSerializerOptions options)
-        {
-            if (reader.TryReadNil())
-            {
-                return null;
-            }
-
-            options.Security.DepthStep(ref reader);
-            var length = reader.ReadArrayHeader();
-            var ____result = new global::Elympics.ElympicsStartDelayMessage();
-
-            for (int i = 0; i < length; i++)
-            {
-                switch (i)
-                {
-                    case 0:
-                        ____result.DelayTicks = reader.ReadInt64();
+                    case 7:
+                        __GameStartTick__ = global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<long?>(formatterResolver).Deserialize(ref reader, options);
                         break;
                     default:
                         reader.Skip();
@@ -1220,6 +1223,7 @@ namespace MessagePack.Formatters.Elympics
                 }
             }
 
+            var ____result = new global::Elympics.ElympicsSnapshotWithMetadata(__Tick__, __TickStartUtc__, __Factory__, __Data__, __TickToPlayersInputData__, __TickEndUtc__, __Metadata__, __GameStartTick__);
             reader.Depth--;
             return ____result;
         }
@@ -1674,9 +1678,8 @@ namespace MessagePack.Formatters.Elympics.SnapshotAnalysis.Serialization
             }
 
             global::MessagePack.IFormatterResolver formatterResolver = options.Resolver;
-            writer.WriteArrayHeader(2);
+            writer.WriteArrayHeader(1);
             global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<global::Elympics.ElympicsSnapshotWithMetadata[]>(formatterResolver).Serialize(ref writer, value.Snapshots, options);
-            global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<long?>(formatterResolver).Serialize(ref writer, value.GameStartTick, options);
         }
 
         public global::Elympics.SnapshotAnalysis.Serialization.SnapshotSerializationPackage Deserialize(ref global::MessagePack.MessagePackReader reader, global::MessagePack.MessagePackSerializerOptions options)
@@ -1697,9 +1700,6 @@ namespace MessagePack.Formatters.Elympics.SnapshotAnalysis.Serialization
                 {
                     case 0:
                         ____result.Snapshots = global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<global::Elympics.ElympicsSnapshotWithMetadata[]>(formatterResolver).Deserialize(ref reader, options);
-                        break;
-                    case 1:
-                        ____result.GameStartTick = global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<long?>(formatterResolver).Deserialize(ref reader, options);
                         break;
                     default:
                         reader.Skip();

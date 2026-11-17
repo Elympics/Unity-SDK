@@ -42,7 +42,7 @@ namespace Elympics
                 maxPlayerCount,
                 ElympicsPlayer.SpawnableSpecialPlayerIndices.Length);
 
-            factory.Initialize(elympicsBase, AddNewBehaviour, RemoveBehaviour);
+            factory.Initialize(elympicsBase, elympicsBase.PrefabRegistry, AddNewBehaviour, RemoveBehaviour);
 
             _elympicsBehaviours = new ElympicsBehavioursContainer(_elympics.Player);
             var foundElympicsBehaviours = FindElympicsBehavioursSorted();
@@ -159,7 +159,7 @@ namespace Elympics
             }
 
             // Reset factory state — new Initialize replaces old _elympicsFactoryParts.
-            factory.Initialize(_elympics, AddNewBehaviour, RemoveBehaviour);
+            factory.Initialize(_elympics, _elympics.PrefabRegistry, AddNewBehaviour, RemoveBehaviour);
         }
 
         internal List<GameObject> GetAllElympicsBehavioursGO()

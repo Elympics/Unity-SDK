@@ -6,6 +6,9 @@ using System.Linq;
 using Elympics.Cysharp.Threading.Tasks;
 using Elympics.SnapshotAnalysis;
 using Elympics.SnapshotAnalysis.Serialization;
+using MessagePack;
+using MessagePack.Formatters;
+using MessagePack.Resolvers;
 using NUnit.Framework;
 using UnityEngine.TestTools;
 
@@ -76,6 +79,73 @@ namespace Elympics.Tests.SnapshotAnalysis
             }
         });
 
+        [Test]
+        public void Version010FilesMapResourcesPathsToPrefabIds()
+        {
+            var snapshot = CreateTestSnapshot(0);
+            var stream = CreateVersion010Stream(snapshot, ResourcesPaths);
+
+            var deserialized = SnapshotDeserializer.DeserializeSnapshots(stream, CreateRegistry(ResourcesPaths));
+
+            AssertSnapshotsAreEqual(snapshot, deserialized.Snapshots[0]);
+        }
+
+        [Test]
+        public void Version010FilesWithAnUnregisteredPathThrow()
+        {
+            var stream = CreateVersion010Stream(CreateTestSnapshot(0), new[] { "a/zero", "missing/prefab", "c/two" });
+
+            var exception = Assert.Catch(() => SnapshotDeserializer.DeserializeSnapshots(stream, CreateRegistry(ResourcesPaths)));
+
+            while (exception.InnerException != null)
+                exception = exception.InnerException;
+            Assert.That(exception, Is.TypeOf<ElympicsException>());
+            StringAssert.Contains("missing/prefab", exception.Message);
+        }
+
+        private static readonly string[] ResourcesPaths = { "a/zero", "b/one", "c/two" };
+
+        private static ElympicsPrefabRegistry CreateRegistry(string[] resourcesPaths)
+        {
+            var registry = UnityEngine.ScriptableObject.CreateInstance<ElympicsPrefabRegistry>();
+            registry.SetContents(resourcesPaths.Select((path, id) => new ElympicsPrefabRegistry.Entry(id.ToString(), null, path)).ToArray(), default, 0);
+            return registry;
+        }
+
+        /// <summary>Writes a file in the 0.1.0 format, which identified spawned prefabs by their Resources paths.</summary>
+        private static MemoryStream CreateVersion010Stream(ElympicsSnapshotWithMetadata snapshot, string[] pathsByPrefabId)
+        {
+            var options = MessagePackSerializer.DefaultOptions
+                .WithCompression(MessagePackCompression.Lz4BlockArray)
+                .WithResolver(CompositeResolver.Create(
+                    new IMessagePackFormatter[] { new InstanceDataWithResourcesPathFormatter(pathsByPrefabId) },
+                    new[] { MessagePackSerializer.DefaultOptions.Resolver }));
+            var stream = new MemoryStream();
+            MessagePackSerializer.Serialize(stream, "0.1.0");
+            MessagePackSerializer.Serialize(stream, CreateTestInitData(), options);
+            MessagePackSerializer.Serialize(stream, new SnapshotSerializationPackage { Snapshots = new[] { snapshot } }, options);
+            stream.Position = 0;
+            return stream;
+        }
+
+        private class InstanceDataWithResourcesPathFormatter : IMessagePackFormatter<DynamicElympicsBehaviourInstanceData>
+        {
+            private readonly string[] _pathsByPrefabId;
+
+            public InstanceDataWithResourcesPathFormatter(string[] pathsByPrefabId) => _pathsByPrefabId = pathsByPrefabId;
+
+            public void Serialize(ref MessagePackWriter writer, DynamicElympicsBehaviourInstanceData value, MessagePackSerializerOptions options)
+            {
+                writer.WriteArrayHeader(3);
+                writer.Write(value.ID);
+                options.Resolver.GetFormatterWithVerify<int[]>().Serialize(ref writer, value.NetworkIds, options);
+                writer.Write(_pathsByPrefabId[value.PrefabId]);
+            }
+
+            public DynamicElympicsBehaviourInstanceData Deserialize(ref MessagePackReader reader, MessagePackSerializerOptions options) =>
+                throw new NotSupportedException();
+        }
+
         [TestCase(null)]
         [TestCase(123L)]
         public void PackageGameStartTickSurvivesSerialization(long? startTick)
@@ -140,8 +210,8 @@ namespace Elympics.Tests.SnapshotAnalysis
                 (
                     new()
                     {
-                        { 27, new(29, new(1, new() { { 30, new(31, new[] { 32 }, "tst1") } } )) },
-                        { 33, new(34, new(1, new() { { 35, new(36, new[] { 37 }, "tst2") } } )) },
+                        { 27, new(29, new(1, new() { { 30, new(31, new[] { 32 }, 1) } } )) },
+                        { 33, new(34, new(1, new() { { 35, new(36, new[] { 37 }, 2) } } )) },
                     }
                 ),
                 new() { { 27, new byte[] { 1, 2, 3 } }, { 28, new byte[] { 1, 2, 3 } } },

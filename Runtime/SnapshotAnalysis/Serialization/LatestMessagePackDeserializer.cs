@@ -14,7 +14,7 @@ namespace Elympics.SnapshotAnalysis.Serialization
             private readonly Dictionary<int, byte[]> _unpackSourceData = new();
             public override SnapshotReplayData DeserializeSnapshots(Stream stream)
             {
-                _options ??= MessagePackSerializer.DefaultOptions.WithCompression(MessagePackCompression.Lz4BlockArray);
+                _options ??= CreateOptions();
                 var initData = MessagePackSerializer.Deserialize<SnapshotSaverInitData>(stream, _options);
                 var snapshots = new Dictionary<long, ElympicsSnapshotWithMetadata>();
 
@@ -51,6 +51,9 @@ namespace Elympics.SnapshotAnalysis.Serialization
 
                 return new SnapshotReplayData { InitData = initData, Snapshots = snapshots, GameStartTick = gameStartTick };
             }
+
+            protected virtual MessagePackSerializerOptions CreateOptions() =>
+                MessagePackSerializer.DefaultOptions.WithCompression(MessagePackCompression.Lz4BlockArray);
         }
     }
 }

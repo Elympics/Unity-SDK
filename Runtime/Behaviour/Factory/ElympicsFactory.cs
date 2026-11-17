@@ -12,6 +12,7 @@ namespace Elympics
         private Action<int> RemoveBehaviour;
 
         private ElympicsPlayer _player;
+        private PrefabRegistryLookup _prefabRegistry;
         private SortedDictionary<ElympicsPlayer, ElympicsFactoryPart> _elympicsFactoryParts;
 
         private FactoryNetworkIdEnumerator _checkEqualsEnumerator;
@@ -24,9 +25,10 @@ namespace Elympics
         private HashSet<int> _collectedPlayerIndexes;
         private List<ElympicsPlayer> _elympicsFactoryPartsToRemove;
 
-        internal void Initialize(IElympics elympics, Action<ElympicsBehaviour> addBehaviour, Action<int> removeBehaviour)
+        internal void Initialize(IElympics elympics, ElympicsPrefabRegistry prefabRegistry, Action<ElympicsBehaviour> addBehaviour, Action<int> removeBehaviour)
         {
             _player = elympics.Player;
+            _prefabRegistry = new PrefabRegistryLookup(prefabRegistry);
 
             AddBehaviour = addBehaviour;
             RemoveBehaviour = removeBehaviour;
@@ -47,10 +49,16 @@ namespace Elympics
             _elympicsFactoryPartsToRemove = new List<ElympicsPlayer>();
         }
 
-        internal GameObject CreateInstance(string pathInResources, ElympicsPlayer player, InstantiatedTransformConfig? transformConfig)
+        internal GameObject CreateInstance(GameObject prefab, ElympicsPlayer player, InstantiatedTransformConfig? transformConfig) =>
+            CreateInstance(_prefabRegistry.GetId(prefab), player, transformConfig);
+
+        internal GameObject CreateInstance(string pathInResources, ElympicsPlayer player, InstantiatedTransformConfig? transformConfig) =>
+            CreateInstance(_prefabRegistry.GetId(pathInResources), player, transformConfig);
+
+        private GameObject CreateInstance(int prefabId, ElympicsPlayer player, InstantiatedTransformConfig? transformConfig)
         {
             var elympicsFactoryPart = GetOrCreateFactoryPart(player);
-            return elympicsFactoryPart.CreateInstance(pathInResources, transformConfig);
+            return elympicsFactoryPart.CreateInstance(prefabId, transformConfig);
         }
 
         internal void DestroyInstance(GameObject go)
@@ -153,7 +161,7 @@ namespace Elympics
             if (_elympicsFactoryParts.TryGetValue(player, out var elympicsFactoryPart))
                 return elympicsFactoryPart;
 
-            elympicsFactoryPart = new ElympicsFactoryPart(player, Instantiate, Destroy, AddBehaviour, RemoveBehaviour);
+            elympicsFactoryPart = new ElympicsFactoryPart(player, _prefabRegistry, Instantiate, Destroy, AddBehaviour, RemoveBehaviour);
             _elympicsFactoryParts.Add(player, elympicsFactoryPart);
 
             return elympicsFactoryPart;

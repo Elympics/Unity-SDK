@@ -1,3 +1,4 @@
+using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Reflection;
@@ -70,21 +71,50 @@ namespace Elympics
         /// <summary>
         /// Synchronize a prefab instantiation and process all of its ElympicsBehaviour components.
         /// </summary>
-        /// <param name="pathInResources">Path to the instantiated prefab which must reside in Resources directory.</param>
+        /// <param name="prefab">
+        /// The prefab to instantiate. It must have Spawnable enabled on its root <see cref="ElympicsBehaviour"/>,
+        /// or reside in a Resources directory and contain an <see cref="ElympicsBehaviour"/>.
+        /// </param>
         /// <param name="player">The player for whom the instantiated object will be predictable.</param>
         /// <returns>Created game object.</returns>
         /// <remarks>For object destruction see <see cref="ElympicsDestroy"/>.</remarks>
-        public GameObject ElympicsInstantiate(string pathInResources, ElympicsPlayer player) => InstantiateInternal(pathInResources, player, null);
+        public GameObject ElympicsInstantiate(GameObject prefab, ElympicsPlayer player)
+        {
+            ThrowIfCalledInWrongContextWithPlayer(player);
+            return GetFactory().CreateInstance(prefab, player, null);
+        }
 
         /// <param name="position">Position in the world space where the prefab will be instantiated.</param>
         /// <param name="rotation">Rotation applied to the instantiated prefab.</param>
-        /// <inheritdoc cref="ElympicsInstantiate(string,ElympicsPlayer)"/>/>
-        public GameObject ElympicsInstantiate(string pathInResources, ElympicsPlayer player, Vector3 position, Quaternion rotation) => InstantiateInternal(pathInResources, player, new(position, rotation));
-
-        private GameObject InstantiateInternal(string pathInResources, ElympicsPlayer player, InstantiatedTransformConfig? transformConfig)
+        /// <inheritdoc cref="ElympicsInstantiate(GameObject,ElympicsPlayer)"/>
+        public GameObject ElympicsInstantiate(GameObject prefab, ElympicsPlayer player, Vector3 position, Quaternion rotation)
         {
             ThrowIfCalledInWrongContextWithPlayer(player);
-            return GetFactory().CreateInstance(pathInResources, player, transformConfig);
+            return GetFactory().CreateInstance(prefab, player, new(position, rotation));
+        }
+
+        /// <summary>
+        /// Synchronize a prefab instantiation and process all of its ElympicsBehaviour components.
+        /// </summary>
+        /// <param name="pathInResources">Path to the instantiated prefab, relative to a Resources directory.</param>
+        /// <param name="player">The player for whom the instantiated object will be predictable.</param>
+        /// <returns>Created game object.</returns>
+        /// <remarks>For object destruction see <see cref="ElympicsDestroy"/>.</remarks>
+        [Obsolete("Pass the prefab instead of its path in Resources.")]
+        public GameObject ElympicsInstantiate(string pathInResources, ElympicsPlayer player)
+        {
+            ThrowIfCalledInWrongContextWithPlayer(player);
+            return GetFactory().CreateInstance(pathInResources, player, null);
+        }
+
+        /// <param name="position">Position in the world space where the prefab will be instantiated.</param>
+        /// <param name="rotation">Rotation applied to the instantiated prefab.</param>
+        /// <inheritdoc cref="ElympicsInstantiate(string,ElympicsPlayer)"/>
+        [Obsolete("Pass the prefab instead of its path in Resources.")]
+        public GameObject ElympicsInstantiate(string pathInResources, ElympicsPlayer player, Vector3 position, Quaternion rotation)
+        {
+            ThrowIfCalledInWrongContextWithPlayer(player);
+            return GetFactory().CreateInstance(pathInResources, player, new(position, rotation));
         }
 
 

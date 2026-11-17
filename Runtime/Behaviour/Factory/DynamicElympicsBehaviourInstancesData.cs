@@ -82,11 +82,11 @@ namespace Elympics
             _ = _instances.Remove(instanceId);
         }
 
-        internal int Add(int[] networkIds, string pathInResources)
+        internal int Add(int[] networkIds, int prefabId)
         {
             var instanceId = _instancesCounter;
             _instancesCounter++;
-            _instances.Add(instanceId, new DynamicElympicsBehaviourInstanceData(instanceId, networkIds, pathInResources));
+            _instances.Add(instanceId, new DynamicElympicsBehaviourInstanceData(instanceId, networkIds, prefabId));
             return instanceId;
         }
 

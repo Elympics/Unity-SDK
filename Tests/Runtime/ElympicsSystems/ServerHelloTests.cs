@@ -52,10 +52,15 @@ namespace Elympics.Tests
 
             server.PrefabRegistry = CreateRegistry(ServerHash);
             server.InitializeInternal(config, _gameEngineAdapter, behavioursManager, new NullServerPlayerHandler(), null!, null!);
+            behavioursManager.InitializeInternal(server, MaxPlayers);
         }
 
         [TearDown]
-        public void TearDown() => Object.DestroyImmediate(_serverObject);
+        public void TearDown()
+        {
+            Object.DestroyImmediate(_serverObject);
+            ElympicsBehavioursManager.ResetStatics();
+        }
 
         [UnityTest]
         public IEnumerator MatchingHelloIsAnsweredWithoutError()
@@ -95,6 +100,20 @@ namespace Elympics.Tests
         }
 
         [UnityTest]
+        public IEnumerator HelloAfterARejoinWithoutDisconnectIsAnsweredAgain()
+        {
+            _gameEngineAdapter.OnPlayerConnected(PlayerUserId);
+            ReceiveClientHello(ServerHash.ToString());
+            yield return WaitForReply();
+
+            _gameEngineAdapter.OnPlayerConnected(PlayerUserId);
+            ReceiveClientHello(ServerHash.ToString());
+            yield return WaitForReply(2);
+
+            Assert.That(_reliableReplies, Has.Count.EqualTo(2));
+        }
+
+        [UnityTest]
         public IEnumerator InvalidHashIsNotEchoedToTheLog()
         {
             ReceiveClientHello("<invalid>\nhash");
@@ -109,9 +128,9 @@ namespace Elympics.Tests
                 MessagePackSerializer.Serialize<IToServer>(new ElympicsClientHelloMessage { PrefabRegistryHash = hash }), PlayerUserId);
 
         /// <summary>The server handles the hello on the main thread loop.</summary>
-        private IEnumerator WaitForReply()
+        private IEnumerator WaitForReply(int replyCount = 1)
         {
-            for (var frame = 0; frame < 10 && _reliableReplies.Count == 0; frame++)
+            for (var frame = 0; frame < 10 && _reliableReplies.Count < replyCount; frame++)
                 yield return null;
         }
 

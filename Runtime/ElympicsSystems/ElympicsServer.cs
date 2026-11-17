@@ -369,6 +369,8 @@ namespace Elympics
 
         private void OnPlayerConnected(ElympicsPlayer player) => Enqueue(() =>
         {
+            // A rejoin from another client (e.g. a refreshed browser tab) can arrive without a disconnect.
+            _ = _playersGreeted.Remove(player);
             ElympicsBehavioursManager.OnPlayerConnected(player);
             if (!HumanPlayers.Contains(player))
                 return;

@@ -21,7 +21,9 @@ namespace Elympics
     internal static class PrefabRegistryCollector
     {
         /// <summary>Bump whenever the entry rule or the hash recipe changes, so existing registries get rescanned.</summary>
-        internal const int CollectorVersion = 1;
+        internal const int CollectorVersion = 2;
+        /// <summary>The SDK's own Resources/Elympics.prefab, which games never spawn.</summary>
+        internal const string SdkPrefabGuid = "f96262bc694c229408688203398b88ed";
         internal const string RegistryAssetPath = ElympicsConfig.ElympicsResourcesPath + "/ElympicsPrefabRegistry.asset";
 
         private const string ResourcesFolder = "Resources";
@@ -190,7 +192,7 @@ namespace Elympics
         internal static bool TryCreateEntry(string path, string guid, out ElympicsPrefabRegistry.Entry entry)
         {
             entry = default;
-            if (!IsPrefabPath(path) || !DependsOnElympicsBehaviour(path))
+            if (guid == SdkPrefabGuid || !IsPrefabPath(path) || !DependsOnElympicsBehaviour(path))
                 return false;
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
             if (prefab == null)

@@ -73,6 +73,15 @@ namespace Elympics.Editor.Tests
         }
 
         [Test]
+        public void SdkPrefabIsNotRegistered()
+        {
+            var path = AssetDatabase.GUIDToAssetPath(PrefabRegistryCollector.SdkPrefabGuid);
+            Assume.That(AssetDatabase.LoadAssetAtPath<GameObject>(path).GetComponentInChildren<ElympicsBehaviour>(true), Is.Not.Null);
+
+            Assert.That(TryCreateEntry(path, out _), Is.False);
+        }
+
+        [Test]
         public void RescanWritesTheRegistryOnlyWhenItChanges()
         {
             _ = PrefabRegistryCollector.RescanAll();

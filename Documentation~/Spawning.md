@@ -27,10 +27,11 @@ error. A spawn that refers to a prefab the client doesn't know throws an `Elympi
 
 ## Moving from paths in Resources
 
-Nothing has to change: prefabs in Resources stay registered, and `ElympicsInstantiate(string pathInResources, …)`
-still works, though it's obsolete. To stop depending on Resources:
+No code has to change: prefabs in Resources stay registered, and `ElympicsInstantiate(string pathInResources, …)`
+still works, though it's obsolete. Like every registered prefab, they are now loaded when a match starts, not on their
+first spawn. To stop depending on Resources:
 
-1. Enable **Spawnable** on the prefab's root `ElympicsBehaviour`.
+1. Enable **Spawnable** on the prefab's root `ElympicsBehaviour`, adding one to the root if it has none.
 2. Reference the prefab in a serialized field and pass it to `ElympicsInstantiate`.
 3. Move the prefab out of `Resources` if nothing else loads it from there.
 

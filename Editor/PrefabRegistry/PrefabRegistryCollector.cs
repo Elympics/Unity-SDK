@@ -242,8 +242,8 @@ namespace Elympics
 
         private static string[] SplitPath(string assetPath) => assetPath.Replace('\\', '/').Split('/');
 
-        /// <returns>The index of the innermost Resources folder among <paramref name="segments"/>, or -1 if there is none or it is
-        /// inside an Editor folder.</returns>
+        /// <returns>The index of the innermost Resources folder among <paramref name="segments"/>, or -1 if there is none, it is
+        /// inside an Editor folder, or the path isn't under Assets or Packages.</returns>
         private static int GetResourcesFolderIndex(string[] segments)
         {
             if (segments.Length < 2 || (segments[0] != "Assets" && segments[0] != "Packages"))

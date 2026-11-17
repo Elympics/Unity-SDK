@@ -49,7 +49,7 @@ namespace Elympics
         /// <summary>The prefabs this match can instantiate. Loaded on first use, unless set before.</summary>
         internal ElympicsPrefabRegistry PrefabRegistry
         {
-            get => _prefabRegistry != null ? _prefabRegistry : _prefabRegistry = ElympicsPrefabRegistry.LoadOrCreateEmpty();
+            get => _prefabRegistry ? _prefabRegistry : _prefabRegistry = ElympicsPrefabRegistry.LoadOrCreateEmpty();
             set => _prefabRegistry = value;
         }
 

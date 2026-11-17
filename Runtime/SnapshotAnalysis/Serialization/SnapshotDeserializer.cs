@@ -22,7 +22,7 @@ namespace Elympics.SnapshotAnalysis.Serialization
             {
                 SerializationUtil.LatestVersion => new LatestMessagePackDeserializer(),
                 ResourcesPathMessagePackDeserializer.Version => new ResourcesPathMessagePackDeserializer(
-                    new PrefabRegistryLookup(prefabRegistry != null ? prefabRegistry : ElympicsPrefabRegistry.LoadOrCreateEmpty())),
+                    new PrefabRegistryLookup(prefabRegistry ? prefabRegistry : ElympicsPrefabRegistry.LoadOrCreateEmpty())),
                 _ => throw new ArgumentException($"Unknown deserializer version: {version}", nameof(version)),
             };
         }

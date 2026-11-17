@@ -17,6 +17,8 @@ namespace Elympics.Tests
         [SetUp]
         public void SetUp()
         {
+            ElympicsBehavioursManager.IndicesPerPlayer = NetworkIdConstants.CalculateIndicesPerPlayer(
+                NetworkIdConstants.TotalSceneObjectsReserved, 2, ElympicsPlayer.SpawnableSpecialPlayerIndices.Length);
             var registry = ScriptableObject.CreateInstance<ElympicsPrefabRegistry>();
             registry.SetContents(new[]
             {
@@ -32,6 +34,7 @@ namespace Elympics.Tests
             foreach (var createdObject in _createdObjects)
                 Object.DestroyImmediate(createdObject);
             _createdObjects.Clear();
+            ElympicsBehavioursManager.ResetStatics();
         }
 
         [Test]

@@ -23,7 +23,7 @@ namespace Elympics
 
         private const int SceneObjectsReserved = NetworkIdConstants.TotalSceneObjectsReserved;
 
-        internal static int IndicesPerPlayer { get; private set; }
+        internal static int IndicesPerPlayer { get; set; }
 
         internal static void ResetStatics() => IndicesPerPlayer = 0;
 

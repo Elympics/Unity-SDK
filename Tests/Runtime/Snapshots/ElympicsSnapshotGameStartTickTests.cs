@@ -114,14 +114,21 @@ namespace Elympics.Tests.Runtime.Snapshots
         [Test]
         public void CopiesKeepAndResetClearsLastReadyStartDelay()
         {
+            var player = ElympicsPlayer.FromIndex(1);
             var snapshot = CreateSnapshot(5, null);
             snapshot.LastReadyStartDelayTicks = 7;
+            snapshot.LastNotReadyPlayer = player;
 
-            Assert.That(ElympicsSnapshot.CreateDeepCopy(snapshot).LastReadyStartDelayTicks, Is.EqualTo(7));
-            Assert.That(new ElympicsSnapshotWithMetadata(snapshot, DateTime.UtcNow).LastReadyStartDelayTicks, Is.EqualTo(7));
+            var deepCopy = ElympicsSnapshot.CreateDeepCopy(snapshot);
+            Assert.That(deepCopy.LastReadyStartDelayTicks, Is.EqualTo(7));
+            Assert.That(deepCopy.LastNotReadyPlayer, Is.EqualTo(player));
+            var withMetadata = new ElympicsSnapshotWithMetadata(snapshot, DateTime.UtcNow);
+            Assert.That(withMetadata.LastReadyStartDelayTicks, Is.EqualTo(7));
+            Assert.That(withMetadata.LastNotReadyPlayer, Is.EqualTo(player));
 
             snapshot.ResetToEmpty();
             Assert.That(snapshot.LastReadyStartDelayTicks, Is.Null);
+            Assert.That(snapshot.LastNotReadyPlayer, Is.Null);
         }
 
         [Test]

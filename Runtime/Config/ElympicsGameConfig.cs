@@ -118,10 +118,17 @@ namespace Elympics
         public int TotalPredictionLimitInTicks => inputLagTicks + snapshotSendingPeriodInTicks + predictionLimitInTicks;
         public float ReadyTimeoutSeconds => readyTimeoutSeconds;
         public float NoPlayerTimeoutSeconds => noPlayerTimeoutSeconds;
-        /// <summary>Added to the total prediction limit in matches with more than one human player, so that no client has predicted past the start.</summary>
-        internal const int GameStartDelayMarginTicks = 2;
-        /// <summary>The configured start delay, rounded up to whole ticks.</summary>
+        /// <summary>Added to the total prediction limit, so that no client has predicted past the start.</summary>
+        private const int GameStartDelayMarginTicks = 2;
+        /// <summary>
+        /// The minimum start delay with more than one human player, so that the start is beyond every client's prediction when it learns about it.
+        /// Also the most a ready tick from the future can push the start beyond the delay after the server's tick.
+        /// </summary>
+        internal long MinMultiHumanStartDelayTicks => TotalPredictionLimitInTicks + GameStartDelayMarginTicks;
+        /// <summary>The configured start delay, without the minimum of <see cref="GetStartDelayTicks"/>.</summary>
         internal long GameStartDelayTicks => (long)Math.Ceiling(startDelayAfterReadySeconds * ticksPerSecond);
+        internal long GetStartDelayTicks(int humanCount) =>
+            humanCount > 1 ? Math.Max(GameStartDelayTicks, MinMultiHumanStartDelayTicks) : GameStartDelayTicks;
         public TerminationOption TerminateWhenPlayersLeave => terminateWhenPlayersLeave;
         public float RejoinTimeoutSeconds => rejoinTimeoutSeconds;
         internal long RejoinTimeoutTicks => (long)Math.Ceiling(rejoinTimeoutSeconds * ticksPerSecond);

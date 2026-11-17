@@ -239,6 +239,29 @@ namespace Elympics.Tests.Runtime.Replication
         }
 
         [Test]
+        public void Execute_LastReadyStartDelay_OnlyForTheLastNotReadyPlayer()
+        {
+            // Arrange
+            var playerIds = CreatePlayerArrays(2, out var activeArray);
+            var activePlayers = new PackedArray<int>(activeArray, activeArray.Length);
+
+            var fullSnapshot = CreateSnapshot(100, (10, new byte[] { 1 }));
+            fullSnapshot.LastReadyStartDelayTicks = 5;
+            fullSnapshot.LastNotReadyPlayer = ElympicsPlayer.FromIndex(1);
+
+            var scheduled = new PackedArray2D<int>(CreateJagged(2, 128), new int[2]);
+            var denseToSparse = new int[128];
+            var outputSnapshots = new Dictionary<ElympicsPlayer, ElympicsSnapshot>();
+
+            // Act
+            SnapshotEncoderSystem.Execute(fullSnapshot, playerIds, activePlayers, scheduled, denseToSparse, ref outputSnapshots);
+
+            // Assert
+            Assert.That(outputSnapshots[ElympicsPlayer.FromIndex(0)].LastReadyStartDelayTicks, Is.Null);
+            Assert.That(outputSnapshots[ElympicsPlayer.FromIndex(1)].LastReadyStartDelayTicks, Is.EqualTo(5));
+        }
+
+        [Test]
         public void Execute_EntityNotInFullSnapshot_Skipped()
         {
             // Arrange

@@ -22,15 +22,20 @@ namespace Elympics
         /// <summary>The tick the game starts at, or null while the start isn't scheduled.</summary>
         [Key(7)] public long? GameStartTick { get; set; }
         /// <summary>
-        /// Before the start, while exactly one human player isn't ready: the start delay counted from that player's ready tick.
-        /// Lets that player predict <see cref="GameStartTick"/>. Null otherwise.
+        /// The start delay in ticks, sent before the start only to the one human player who isn't ready (<see cref="LastNotReadyPlayer"/>); null otherwise.
+        /// That player's client adds it to its ready tick to predict <see cref="GameStartTick"/>.
         /// </summary>
         [Key(8)] public long? LastReadyStartDelayTicks { get; set; }
+        /// <summary>Server only: the player whose snapshot carries <see cref="LastReadyStartDelayTicks"/>.</summary>
+        [IgnoreMember] internal ElympicsPlayer? LastNotReadyPlayer { get; set; }
 
         public ElympicsSnapshot(FactoryState factory, Dictionary<int, byte[]>? data) : this(-1, default, factory, data, null) { }
 
-        protected ElympicsSnapshot(ElympicsSnapshot snapshot) : this(snapshot.Tick, snapshot.TickStartUtc, snapshot.Factory, snapshot.Data, snapshot.TickToPlayersInputData, snapshot.GameStartTick) =>
+        protected ElympicsSnapshot(ElympicsSnapshot snapshot) : this(snapshot.Tick, snapshot.TickStartUtc, snapshot.Factory, snapshot.Data, snapshot.TickToPlayersInputData, snapshot.GameStartTick)
+        {
             LastReadyStartDelayTicks = snapshot.LastReadyStartDelayTicks;
+            LastNotReadyPlayer = snapshot.LastNotReadyPlayer;
+        }
 
         // GameStartTick and LastReadyStartDelayTicks aren't parameters: MessagePack matches parameters to keys by position, and keys 5 and 6 are missing here.
         [SerializationConstructor]
@@ -62,6 +67,7 @@ namespace Elympics
             TickToPlayersInputData?.Clear();
             GameStartTick = null;
             LastReadyStartDelayTicks = null;
+            LastNotReadyPlayer = null;
         }
 
         /// <summary>Turns this instance into non-recursive deep copy of <paramref name="other"/>.</summary>
@@ -69,6 +75,7 @@ namespace Elympics
             new(other.Tick, other.TickStartUtc, new(new(other.Factory.Parts)), new(other.Data), new(other.TickToPlayersInputData), other.GameStartTick)
             {
                 LastReadyStartDelayTicks = other.LastReadyStartDelayTicks,
+                LastNotReadyPlayer = other.LastNotReadyPlayer,
             };
 
         /// <summary>Add data for objects not contained in this snapshot that is present in <paramref name="source"/> to this snapshot.</summary>

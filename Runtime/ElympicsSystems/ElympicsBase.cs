@@ -375,6 +375,9 @@ namespace Elympics
         /// <summary>Sent in snapshots. See <see cref="ElympicsSnapshot.LastReadyStartDelayTicks"/>.</summary>
         internal virtual long? LastReadyStartDelayTicks => null;
 
+        /// <summary>See <see cref="ElympicsSnapshot.LastNotReadyPlayer"/>.</summary>
+        internal virtual ElympicsPlayer? LastNotReadyPlayer => null;
+
         public bool IsGameStarted => IsGameStartedAt(Tick);
 
         internal bool IsGameStartedAt(long tick) => GameStartTick is { } startTick && tick >= startTick;

@@ -85,7 +85,7 @@ namespace Elympics.Tests
         }
 
         [Test]
-        public void StartIsNotPredictedWhileOtherPlayersAreNotReady()
+        public void StartIsNotPredictedWithoutTheDelayInTheSnapshot()
         {
             _client.MarkReady();
 
@@ -107,16 +107,30 @@ namespace Elympics.Tests
         }
 
         [Test]
-        public void ReconnectClearsThePredictionAndTheResendDoesNotPredict()
+        public void ReconnectClearsThePredictionAndTheResendPredictsFromItsSnapshot()
         {
             SetServerWorldState(startDelay: 3);
             _client.MarkReady();
             _client.SendReadyIfPending(Tick);
 
-            _ = typeof(ElympicsClient).GetMethod("ResetForReconnect", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(_client, null);
+            ResetClientForReconnect();
             Assert.That(_client.GameStartTick, Is.Null);
 
             SetServerWorldState(startDelay: 3);
+            _client.SendReadyIfPending(Tick + 20);
+
+            Assert.That(_matchClient.SendReadyCalls, Is.EqualTo(2));
+            Assert.That(_client.GameStartTick, Is.EqualTo(Tick + 23));
+        }
+
+        [Test]
+        public void ResendAfterReconnectDoesNotPredictWithoutTheDelayInItsSnapshot()
+        {
+            SetServerWorldState(startDelay: 3);
+            _client.MarkReady();
+            _client.SendReadyIfPending(Tick);
+
+            ResetClientForReconnect();
             _client.SendReadyIfPending(Tick + 20);
 
             Assert.That(_matchClient.SendReadyCalls, Is.EqualTo(2));
@@ -125,6 +139,9 @@ namespace Elympics.Tests
 
         [Test]
         public void GameStartUtcIsServerOnly() => _ = Assert.Throws<SupportedOnlyByServerException>(() => _ = _client.GameStartUtc);
+
+        private void ResetClientForReconnect() =>
+            _ = typeof(ElympicsClient).GetMethod("ResetForReconnect", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(_client, null);
 
         private void SetServerWorldState(long? startDelay, long? startTick = null)
         {

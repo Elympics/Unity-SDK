@@ -75,7 +75,6 @@ namespace Elympics
         {
             NotRequested,
             Pending,
-            PendingResend,
             Sent,
         }
 
@@ -293,7 +292,7 @@ namespace Elympics
             _replayedCount = 0;
             _serverWorldState.ResetToEmpty();
             if (_readyState == ReadyState.Sent)
-                _readyState = ReadyState.PendingResend;
+                _readyState = ReadyState.Pending;
             _predictedGameStartTick = null;
             _currentTicksWithoutPrediction = 0;
             _previousTick = 0;
@@ -472,11 +471,10 @@ namespace Elympics
         /// </summary>
         internal void SendReadyIfPending(long tick)
         {
-            if (_readyState is not (ReadyState.Pending or ReadyState.PendingResend))
+            if (_readyState != ReadyState.Pending)
                 return;
             _matchClient.SendReady(tick);
-            // A resend after a reconnect may come after another player's ready, so only the first send predicts.
-            if (_readyState == ReadyState.Pending && _serverWorldState.LastReadyStartDelayTicks is { } startDelay)
+            if (_serverWorldState.LastReadyStartDelayTicks is { } startDelay)
                 _predictedGameStartTick = tick + startDelay;
             _readyState = ReadyState.Sent;
         }

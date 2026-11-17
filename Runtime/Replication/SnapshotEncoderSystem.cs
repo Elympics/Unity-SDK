@@ -49,7 +49,7 @@ namespace Elympics.Replication
                     fullSnapshot.GameStartTick
                 )
                 {
-                    LastReadyStartDelayTicks = fullSnapshot.LastReadyStartDelayTicks,
+                    LastReadyStartDelayTicks = player == fullSnapshot.LastNotReadyPlayer ? fullSnapshot.LastReadyStartDelayTicks : null,
                 };
 
                 _ = playerSnapshot.TickToPlayersInputData?.Remove((int)player);

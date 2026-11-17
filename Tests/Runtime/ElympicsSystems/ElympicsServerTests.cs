@@ -33,7 +33,7 @@ namespace Elympics.Tests
             config.maxPlayers = MaxPlayers;
             _updateLoop = new RecordingServerUpdateLoop();
             _server.InitializeInternal(config, null!, behavioursManager, new NullServerPlayerHandler(), null!, _updateLoop);
-            // Keeps the start a few ticks ahead, so that tests can act before it.
+            // Delays the start, so that tests can act before it.
             SetConfigField("startDelayAfterReadySeconds", 1f);
             behavioursManager.InitializeInternal(_server, MaxPlayers);
             _server.MarkInitialized();
@@ -108,7 +108,7 @@ namespace Elympics.Tests
             var tickOfScheduling = _server.Tick;
             _server.RunTick();
 
-            Assert.That(_server.GameStartTick, Is.EqualTo(tickOfScheduling + CalculateMultiHumanDelayTicks()));
+            Assert.That(_server.GameStartTick, Is.EqualTo(tickOfScheduling + _server.Config.GetStartDelayTicks(2)));
         }
 
         [TestCase(0f)]
@@ -138,7 +138,7 @@ namespace Elympics.Tests
             MarkPlayerReady(1, lastReadyTick);
             _server.RunTick();
 
-            Assert.That(_server.GameStartTick, Is.EqualTo(lastReadyTick + CalculateMultiHumanDelayTicks()));
+            Assert.That(_server.GameStartTick, Is.EqualTo(lastReadyTick + _server.Config.GetStartDelayTicks(2)));
         }
 
         [TestCase(1)]
@@ -154,7 +154,7 @@ namespace Elympics.Tests
             var tickOfScheduling = _server.Tick;
             _server.RunTick();
 
-            var expectedDelay = humanCount == 1 ? _server.Config.GameStartDelayTicks : CalculateMultiHumanDelayTicks();
+            var expectedDelay = _server.Config.GetStartDelayTicks(humanCount);
             Assert.That(_server.GameStartTick, Is.EqualTo(tickOfScheduling + expectedDelay));
         }
 
@@ -168,7 +168,7 @@ namespace Elympics.Tests
             var tickOfScheduling = _server.Tick;
             _server.RunTick();
 
-            Assert.That(_server.GameStartTick, Is.EqualTo(tickOfScheduling + _server.Config.TotalPredictionLimitInTicks + ElympicsGameConfig.GameStartDelayMarginTicks));
+            Assert.That(_server.GameStartTick, Is.EqualTo(tickOfScheduling + _server.Config.MinMultiHumanStartDelayTicks));
         }
 
         [Test]
@@ -183,7 +183,7 @@ namespace Elympics.Tests
             _server.RunTick();
 
             Assert.That(_server.GameStartTick, Is.EqualTo(tickOfScheduling + _server.Config.GameStartDelayTicks));
-            Assert.That(_server.GameStartTick, Is.LessThan(tickOfScheduling + CalculateMultiHumanDelayTicks()));
+            Assert.That(_server.GameStartTick, Is.LessThan(tickOfScheduling + _server.Config.GetStartDelayTicks(2)));
         }
 
         [Test]
@@ -191,13 +191,16 @@ namespace Elympics.Tests
         {
             SetHumanPlayers(0, 1);
             Assert.That(_server.LastReadyStartDelayTicks, Is.Null, "Two players aren't ready.");
+            Assert.That(_server.LastNotReadyPlayer, Is.Null, "Two players aren't ready.");
 
             MarkPlayerReady(0);
-            Assert.That(_server.LastReadyStartDelayTicks, Is.EqualTo(CalculateMultiHumanDelayTicks()));
+            Assert.That(_server.LastReadyStartDelayTicks, Is.EqualTo(_server.Config.GetStartDelayTicks(2)));
+            Assert.That(_server.LastNotReadyPlayer, Is.EqualTo(ElympicsPlayer.FromIndex(1)));
 
             MarkPlayerReady(1);
             _server.RunTick();
             Assert.That(_server.LastReadyStartDelayTicks, Is.Null, "The start is scheduled.");
+            Assert.That(_server.LastNotReadyPlayer, Is.Null, "The start is scheduled.");
         }
 
         [Test]
@@ -453,9 +456,6 @@ namespace Elympics.Tests
 
         // The connection and ready callbacks are queued to the main thread, so their effects are applied directly.
         private void MarkPlayerReady(int playerIndex, long? tick = null) => _server.AddReadyPlayer(ElympicsPlayer.FromIndex(playerIndex), tick ?? _server.Tick);
-
-        private long CalculateMultiHumanDelayTicks() =>
-            Math.Max(_server.Config.GameStartDelayTicks, _server.Config.TotalPredictionLimitInTicks + ElympicsGameConfig.GameStartDelayMarginTicks);
 
         private void Connect(params int[] playerIndices)
         {

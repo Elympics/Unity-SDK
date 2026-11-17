@@ -10,6 +10,7 @@ namespace Elympics
         /// Use it for visuals only. Start gameplay by checking <see cref="IElympics.IsGameStarted"/> in <see cref="IUpdatable.ElympicsUpdate"/>:
         /// this call isn't repeated when a client resimulates across the start, and isn't made for objects spawned after the start.
         /// The server calls it exactly at <paramref name="startTick"/>. A client that learns about the start late calls it on its first predicted tick after that.
+        /// The client that readies last calls it at its predicted start, which the server may move later.
         /// Inputs, <see cref="ElympicsMonoBehaviour.ElympicsInstantiate"/> and <see cref="ElympicsMonoBehaviour.ElympicsDestroy"/> aren't available here.
         /// </remarks>
         /// <param name="startTick">The tick the game started at.</param>

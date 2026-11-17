@@ -176,6 +176,7 @@ namespace Elympics
         /// <summary>
         /// Counts from the tick of the last ready message, so that its sender can predict the start (see <see cref="LastReadyStartDelayTicks"/>).
         /// Never earlier than the delay from the current tick, so that a late message doesn't start the game in the past of other clients.
+        /// Never later than that plus <see cref="ElympicsGameConfig.MinMultiHumanStartDelayTicks"/>, which bounds a far-future tick.
         /// </summary>
         private long CalculateStartTickFromLastReady()
         {
@@ -189,16 +190,25 @@ namespace Elympics
                 _logger.LogInfo($"The last ready message (tick {readyTick}) arrived {Tick - readyTick} ticks late. Starting the game at tick {earliest} instead of {requested}.");
                 return earliest;
             }
-            return Math.Min(requested, earliest + Config.TotalPredictionLimitInTicks + ElympicsGameConfig.GameStartDelayMarginTicks);
+            return Math.Min(requested, earliest + Config.MinMultiHumanStartDelayTicks);
         }
 
-        /// <summary>With more than one human player, the start must be beyond every client's prediction when it learns about it.</summary>
-        private long StartDelayTicks => HumanPlayers.Count > 1
-            ? Math.Max(Config.GameStartDelayTicks, Config.TotalPredictionLimitInTicks + ElympicsGameConfig.GameStartDelayMarginTicks)
-            : Config.GameStartDelayTicks;
+        private long StartDelayTicks => Config.GetStartDelayTicks(HumanPlayers.Count);
 
-        internal override long? LastReadyStartDelayTicks =>
-            !_gameStartTick.HasValue && !HandlingClientsInServer && !_isReplay && HumanPlayers.Count - ReadyPlayers.Count == 1 ? StartDelayTicks : null;
+        internal override long? LastReadyStartDelayTicks => LastNotReadyPlayer.HasValue ? StartDelayTicks : null;
+
+        internal override ElympicsPlayer? LastNotReadyPlayer
+        {
+            get
+            {
+                if (_gameStartTick.HasValue || IsLocalMode || HumanPlayers.Count - ReadyPlayers.Count != 1)
+                    return null;
+                foreach (var player in HumanPlayers)
+                    if (!ReadyPlayers.Contains(player))
+                        return player;
+                return null;
+            }
+        }
 
         private void ScheduleGameStart(long startTick)
         {

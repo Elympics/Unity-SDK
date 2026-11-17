@@ -48,7 +48,8 @@ namespace Elympics
         /// Call it on every player client from a player action, such as a "Ready" or "Play" button. Bots are ready automatically.
         /// </summary>
         /// <remarks>
-        /// The game starts (<see cref="GameStartTick"/>) the configured start delay after the tick of the last player's call (<see cref="ElympicsGameConfig"/>, "Start delay after ready").
+        /// The game starts (<see cref="GameStartTick"/>) the configured start delay after the tick of the last player's call (<see cref="ElympicsGameConfig"/>, "Start delay after ready"),
+        /// or after the server's current tick if the call reaches it too late for that.
         /// With more than one human player, the delay is at least the total prediction limit plus 2 ticks.
         /// A client whose call completes the ready set predicts the start without waiting for the server.
         /// If not all players are ready within <see cref="ElympicsGameConfig.ReadyTimeoutSeconds"/> from the first player connection,
@@ -58,7 +59,8 @@ namespace Elympics
         /// </remarks>
         void MarkReady();
 
-        /// <value>The tick the game starts at, or null while the start isn't scheduled (or not yet known to this client).</value>
+        /// <value>The tick the game starts at, or null while the start isn't scheduled (or not yet known to this client).
+        /// On the client that readies last, it's predicted until the server's value arrives.</value>
         long? GameStartTick { get; }
 
         /// <value>True from <see cref="GameStartTick"/> on.</value>

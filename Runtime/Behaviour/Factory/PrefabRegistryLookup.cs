@@ -43,11 +43,11 @@ namespace Elympics
 
         internal int GetId(string pathInResources)
         {
-            // Resources.Load returns a real null for a missing path, so ?? is safe here.
-            var prefab = LoadFromResources(pathInResources)
-                ?? throw new ElympicsException($"There is no prefab at Resources path {pathInResources}. "
+            var prefab = LoadFromResources(pathInResources);
+            return prefab
+                ? GetId(prefab!)
+                : throw new ElympicsException($"There is no prefab at Resources path {pathInResources}. "
                     + "Fix: make sure the path is relative to a Resources folder.");
-            return GetId(prefab);
         }
 
         internal bool TryGetIdByResourcesPath(string pathInResources, out int id)

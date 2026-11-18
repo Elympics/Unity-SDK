@@ -30,6 +30,7 @@ Generated from `MEMORY.md`; don't edit by hand. Details, reasons, examples and t
 - **Scratch Editors share endpoint EditorPrefs:** no script or test writes `Elympics.*` keys; use `SetTestOverride` or `ELYMPICS_*`.
 - **Editor API tests need EditorApiScope:** fakes for any code that may hit the backend; real transport deadlocks blocking tests.
 - **Pipeline CLI:** flags after `command`; `script eval` ~5 s; long work via `script run`; set `UNITY_PROJECT_PATH`; `--filter` is a prefix; tests > 0.
+- **Background Editor runs no delayCall:** until its window is activated (minimize/restore); `update` still ticks.
 - **MPPM virtual players:** own pipeline via `UNITY_PROJECT_PATH=<host>/Library/VP/<id>`; read logs via `Application.consoleLogPath`.
 
 ## Configuration

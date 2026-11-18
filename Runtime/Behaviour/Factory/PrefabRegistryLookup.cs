@@ -11,17 +11,15 @@ namespace Elympics
     {
         internal const string RebuildFix = "Fix: build the server and the client from the same project state.";
 
-        private static readonly Func<string, GameObject?> LoadFromResourcesDefault = path => Resources.Load<GameObject>(path);
-
         private readonly IReadOnlyList<ElympicsPrefabRegistry.Entry> _entries;
         private readonly Dictionary<GameObject, int> _idsByPrefab = new();
-        private readonly Func<string, GameObject?> _loadFromResources;
+        private readonly Func<string, GameObject?>? _loadFromResources;
 
         /// <param name="loadFromResources">Resolves a Resources path to a prefab. Defaults to <see cref="Resources.Load{T}(string)"/>.</param>
         internal PrefabRegistryLookup(ElympicsPrefabRegistry registry, Func<string, GameObject?>? loadFromResources = null)
         {
             _entries = registry.Entries;
-            _loadFromResources = loadFromResources ?? LoadFromResourcesDefault;
+            _loadFromResources = loadFromResources;
             for (var id = 0; id < _entries.Count; id++)
             {
                 var entry = _entries[id];
@@ -68,6 +66,8 @@ namespace Elympics
         }
 
         private GameObject? LoadFromResources(string pathInResources) =>
-            string.IsNullOrEmpty(pathInResources) ? null : _loadFromResources(pathInResources);
+            string.IsNullOrEmpty(pathInResources) ? null
+            : _loadFromResources != null ? _loadFromResources(pathInResources)
+            : Resources.Load<GameObject>(pathInResources);
     }
 }

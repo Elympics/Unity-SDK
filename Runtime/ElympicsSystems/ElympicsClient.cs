@@ -465,7 +465,7 @@ namespace Elympics
                 _readyState = ReadyState.Pending;
         }
 
-        /// <summary>Sends the ready message with <paramref name="tick"/>, the tick being predicted, or with no tick if this client doesn't predict the start.</summary>
+        /// <summary>Sends the ready message with <paramref name="tick"/>, the tick being predicted, or with no tick if this client's reconciliation is set to Never.</summary>
         internal void SendReadyIfPending(long tick)
         {
             if (_readyState != ReadyState.Pending)

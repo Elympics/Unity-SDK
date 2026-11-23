@@ -38,6 +38,7 @@ namespace Elympics
         {
             if (PlayModeInstance.IsVirtualPlayer)
                 return;
+            EditorApplication.playModeStateChanged += RunScheduledUpdateBeforePlayMode;
             if (!string.IsNullOrEmpty(SessionState.GetString(PendingPathsKey, string.Empty)) || IsFullRescanNeeded())
                 ScheduleUpdate();
         }
@@ -135,6 +136,15 @@ namespace Elympics
                 return;
             isUpdateScheduled = true;
             EditorApplication.delayCall += RunScheduledUpdate;
+        }
+
+        // A background Editor runs no delayCall until its window is activated, so a match could start with a stale registry.
+        private static void RunScheduledUpdateBeforePlayMode(PlayModeStateChange change)
+        {
+            if (change != PlayModeStateChange.ExitingEditMode || !isUpdateScheduled)
+                return;
+            EditorApplication.delayCall -= RunScheduledUpdate;
+            RunScheduledUpdate();
         }
 
         private static void RunScheduledUpdate()

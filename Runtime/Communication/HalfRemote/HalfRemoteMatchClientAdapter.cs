@@ -119,7 +119,7 @@ namespace Elympics
         public void SendRpcMessageList(ElympicsRpcMessageList rpcMessageList, bool reliable) =>
             SendRawDataToServer(MessagePackSerializer.Serialize<IToServer>(rpcMessageList), reliable);
 
-        public void SendReady(long tick) =>
+        public void SendReady(long? tick) =>
             SendRawDataToServer(MessagePackSerializer.Serialize<IToServer>(new ElympicsReadyMessage { Tick = tick }), true);
 
         public void SendRawDataToServer(byte[] rawData, bool reliable)

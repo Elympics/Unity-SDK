@@ -49,7 +49,8 @@ predicts the start itself, so with the default delay a single-player game starts
 - The delay is at least the total prediction limit plus 2 ticks, so that clients learn about the start before they
   predict it, if:
   - there's more than one human player,
-  - `reconciliationFrequency` is `Never`, because nothing would correct a mispredicted start,
+  - `reconciliationFrequency` is `Never` on the server or on the last client to get ready, because nothing would
+    correct a mispredicted start,
   - or the last client to get ready uses an older SDK version, which doesn't predict the start.
 - If the last ready message reaches the server too late for that tick, the server starts the game the delay after its
   current tick instead. The client then corrects its prediction like any other: `IGameStartHandler.OnGameStarted` may

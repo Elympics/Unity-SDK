@@ -465,16 +465,14 @@ namespace Elympics
                 _readyState = ReadyState.Pending;
         }
 
-        /// <summary>
-        /// Sends the ready message with <paramref name="tick"/>, the tick being predicted.
-        /// If this player is the last one not ready, the start is predicted from it (see <see cref="ElympicsSnapshot.LastReadyStartDelayTicks"/>).
-        /// </summary>
+        /// <summary>Sends the ready message with <paramref name="tick"/>, the tick being predicted, or with no tick if this client doesn't predict the start.</summary>
         internal void SendReadyIfPending(long tick)
         {
             if (_readyState != ReadyState.Pending)
                 return;
-            _matchClient.SendReady(tick);
-            if (_serverWorldState.LastReadyStartDelayTicks is { } startDelay)
+            var isGameStartPredictable = Config.IsGameStartPredictable;
+            _matchClient.SendReady(isGameStartPredictable ? tick : null);
+            if (isGameStartPredictable && _serverWorldState.LastReadyStartDelayTicks is { } startDelay)
                 _predictedGameStartTick = tick + startDelay;
             _readyState = ReadyState.Sent;
         }

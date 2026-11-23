@@ -203,12 +203,20 @@ namespace Elympics.Tests
             Assert.That(_server.LastNotReadyPlayer, Is.Null, "The start is scheduled.");
         }
 
-        [Test]
-        public void LastReadyStartDelayOfASingleHumanIsTheConfiguredDelay()
+        [TestCase(0f)]
+        [TestCase(0.5f)]
+        public void LastReadyStartDelayOfASingleHumanIsTheConfiguredDelayTheStartIsScheduledWith(float delaySeconds)
         {
+            SetConfigField("startDelayAfterReadySeconds", delaySeconds);
             SetHumanPlayers(0);
+            var advertisedDelay = _server.LastReadyStartDelayTicks;
 
-            Assert.That(_server.LastReadyStartDelayTicks, Is.EqualTo(_server.Config.GameStartDelayTicks));
+            var readyTick = _server.Tick + 2;
+            MarkPlayerReady(0, readyTick);
+            _server.RunTick();
+
+            Assert.That(advertisedDelay, Is.EqualTo(_server.Config.GameStartDelayTicks));
+            Assert.That(_server.GameStartTick - readyTick, Is.EqualTo(advertisedDelay));
         }
 
         [Test]

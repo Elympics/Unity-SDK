@@ -80,7 +80,7 @@ namespace Elympics
         public void SendRpcMessageList(ElympicsRpcMessageList rpcMessageList, bool reliable) =>
             SendDataToServer(rpcMessageList, reliable);
 
-        public void SendReady(long tick) => SendDataToServer(new ElympicsReadyMessage { Tick = tick }, true);
+        public void SendReady(long? tick) => SendDataToServer(new ElympicsReadyMessage { Tick = tick }, true);
 
         private void SendDataToServer(IToServer data, bool reliable)
         {

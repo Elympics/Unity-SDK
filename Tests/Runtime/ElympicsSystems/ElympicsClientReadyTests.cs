@@ -97,6 +97,21 @@ namespace Elympics.Tests
         }
 
         [Test]
+        public void ClientWithoutReconciliationDoesNotPredictAndSendsNoTick()
+        {
+            typeof(ElympicsGameConfig).GetField("reconciliationFrequency", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(_client.Config, ElympicsGameConfig.ReconciliationFrequencyEnum.Never);
+            SetServerWorldState(startDelay: 3);
+            _client.MarkReady();
+
+            _client.SendReadyIfPending(Tick);
+
+            Assert.That(_matchClient.SendReadyCalls, Is.EqualTo(1));
+            Assert.That(_matchClient.LastReadyTick, Is.Null);
+            Assert.That(_client.GameStartTick, Is.Null);
+        }
+
+        [Test]
         public void StartIsNotPredictedWithoutTheDelayInTheSnapshot()
         {
             _client.MarkReady();
@@ -174,7 +189,7 @@ namespace Elympics.Tests
             public event Action<ElympicsRpcMessageList> RpcMessageListReceived;
 #pragma warning restore CS0067
 
-            public void SendReady(long tick)
+            public void SendReady(long? tick)
             {
                 SendReadyCalls++;
                 LastReadyTick = tick;

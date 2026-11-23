@@ -291,7 +291,7 @@ namespace Elympics
             _lastReadyTick = tick;
             _logger.LogInfo(tick.HasValue
                 ? $"Player {player} is ready (tick {tick})."
-                : $"Player {player} is ready (no tick: an older SDK version, which doesn't predict the game start).");
+                : $"Player {player} is ready (no tick: its client doesn't predict the game start).");
         }
 
         private void OnPlayerConnected(ElympicsPlayer player) => Enqueue(() =>

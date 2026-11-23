@@ -349,6 +349,8 @@ namespace Elympics
 
         internal override void ElympicsFixedUpdate()
         {
+            // Before applying snapshots: a failing spawn mustn't keep the server from reporting a registry mismatch.
+            SendClientHelloIfPending();
             var receivedSnapshot = _lastReceivedSnapshot;
             _serverWorldState.MergeWithSnapshot(receivedSnapshot);
 
@@ -374,7 +376,6 @@ namespace Elympics
                     ProcessInput();
 
             SendBufferInput(Tick);
-            SendClientHelloIfPending();
             if (_clientTickCalculator.Results.CanPredict)
                 SendReadyIfPending(_clientTickCalculator.Results.CurrentTick);
 

@@ -73,7 +73,7 @@ namespace Elympics.Tests
         public void RetryingAFailedApplyDoesNotRecreateEarlierInstances()
         {
             var server = CreateFactoryPart();
-            _ = server.CreateInstance(_lookup.GetId(_createdObjects[0]), null);
+            var serverInstance = server.CreateInstance(_lookup.GetId(_createdObjects[0]), null);
             _ = server.CreateInstance(_lookup.GetId(_createdObjects[1]), null);
             var client = CreateFactoryPart(CreateLookup(new ElympicsPrefabRegistry.Entry("0a", _createdObjects[0])));
             var objectCount = _createdObjects.Count;
@@ -85,6 +85,12 @@ namespace Elympics.Tests
             }
 
             Assert.That(_createdObjects.Count, Is.EqualTo(objectCount + 1));
+            var clientInstance = _createdObjects.Last();
+
+            server.DestroyInstance(serverInstance);
+            _ = Assert.Throws<ElympicsException>(() => client.ApplyState(server.GetState()));
+
+            Assert.That(clientInstance == null, Is.True);
         }
 
         [Test]

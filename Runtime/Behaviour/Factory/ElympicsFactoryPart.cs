@@ -12,7 +12,7 @@ namespace Elympics
         private readonly Action<int> _removeBehaviour;
 
         private readonly ElympicsPlayer _player;
-        private readonly PrefabRegistryLookup _prefabRegistry;
+        private readonly PrefabRegistryLookup _prefabLookup;
 
         private readonly FactoryNetworkIdEnumerator _currentNetworkId;
         private readonly DynamicElympicsBehaviourInstancesData _instancesData;
@@ -22,14 +22,14 @@ namespace Elympics
 
         internal ElympicsFactoryPart(
             ElympicsPlayer player,
-            PrefabRegistryLookup prefabRegistry,
+            PrefabRegistryLookup prefabLookup,
             Func<ElympicsPlayer, GameObject, InstantiatedTransformConfig?, GameObject> instantiate,
             Action<ElympicsPlayer, GameObject> destroy,
             Action<ElympicsBehaviour> addBehaviour,
             Action<int> removeBehaviour)
         {
             _player = player;
-            _prefabRegistry = prefabRegistry;
+            _prefabLookup = prefabLookup;
 
             _currentNetworkId = new FactoryNetworkIdEnumerator((int)player);
             _instancesData = new DynamicElympicsBehaviourInstancesData(_currentNetworkId.GetCurrent());
@@ -63,15 +63,12 @@ namespace Elympics
             foreach (var instanceData in instancesToRemove)
                 DestroyInstanceInternal(instanceData.ID);
 
+            // Each instance is recorded as soon as it exists, so if a later one throws, the next snapshot doesn't create it again and can still remove it.
             foreach (var instanceData in instancesToAdd)
             {
-                // Created by an earlier apply that threw before ApplyIncomingInstances.
-                if (_createdInstanceWrappersCache.ContainsKey(instanceData.ID))
-                    continue;
                 _ = CreateInstanceInternal(instanceData.ID, instanceData.PrefabId, null, instanceData.NetworkIds);
+                _instancesData.Set(instanceData);
             }
-
-            _instancesData.ApplyIncomingInstances();
         }
 
         internal GameObject CreateInstance(int prefabId, InstantiatedTransformConfig? transformConfig)
@@ -100,7 +97,7 @@ namespace Elympics
         /// </param>
         private CreatedInstanceWrapper CreateInstanceInternal(int? instanceId, int prefabId, InstantiatedTransformConfig? transformConfig, int[] explicitNetworkIds)
         {
-            var prefab = _prefabRegistry.GetPrefab(prefabId);
+            var prefab = _prefabLookup.GetPrefab(prefabId);
             var createdGameObject = _instantiate(_player, prefab, transformConfig);
             var elympicsBehaviours = createdGameObject.GetComponentsInChildren<ElympicsBehaviour>(true);
 

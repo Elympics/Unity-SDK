@@ -67,15 +67,7 @@ namespace Elympics
         internal (IEnumerable<DynamicElympicsBehaviourInstanceData> instancesToRemove, IEnumerable<DynamicElympicsBehaviourInstanceData> instancesToAdd) GetIncomingDiff() =>
             (_instancesToRemove.Select(x => x.Item2), _instancesToAdd.Select(x => x.Item2));
 
-        internal void ApplyIncomingInstances()
-        {
-            // Important - first remove outdated instances as there could be same ids but other instance content, then add new
-            foreach (var (instanceId, _) in _instancesToRemove)
-                _ = _instances.Remove(instanceId);
-
-            foreach (var (instanceId, instanceDataSerialized) in _instancesToAdd)
-                _instances.Add(instanceId, instanceDataSerialized);
-        }
+        internal void Set(DynamicElympicsBehaviourInstanceData instanceData) => _instances[instanceData.ID] = instanceData;
 
         internal void Remove(int instanceId)
         {

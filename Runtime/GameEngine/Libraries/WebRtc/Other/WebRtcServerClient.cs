@@ -167,7 +167,7 @@ namespace Elympics.GameEngine.Libraries.WebRtc
             var answer = answerOp.Desc;
             var answerCustom = (SessionDescription)answer;
             var answerJson = JsonUtility.ToJson(answerCustom);
-            logger.LogInfo("[WebRTC] Created answer\n" + answerJson);
+            logger.LogInfo("[WebRTC] Created answer\n" + SdpLogRedaction.Redact(answerJson));
             await _peerConnection.SetLocalDescription(ref answer);
             return answerJson;
             // TODO: log chosen candidates ~dsygocki 2026-04-10

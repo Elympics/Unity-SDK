@@ -35,7 +35,7 @@ namespace Elympics
         public readonly Parameter<Uri> AuthEndpoint = new("ELYMPICS_AUTH", "elympicsAuth", "elympics-auth",
             parse: ParseUri);
         public readonly Parameter<string> ClientSecret =
-            new("ELYMPICS_CLIENT_SECRET", "elympicsClientSecret", "elympics-client-secret");
+            new("ELYMPICS_CLIENT_SECRET", "elympicsClientSecret", "elympics-client-secret") { IsSensitive = true };
 
         public readonly Parameter<Uri> ReplaySource = new("ELYMPICS_REPLAY", "elympicsReplay", "elympics-replay",
             parse: ParseUri);
@@ -290,9 +290,13 @@ namespace Elympics
                 catch (Exception e)
                 {
                     success = false;
-                    ElympicsLogger.LogException(new ElympicsException("Error parsing the value of application parameter "
+                    var message = "Error parsing the value of application parameter "
                         + $"{names[parameter]}. Source: {parameter.ValueSource}, priority: {parameter.Priority}, "
-                        + $"value: {parameter.GetRawValue()}", e));
+                        + $"value: {(parameter.IsSensitive ? Parameter.RedactedValue : parameter.GetRawValue())}";
+                    // The validator's or parser's exception may quote the raw value.
+                    ElympicsLogger.LogException(parameter.IsSensitive
+                        ? new ElympicsException($"{message} ({e.GetType().Name})")
+                        : new ElympicsException(message, e));
                 }
 
             return success;
@@ -302,7 +306,12 @@ namespace Elympics
         {
             var sb = new StringBuilder("Processed application parameters:");
             foreach (var parameter in parameters)
-                _ = sb.Append($"\n{names[parameter]}: {parameter.GetValueAsString() ?? "null"} (priority {parameter.Priority})");
+            {
+                var value = parameter.GetValueAsString();
+                if (value != null && parameter.IsSensitive)
+                    value = Parameter.RedactedValue;
+                _ = sb.Append($"\n{names[parameter]}: {value ?? "null"} (priority {parameter.Priority})");
+            }
             ElympicsLogger.LogInfo(sb.ToString());
         }
     }

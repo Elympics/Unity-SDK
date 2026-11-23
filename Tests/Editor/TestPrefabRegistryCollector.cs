@@ -77,9 +77,34 @@ namespace Elympics.Editor.Tests
         [Test]
         public void RescanWritesTheRegistryOnlyWhenItChanges()
         {
-            _ = PrefabRegistryCollector.RescanAll();
+            var registryExisted = PrefabRegistryCollector.LoadRegistry() != null;
+            try
+            {
+                _ = PrefabRegistryCollector.RescanAll();
+                _ = CreatePrefab("Spawnable.prefab", true, false);
 
-            Assert.That(PrefabRegistryCollector.RescanAll(), Is.False);
+                Assert.That(PrefabRegistryCollector.RescanAll(), Is.True);
+                Assert.That(PrefabRegistryCollector.RescanAll(), Is.False);
+            }
+            finally
+            {
+                _ = AssetDatabase.DeleteAsset(TempFolder);
+                if (registryExisted)
+                    _ = PrefabRegistryCollector.RescanAll();
+                else
+                    _ = AssetDatabase.DeleteAsset(PrefabRegistryCollector.RegistryAssetPath);
+            }
+        }
+
+        [Test]
+        public void PrefabsWithTheSameIdAreReported()
+        {
+            var first = new ElympicsPrefabRegistry.Entry("72a1b3c4000000000000000000000000", null!);
+            var sameId = new ElympicsPrefabRegistry.Entry("f2a1b3c4d5e6f708192a3b4c5d6e7f80", null!);
+            var otherId = new ElympicsPrefabRegistry.Entry("5b0c2a4e9f6d4c1e8a7b3d2f1e0c9b8a", null!);
+
+            Assert.That(PrefabRegistryCollector.FindIdCollision(new[] { first, otherId }), Is.Null);
+            StringAssert.Contains("same prefab ID", PrefabRegistryCollector.FindIdCollision(new[] { first, otherId, sameId }));
         }
 
         [Test]

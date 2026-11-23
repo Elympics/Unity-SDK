@@ -353,7 +353,7 @@ namespace Elympics
             if (clientHash != serverHash)
                 _logger.LogError($"The prefab registry of player {player} ({(IsHash128String(clientHash) ? $"hash {clientHash}" : "an invalid hash")}) "
                     + $"differs from the server's (hash {serverHash}), so objects spawned with ElympicsInstantiate may fail to appear "
-                    + $"or be the wrong prefab for that player. {PrefabRegistryLookup.RebuildFix}");
+                    + $"for that player. {PrefabRegistryLookup.RebuildFix}");
             _gameEngineAdapter!.SendServerHelloToPlayer(new ElympicsServerHelloMessage { PrefabRegistryHash = serverHash }, player);
         });
 

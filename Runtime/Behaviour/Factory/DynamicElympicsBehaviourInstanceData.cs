@@ -12,7 +12,7 @@ namespace Elympics
         /// Stored by reference — callers must not mutate the array after construction.
         /// </summary>
         [Key(1)] public readonly int[] NetworkIds;
-        /// <summary>Index of the instantiated prefab in the <see cref="ElympicsPrefabRegistry"/>.</summary>
+        /// <summary>ID of the instantiated prefab, from <see cref="ElympicsPrefabRegistry.ComputeId"/>.</summary>
         [Key(2)] public readonly int PrefabId;
 
         [SerializationConstructor]

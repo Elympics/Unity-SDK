@@ -6,7 +6,7 @@
 ## Which prefabs can be spawned
 
 The prefab registry (`Assets/Resources/Elympics/ElympicsPrefabRegistry.asset`) lists the prefabs that can be spawned.
-Snapshots identify a spawned prefab by its index in the registry. A prefab is registered if:
+Snapshots identify a spawned prefab by an ID taken from its asset GUID. A prefab is registered if:
 
 - **Spawnable** is enabled on the `ElympicsBehaviour` at its root. The toggle is shown only for a prefab root, in the
   Project window or in Prefab Mode.
@@ -19,21 +19,29 @@ CLI command. Commit the registry asset together with the prefabs.
 
 Every registered prefab is included in builds and loaded when a match starts.
 
+In rare cases two prefabs get the same ID from their GUIDs. The Editor then logs an error and builds fail. To fix it,
+duplicate one of the prefabs (the copy gets a new GUID), switch its references to the copy and delete the original.
+
 ## Server and client must match
 
 The server and the clients must be built from the same project state, so their registries match. After connecting,
 each client sends its registry hash to the server and gets the server's hash back. On a mismatch, both sides log an
-error. A spawn that refers to a prefab the client doesn't know throws an `ElympicsException`.
+error. A spawn that refers to a prefab the client doesn't know throws an `ElympicsException`. Prefabs registered on only
+one side don't affect the IDs of the others.
 
 ## Moving from paths in Resources
 
-No code has to change: prefabs in Resources stay registered, and `ElympicsInstantiate(string pathInResources, …)`
-still works, though it's obsolete. Like every registered prefab, they are now loaded when a match starts, not on their
-first spawn. To stop depending on Resources:
+Prefabs in Resources that contain an `ElympicsBehaviour` stay registered, and
+`ElympicsInstantiate(string pathInResources, …)` still works for them, though it's obsolete. Like every registered
+prefab, they are now loaded when a match starts, not on their first spawn. A prefab in Resources without an
+`ElympicsBehaviour` can no longer be spawned: add one to its root.
 
-1. Enable **Spawnable** on the prefab's root `ElympicsBehaviour`, adding one to the root if it has none.
-2. Reference the prefab in a serialized field and pass it to `ElympicsInstantiate`.
-3. Move the prefab out of `Resources` if nothing else loads it from there.
+To stop depending on Resources:
+
+1. Reference the prefab in a serialized field and pass it to `ElympicsInstantiate`.
+2. Move the prefab out of `Resources` if nothing else loads it from there. While it's in Resources, **Spawnable** is
+   shown enabled and can't be changed.
+3. Enable **Spawnable** on the prefab's root `ElympicsBehaviour`, adding one to the root if it has none.
 
 Snapshot-analysis files and replays recorded before this change name spawned prefabs by their path in Resources. They
 can still be read while those prefabs stay at the same path.

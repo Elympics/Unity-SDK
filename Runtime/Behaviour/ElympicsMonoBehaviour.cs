@@ -96,7 +96,7 @@ namespace Elympics
         /// <summary>
         /// Synchronize a prefab instantiation and process all of its ElympicsBehaviour components.
         /// </summary>
-        /// <param name="pathInResources">Path to the instantiated prefab, relative to a Resources directory.</param>
+        /// <param name="pathInResources">Path to the instantiated prefab, relative to a Resources directory. The prefab must contain an <see cref="ElympicsBehaviour"/>.</param>
         /// <param name="player">The player for whom the instantiated object will be predictable.</param>
         /// <returns>Created game object.</returns>
         /// <remarks>For object destruction see <see cref="ElympicsDestroy"/>.</remarks>

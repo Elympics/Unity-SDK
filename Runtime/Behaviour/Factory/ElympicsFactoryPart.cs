@@ -86,7 +86,7 @@ namespace Elympics
         /// When non-null the caller has already reserved the instanceId (client apply path).
         /// When null this method does NOT add to dictionaries — the caller does it after.
         /// </param>
-        /// <param name="prefabId">Index of the prefab in the <see cref="ElympicsPrefabRegistry"/>.</param>
+        /// <param name="prefabId">ID of the prefab, from <see cref="ElympicsPrefabRegistry.ComputeId"/>.</param>
         /// <param name="transformConfig">Optional spawn transform.</param>
         /// <param name="explicitNetworkIds">
         /// When non-null (client path), assign these NetworkIds directly to each behaviour in order,

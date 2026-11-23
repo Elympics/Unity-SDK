@@ -6,27 +6,34 @@ using UnityEngine;
 
 namespace Elympics
 {
-    /// <summary>Maps prefabs and Resources paths to prefab IDs, and prefab IDs to prefabs, for one match.</summary>
+    /// <summary>Maps prefabs and Resources paths to prefab IDs, and prefab IDs to prefabs.</summary>
     internal sealed class PrefabRegistryLookup
     {
         internal const string RebuildFix = "Fix: build the server and the client from the same project state.";
 
-        private readonly IReadOnlyList<ElympicsPrefabRegistry.Entry> _entries;
+        private readonly Dictionary<int, GameObject> _prefabsById = new();
         private readonly Dictionary<GameObject, int> _idsByPrefab = new();
         private readonly Func<string, GameObject?>? _loadFromResources;
 
         /// <param name="loadFromResources">Resolves a Resources path to a prefab. Defaults to <see cref="Resources.Load{T}(string)"/>.</param>
         internal PrefabRegistryLookup(ElympicsPrefabRegistry registry, Func<string, GameObject?>? loadFromResources = null)
         {
-            _entries = registry.Entries;
             _loadFromResources = loadFromResources;
-            for (var id = 0; id < _entries.Count; id++)
+            foreach (var entry in registry.Entries)
             {
-                var entry = _entries[id];
-                if (entry.prefab != null)
-                    _idsByPrefab[entry.prefab] = id;
+                if (entry.prefab == null)
+                    continue;
+                var id = ElympicsPrefabRegistry.ComputeId(entry.guid);
+                if (_prefabsById.TryGetValue(id, out var other))
+                    throw new ElympicsException(CreateIdCollisionMessage(other.name, entry.prefab.name, id));
+                _prefabsById.Add(id, entry.prefab);
+                _idsByPrefab[entry.prefab] = id;
             }
         }
+
+        internal static string CreateIdCollisionMessage(string prefabName, string otherPrefabName, int id) =>
+            $"Prefabs {prefabName} and {otherPrefabName} get the same prefab ID {id} from their asset GUIDs. "
+            + "Fix: duplicate one of them (the copy gets a new GUID), switch its references to the copy and delete the original.";
 
         internal int GetId(GameObject prefab)
         {
@@ -57,13 +64,11 @@ namespace Elympics
             return prefab != null && _idsByPrefab.TryGetValue(prefab, out id);
         }
 
-        internal GameObject GetPrefab(int id)
-        {
-            if (id >= 0 && id < _entries.Count && _entries[id].prefab != null)
-                return _entries[id].prefab;
-            throw new ElympicsException($"Received an unknown prefab ID {id} (the local prefab registry has {_entries.Count} entries). "
-                + $"The server and client prefab registries differ. {RebuildFix}");
-        }
+        internal GameObject GetPrefab(int id) =>
+            _prefabsById.TryGetValue(id, out var prefab) && prefab != null
+                ? prefab
+                : throw new ElympicsException($"Received an unknown prefab ID {id}: the prefab is registered on the server but not here. "
+                    + RebuildFix);
 
         private GameObject? LoadFromResources(string pathInResources) =>
             string.IsNullOrEmpty(pathInResources) ? null

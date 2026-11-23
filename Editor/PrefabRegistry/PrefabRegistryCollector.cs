@@ -217,6 +217,8 @@ namespace Elympics
         {
             var sorted = entries.OrderBy(entry => entry.guid, StringComparer.Ordinal).ToArray();
             var hash = ComputeHash(sorted.Select(entry => entry.guid));
+            if (FindIdCollision(sorted) is { } collision)
+                ElympicsLogger.LogError(collision);
             var registry = LoadRegistry();
             if (registry == null)
             {
@@ -236,7 +238,22 @@ namespace Elympics
             return true;
         }
 
-        private static ElympicsPrefabRegistry? LoadRegistry() => AssetDatabase.LoadAssetAtPath<ElympicsPrefabRegistry>(RegistryAssetPath);
+        /// <returns>An error message if two entries get the same prefab ID, otherwise null.</returns>
+        internal static string? FindIdCollision(IEnumerable<ElympicsPrefabRegistry.Entry> entries)
+        {
+            var pathsById = new Dictionary<int, string>();
+            foreach (var entry in entries)
+            {
+                var id = ElympicsPrefabRegistry.ComputeId(entry.guid);
+                var path = AssetDatabase.GUIDToAssetPath(entry.guid);
+                if (pathsById.TryGetValue(id, out var otherPath))
+                    return PrefabRegistryLookup.CreateIdCollisionMessage(otherPath, path, id);
+                pathsById.Add(id, path);
+            }
+            return null;
+        }
+
+        internal static ElympicsPrefabRegistry? LoadRegistry() => AssetDatabase.LoadAssetAtPath<ElympicsPrefabRegistry>(RegistryAssetPath);
 
         private static bool IsPrefabPath(string path) => path.EndsWith(PrefabExtension, StringComparison.OrdinalIgnoreCase);
 

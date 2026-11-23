@@ -15,7 +15,7 @@ namespace Elympics.Editor.UnityCli
         public static object RescanPrefabRegistry() => CliRun.Run(() =>
         {
             var changed = PrefabRegistryCollector.RescanAll();
-            var registry = AssetDatabase.LoadAssetAtPath<ElympicsPrefabRegistry>(PrefabRegistryCollector.RegistryAssetPath);
+            var registry = PrefabRegistryCollector.LoadRegistry();
             return new
             {
                 status = "ok",
@@ -24,9 +24,9 @@ namespace Elympics.Editor.UnityCli
                 hash = registry != null ? registry.Hash.ToString() : default(UnityEngine.Hash128).ToString(),
                 prefabs = registry == null
                     ? new object[0]
-                    : registry.Entries.Select((entry, id) => (object)new
+                    : registry.Entries.Select(entry => (object)new
                     {
-                        id,
+                        id = ElympicsPrefabRegistry.ComputeId(entry.guid),
                         path = AssetDatabase.GUIDToAssetPath(entry.guid),
                     }).ToArray(),
             };

@@ -32,7 +32,8 @@ namespace Elympics.Tests
         public void TearDown()
         {
             foreach (var createdObject in _createdObjects)
-                Object.DestroyImmediate(createdObject);
+                if (createdObject != null)
+                    Object.DestroyImmediate(createdObject);
             _createdObjects.Clear();
             ElympicsBehavioursManager.ResetStatics();
         }
@@ -48,7 +49,7 @@ namespace Elympics.Tests
             client.ApplyState(state);
 
             var instance = state.DynamicInstancesState.Instances.Values.Single();
-            Assert.That(instance.PrefabId, Is.EqualTo(1));
+            Assert.That(instance.PrefabId, Is.EqualTo(ElympicsPrefabRegistry.ComputeId("0b")));
             var recreated = _createdObjects.Last();
             Assert.That(recreated, Is.Not.SameAs(spawned));
             Assert.That(recreated.name, Does.StartWith("Double"));
@@ -60,14 +61,19 @@ namespace Elympics.Tests
         public void UnknownPrefabIdInTheStateThrows()
         {
             var server = CreateFactoryPart();
-            _ = server.CreateInstance(1, null);
-            var smallerRegistry = ScriptableObject.CreateInstance<ElympicsPrefabRegistry>();
-            smallerRegistry.SetContents(new[] { new ElympicsPrefabRegistry.Entry("0a", _createdObjects[0]) }, default, 1);
-            var client = CreateFactoryPart(new PrefabRegistryLookup(smallerRegistry));
+            _ = server.CreateInstance(_lookup.GetId(_createdObjects[1]), null);
+            var client = CreateFactoryPart(CreateLookup(new ElympicsPrefabRegistry.Entry("0a", _createdObjects[0])));
 
             var exception = Assert.Throws<ElympicsException>(() => client.ApplyState(server.GetState()));
 
-            StringAssert.Contains("prefab registries differ", exception.Message);
+            StringAssert.Contains("unknown prefab ID", exception.Message);
+        }
+
+        private static PrefabRegistryLookup CreateLookup(params ElympicsPrefabRegistry.Entry[] entries)
+        {
+            var registry = ScriptableObject.CreateInstance<ElympicsPrefabRegistry>();
+            registry.SetContents(entries, default, 1);
+            return new PrefabRegistryLookup(registry);
         }
 
         private ElympicsFactoryPart CreateFactoryPart(PrefabRegistryLookup lookup = null) =>

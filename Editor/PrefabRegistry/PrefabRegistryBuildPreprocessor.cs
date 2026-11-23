@@ -8,6 +8,12 @@ namespace Elympics
     {
         public int callbackOrder => -100;
 
-        public void OnPreprocessBuild(BuildReport report) => _ = PrefabRegistryCollector.RescanAll();
+        public void OnPreprocessBuild(BuildReport report)
+        {
+            _ = PrefabRegistryCollector.RescanAll();
+            var registry = PrefabRegistryCollector.LoadRegistry();
+            if (registry != null && PrefabRegistryCollector.FindIdCollision(registry.Entries) is { } collision)
+                throw new BuildFailedException(collision);
+        }
     }
 }

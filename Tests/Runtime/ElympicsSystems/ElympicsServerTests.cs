@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using Elympics.ElympicsSystems;
 using Elympics.Replication;
 using NUnit.Framework;
@@ -156,6 +157,22 @@ namespace Elympics.Tests
 
             var expectedDelay = _server.Config.GetStartDelayTicks(humanCount, true);
             Assert.That(_server.GameStartTick, Is.EqualTo(tickOfScheduling + expectedDelay));
+        }
+
+        [Test]
+        public void RpcsFromAPredictedStartMovedByALateReadyAreIgnoredWithoutTheWarning()
+        {
+            SetConfigField("startDelayAfterReadySeconds", 0f);
+            SetHumanPlayers(0);
+            RunTicks(10);
+            var predictedStartTick = _server.Tick - 3;
+            MarkPlayerReady(0, predictedStartTick);
+            _server.RunTick();
+
+            LogAssert.Expect(LogType.Log, new Regex("sent from its predicted game start"));
+            Assert.That(_server.ShouldIgnorePlayerRpc(CreateRpc(sender: 0, sentOnTick: predictedStartTick + 1)), Is.True);
+            LogAssert.Expect(LogType.Warning, new Regex("Ignoring player RPCs sent before the game start"));
+            Assert.That(_server.ShouldIgnorePlayerRpc(CreateRpc(sender: 0, sentOnTick: predictedStartTick - 1)), Is.True);
         }
 
         [Test]

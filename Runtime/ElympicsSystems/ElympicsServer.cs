@@ -49,7 +49,11 @@ namespace Elympics
         private long? _gameStartTick;
         private DateTime? _gameStartUtc;
         private bool _clientsInServerReady;
+        private ElympicsPlayer? _lastReadyPlayer;
         private long? _lastReadyTick;
+        /// <summary>The start predicted by the last ready player's client, if the server moved it later because the ready message arrived late.</summary>
+        private long? _movedPredictedStartTick;
+        private bool _movedStartRpcIgnored;
         private long? _rejoinDeadlineTick;
         private bool _preStartRpcIgnored;
 
@@ -188,6 +192,7 @@ namespace Elympics
             if (requested < earliest)
             {
                 _logger.LogInfo($"The last ready message (tick {readyTick}) arrived {Tick - readyTick} ticks late. Starting the game at tick {earliest} instead of {requested}.");
+                _movedPredictedStartTick = requested;
                 return earliest;
             }
             return Math.Min(requested, earliest + Config.PredictionHorizonTicks);
@@ -256,6 +261,16 @@ namespace Elympics
         {
             if (IsGameStartedAt(rpcMessage.SentOnTick))
                 return false;
+            if (IsSentFromMovedPredictedStart(rpcMessage))
+            {
+                if (!_movedStartRpcIgnored)
+                {
+                    _movedStartRpcIgnored = true;
+                    _logger.LogInfo($"Ignoring RPCs of player {_lastReadyPlayer} sent from its predicted game start (tick {_movedPredictedStartTick}) "
+                        + $"until the actual start (tick {GameStartTick}), which its late ready message moved later.");
+                }
+                return true;
+            }
             if (!_preStartRpcIgnored)
             {
                 _preStartRpcIgnored = true;
@@ -264,6 +279,10 @@ namespace Elympics
             }
             return true;
         }
+
+        private bool IsSentFromMovedPredictedStart(ElympicsRpcMessage rpcMessage) =>
+            _movedPredictedStartTick is { } predictedStartTick && _lastReadyPlayer is { } player
+            && rpcMessage.Sender == (int)player && rpcMessage.SentOnTick >= predictedStartTick;
 
         internal ResultMatchPlayerDatas? ResolveMatchResult(ResultMatchPlayerDatas? result)
         {
@@ -288,6 +307,7 @@ namespace Elympics
         {
             if (!HumanPlayers.Contains(player) || !ReadyPlayers.Add(player))
                 return;
+            _lastReadyPlayer = player;
             _lastReadyTick = tick;
             _logger.LogInfo(tick.HasValue
                 ? $"Player {player} is ready (tick {tick})."

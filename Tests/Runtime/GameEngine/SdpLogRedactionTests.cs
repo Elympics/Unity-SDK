@@ -26,6 +26,16 @@ namespace Elympics.Tests
             Assert.AreEqual("{\"type\":\"offer\",\"sdp\":\"v=0\\r\\na=ice-pwd:***\\r\\na=ice-ufrag:abcd\"}", redacted);
         }
 
+        [Test]
+        public void EveryIcePasswordInDoubleEscapedSdpShouldBeMasked()
+        {
+            const string json = "{\"answer\":\"{\\\"sdp\\\":\\\"a=ice-pwd:session123\\\\r\\\\nm=application\\\\r\\\\na=ice-pwd:media456\\\\r\\\\n\\\"}\"}";
+
+            var redacted = SdpLogRedaction.Redact(json);
+
+            Assert.AreEqual("{\"answer\":\"{\\\"sdp\\\":\\\"a=ice-pwd:***\\\\r\\\\nm=application\\\\r\\\\na=ice-pwd:***\\\\r\\\\n\\\"}\"}", redacted);
+        }
+
         [TestCase(null, "")]
         [TestCase("", "")]
         [TestCase("v=0\r\na=group:BUNDLE 0\r\n", "v=0\r\na=group:BUNDLE 0\r\n")]

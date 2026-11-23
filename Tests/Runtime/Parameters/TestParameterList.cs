@@ -337,6 +337,9 @@ namespace Elympics.Tests
         }
 
         [Test]
+        public void ClientSecretParameterShouldBeSensitive() => Assert.IsTrue(new ParameterList().ClientSecret.IsSensitive);
+
+        [Test]
         public void ListOfValidParametersShouldBeParsedCorrectly()
         {
             const string emptyParameterName = "empty parameter";

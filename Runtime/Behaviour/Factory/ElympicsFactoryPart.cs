@@ -64,7 +64,12 @@ namespace Elympics
                 DestroyInstanceInternal(instanceData.ID);
 
             foreach (var instanceData in instancesToAdd)
+            {
+                // Created by an earlier apply that threw before ApplyIncomingInstances.
+                if (_createdInstanceWrappersCache.ContainsKey(instanceData.ID))
+                    continue;
                 _ = CreateInstanceInternal(instanceData.ID, instanceData.PrefabId, null, instanceData.NetworkIds);
+            }
 
             _instancesData.ApplyIncomingInstances();
         }
@@ -99,10 +104,15 @@ namespace Elympics
             var createdGameObject = _instantiate(_player, prefab, transformConfig);
             var elympicsBehaviours = createdGameObject.GetComponentsInChildren<ElympicsBehaviour>(true);
 
+            var prefabName = prefab.name;
+
             if (explicitNetworkIds != null && explicitNetworkIds.Length != elympicsBehaviours.Length)
+            {
+                _destroy(_player, createdGameObject);
                 throw new InvalidOperationException(
-                    $"NetworkIds array length ({explicitNetworkIds.Length}) does not match the number of ElympicsBehaviours ({elympicsBehaviours.Length}) on prefab '{prefab.name}'. "
+                    $"NetworkIds array length ({explicitNetworkIds.Length}) does not match the number of ElympicsBehaviours ({elympicsBehaviours.Length}) on prefab '{prefabName}'. "
                     + $"This indicates a prefab mismatch between server and client. {PrefabRegistryLookup.RebuildFix}");
+            }
 
             var assignedNetworkIds = new int[elympicsBehaviours.Length];
 
@@ -128,7 +138,7 @@ namespace Elympics
 
                 assignedNetworkIds[i] = networkId;
                 behaviour.PredictableFor = _player;
-                behaviour.PrefabName = prefab.name;
+                behaviour.PrefabName = prefabName;
                 _addBehaviour?.Invoke(behaviour);
             }
 

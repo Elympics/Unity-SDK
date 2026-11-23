@@ -69,6 +69,36 @@ namespace Elympics.Tests
             StringAssert.Contains("unknown prefab ID", exception.Message);
         }
 
+        [Test]
+        public void RetryingAFailedApplyDoesNotRecreateEarlierInstances()
+        {
+            var server = CreateFactoryPart();
+            _ = server.CreateInstance(_lookup.GetId(_createdObjects[0]), null);
+            _ = server.CreateInstance(_lookup.GetId(_createdObjects[1]), null);
+            var client = CreateFactoryPart(CreateLookup(new ElympicsPrefabRegistry.Entry("0a", _createdObjects[0])));
+            var objectCount = _createdObjects.Count;
+
+            for (var attempt = 0; attempt < 2; attempt++)
+            {
+                var exception = Assert.Throws<ElympicsException>(() => client.ApplyState(server.GetState()));
+                StringAssert.Contains("unknown prefab ID", exception.Message);
+            }
+
+            Assert.That(_createdObjects.Count, Is.EqualTo(objectCount + 1));
+        }
+
+        [Test]
+        public void MismatchedBehaviourCountDestroysTheNewInstance()
+        {
+            var server = CreateFactoryPart();
+            _ = server.CreateInstance(_lookup.GetId(_createdObjects[1]), null);
+            var client = CreateFactoryPart(CreateLookup(new ElympicsPrefabRegistry.Entry("0b", _createdObjects[0])));
+
+            _ = Assert.Throws<System.InvalidOperationException>(() => client.ApplyState(server.GetState()));
+
+            Assert.That(_createdObjects.Last() == null, Is.True);
+        }
+
         private static PrefabRegistryLookup CreateLookup(params ElympicsPrefabRegistry.Entry[] entries)
         {
             var registry = ScriptableObject.CreateInstance<ElympicsPrefabRegistry>();

@@ -15,25 +15,25 @@ namespace Elympics.SnapshotAnalysis.Serialization
         {
             internal const string Version = "0.1.0";
 
-            private readonly PrefabRegistryLookup _prefabRegistry;
+            private readonly PrefabRegistryLookup _prefabLookup;
 
-            public ResourcesPathMessagePackDeserializer(PrefabRegistryLookup prefabRegistry) => _prefabRegistry = prefabRegistry;
+            public ResourcesPathMessagePackDeserializer(PrefabRegistryLookup prefabLookup) => _prefabLookup = prefabLookup;
 
             protected override MessagePackSerializerOptions CreateOptions()
             {
                 var latestOptions = base.CreateOptions();
                 return latestOptions.WithResolver(CompositeResolver.Create(
-                    new IMessagePackFormatter[] { new InstanceDataWithResourcesPathFormatter(_prefabRegistry) },
+                    new IMessagePackFormatter[] { new InstanceDataWithResourcesPathFormatter(_prefabLookup) },
                     new[] { latestOptions.Resolver }));
             }
         }
 
         private sealed class InstanceDataWithResourcesPathFormatter : IMessagePackFormatter<DynamicElympicsBehaviourInstanceData>
         {
-            private readonly PrefabRegistryLookup _prefabRegistry;
+            private readonly PrefabRegistryLookup _prefabLookup;
             private readonly Dictionary<string, int> _prefabIdsByResourcesPath = new();
 
-            public InstanceDataWithResourcesPathFormatter(PrefabRegistryLookup prefabRegistry) => _prefabRegistry = prefabRegistry;
+            public InstanceDataWithResourcesPathFormatter(PrefabRegistryLookup prefabLookup) => _prefabLookup = prefabLookup;
 
             public void Serialize(ref MessagePackWriter writer, DynamicElympicsBehaviourInstanceData value, MessagePackSerializerOptions options) =>
                 throw new NotSupportedException($"Snapshot files are only written in version {SerializationUtil.LatestVersion}.");
@@ -70,7 +70,7 @@ namespace Elympics.SnapshotAnalysis.Serialization
             {
                 if (_prefabIdsByResourcesPath.TryGetValue(resourcesPath, out var prefabId))
                     return prefabId;
-                if (!_prefabRegistry.TryGetIdByResourcesPath(resourcesPath, out prefabId))
+                if (!_prefabLookup.TryGetIdByResourcesPath(resourcesPath, out prefabId))
                     throw new ElympicsException($"The snapshot file spawns prefab {resourcesPath}, which isn't in the prefab registry. "
                         + $"Fix: restore the prefab at Resources/{resourcesPath} with an {nameof(ElympicsBehaviour)}, then rescan the prefab registry.");
                 _prefabIdsByResourcesPath.Add(resourcesPath, prefabId);

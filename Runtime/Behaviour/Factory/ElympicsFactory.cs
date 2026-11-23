@@ -12,7 +12,7 @@ namespace Elympics
         private Action<int> RemoveBehaviour;
 
         private ElympicsPlayer _player;
-        private PrefabRegistryLookup _prefabRegistry;
+        private PrefabRegistryLookup _prefabLookup;
         private SortedDictionary<ElympicsPlayer, ElympicsFactoryPart> _elympicsFactoryParts;
 
         private FactoryNetworkIdEnumerator _checkEqualsEnumerator;
@@ -28,7 +28,7 @@ namespace Elympics
         internal void Initialize(IElympics elympics, ElympicsPrefabRegistry prefabRegistry, Action<ElympicsBehaviour> addBehaviour, Action<int> removeBehaviour)
         {
             _player = elympics.Player;
-            _prefabRegistry = new PrefabRegistryLookup(prefabRegistry);
+            _prefabLookup = new PrefabRegistryLookup(prefabRegistry);
 
             AddBehaviour = addBehaviour;
             RemoveBehaviour = removeBehaviour;
@@ -50,10 +50,10 @@ namespace Elympics
         }
 
         internal GameObject CreateInstance(GameObject prefab, ElympicsPlayer player, InstantiatedTransformConfig? transformConfig) =>
-            CreateInstance(_prefabRegistry.GetId(prefab), player, transformConfig);
+            CreateInstance(_prefabLookup.GetId(prefab), player, transformConfig);
 
         internal GameObject CreateInstance(string pathInResources, ElympicsPlayer player, InstantiatedTransformConfig? transformConfig) =>
-            CreateInstance(_prefabRegistry.GetId(pathInResources), player, transformConfig);
+            CreateInstance(_prefabLookup.GetId(pathInResources), player, transformConfig);
 
         private GameObject CreateInstance(int prefabId, ElympicsPlayer player, InstantiatedTransformConfig? transformConfig)
         {
@@ -161,7 +161,7 @@ namespace Elympics
             if (_elympicsFactoryParts.TryGetValue(player, out var elympicsFactoryPart))
                 return elympicsFactoryPart;
 
-            elympicsFactoryPart = new ElympicsFactoryPart(player, _prefabRegistry, Instantiate, Destroy, AddBehaviour, RemoveBehaviour);
+            elympicsFactoryPart = new ElympicsFactoryPart(player, _prefabLookup, Instantiate, Destroy, AddBehaviour, RemoveBehaviour);
             _elympicsFactoryParts.Add(player, elympicsFactoryPart);
 
             return elympicsFactoryPart;

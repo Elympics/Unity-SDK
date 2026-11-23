@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using UnityEngine;
 
 namespace Elympics
@@ -39,22 +40,9 @@ namespace Elympics
         internal Hash128 Hash => hash;
         internal int CollectorVersion => collectorVersion;
 
-        /// <summary>The first 31 bits of <paramref name="guid"/>, so a prefab's ID doesn't depend on which other prefabs are registered.</summary>
-        internal static int ComputeId(string guid)
-        {
-            var id = 0u;
-            for (var i = 0; i < 8 && i < guid.Length; i++)
-                id = (id << 4) | (uint)ParseHexDigit(guid[i]);
-            return (int)(id & int.MaxValue);
-        }
-
-        private static int ParseHexDigit(char c) => c switch
-        {
-            >= '0' and <= '9' => c - '0',
-            >= 'a' and <= 'f' => c - 'a' + 10,
-            >= 'A' and <= 'F' => c - 'A' + 10,
-            _ => throw new ArgumentException($"'{c}' isn't a hexadecimal digit.", nameof(c)),
-        };
+        /// <summary>The first 8 hex digits of <paramref name="guid"/> with the top bit cleared, so a prefab's ID doesn't depend on which other prefabs are registered.</summary>
+        internal static int ComputeId(string guid) =>
+            (int)(uint.Parse(guid.AsSpan(0, Math.Min(8, guid.Length)), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture) & int.MaxValue);
 
         internal static ElympicsPrefabRegistry LoadOrCreateEmpty() =>
             Resources.Load<ElympicsPrefabRegistry>(PathInResources) ?? CreateInstance<ElympicsPrefabRegistry>();

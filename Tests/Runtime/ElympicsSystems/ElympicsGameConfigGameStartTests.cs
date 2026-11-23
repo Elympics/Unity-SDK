@@ -56,12 +56,22 @@ namespace Elympics.Tests
         [Test]
         public void StartDelayDefaultsToZero() => Assert.That(_config.GameStartDelayTicks, Is.EqualTo(0L));
 
-        [Test]
-        public void StartDelayUnderTheOldSerializedNameIsNotLoaded()
+        [TestCase(1f, 0L, Description = "The old default isn't carried over.")]
+        [TestCase(3f, 90L, Description = "A tuned value is carried over.")]
+        [TestCase(0f, 0L, Description = "No delay stays no delay.")]
+        public void StartDelayUnderTheOldSerializedNameIsMigratedUnlessItIsTheOldDefault(float oldSeconds, long expectedTicks)
         {
-            JsonUtility.FromJsonOverwrite("{\"gameStartDelaySeconds\": 1.0}", _config);
+            JsonUtility.FromJsonOverwrite($"{{\"gameStartDelaySeconds\": {oldSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)}}}", _config);
 
-            Assert.That(_config.GameStartDelayTicks, Is.EqualTo(0L));
+            Assert.That(_config.GameStartDelayTicks, Is.EqualTo(expectedTicks));
+        }
+
+        [Test]
+        public void StartDelayIsKeptWhenTheOldSerializedNameIsMissing()
+        {
+            JsonUtility.FromJsonOverwrite("{\"startDelayAfterReadySeconds\": 2.0}", _config);
+
+            Assert.That(_config.GameStartDelayTicks, Is.EqualTo(60L));
         }
 
         private void SetField(string name, object value) =>

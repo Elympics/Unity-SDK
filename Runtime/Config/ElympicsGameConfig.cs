@@ -11,7 +11,7 @@ using UnityEditor;
 namespace Elympics
 {
     [CreateAssetMenu(fileName = "ElympicsGameConfig", menuName = "Elympics/GameConfig")]
-    public class ElympicsGameConfig : ScriptableObject
+    public class ElympicsGameConfig : ScriptableObject, ISerializationCallbackReceiver
     {
         private const int InputsToSendBufferSizeDefault = 3;
 
@@ -51,6 +51,10 @@ namespace Elympics
             + "With more than one human player or without reconciliation, it's at least the total prediction limit plus 2 ticks (not in local modes).")]
         [Min(0)]
         [SerializeField] private float startDelayAfterReadySeconds;
+        /// <summary>Replaced by <see cref="startDelayAfterReadySeconds"/>. A value other than its old default is migrated on load.</summary>
+        [SerializeField, HideInInspector] private float gameStartDelaySeconds = NoLegacyStartDelay;
+        private const float NoLegacyStartDelay = -1;
+        private const float LegacyDefaultStartDelaySeconds = 1;
         [Tooltip("After the game start, the server ends the match if any or all (human) players leave.")]
         [SerializeField] private TerminationOption terminateWhenPlayersLeave = TerminationOption.All;
         [Tooltip("How long the server waits for players to rejoin before ending the match because they left. 0 ends it at once.")]
@@ -179,6 +183,17 @@ namespace Elympics
 #else
             return false;
 #endif
+        }
+
+        void ISerializationCallbackReceiver.OnBeforeSerialize() { }
+
+        void ISerializationCallbackReceiver.OnAfterDeserialize() => MigrateLegacyStartDelay();
+
+        private void MigrateLegacyStartDelay()
+        {
+            if (gameStartDelaySeconds is >= 0 and not LegacyDefaultStartDelaySeconds)
+                startDelayAfterReadySeconds = gameStartDelaySeconds;
+            gameStartDelaySeconds = NoLegacyStartDelay;
         }
 
 #if UNITY_EDITOR

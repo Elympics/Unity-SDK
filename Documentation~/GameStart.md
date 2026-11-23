@@ -61,7 +61,8 @@ predicts the start itself, so with the default delay a single-player game starts
   The server holds them until it schedules the start.
 - In local modes, the game starts the delay after `MarkReady()`, without the minimum.
 
-The setting replaced `gameStartDelaySeconds`, whose value isn't carried over: existing game configs start with 0.
+The setting replaced `gameStartDelaySeconds`. A value other than its default (1 s) is carried over when the game
+config loads; the default becomes 0.
 
 ## Migrating from `DefaultServerHandler`
 

@@ -28,7 +28,8 @@ namespace Elympics
                 return new NameValueCollection();
             if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
             {
-                ElympicsLogger.LogWarning($"Ignoring the query of \"{url}\": not an absolute URL.");
+                // The URL itself isn't logged: its query may carry the client secret.
+                ElympicsLogger.LogWarning("Ignoring the URL query: the href is not an absolute URL.");
                 return new NameValueCollection();
             }
             return QueryString.Parse(uri.Query);

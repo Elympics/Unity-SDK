@@ -169,7 +169,7 @@ namespace Elympics.Tests
             MarkPlayerReady(0, predictedStartTick);
             _server.RunTick();
 
-            LogAssert.Expect(LogType.Log, new Regex("sent from its predicted game start"));
+            LogAssert.Expect(LogType.Log, new Regex("the start its late ready message asked for"));
             Assert.That(_server.ShouldIgnorePlayerRpc(CreateRpc(sender: 0, sentOnTick: predictedStartTick + 1)), Is.True);
             LogAssert.Expect(LogType.Warning, new Regex("Ignoring player RPCs sent before the game start"));
             Assert.That(_server.ShouldIgnorePlayerRpc(CreateRpc(sender: 0, sentOnTick: predictedStartTick - 1)), Is.True);

@@ -51,8 +51,8 @@ namespace Elympics
         private bool _clientsInServerReady;
         private ElympicsPlayer? _lastReadyPlayer;
         private long? _lastReadyTick;
-        /// <summary>The start predicted by the last ready player's client, if the server moved it later because the ready message arrived late.</summary>
-        private long? _movedPredictedStartTick;
+        /// <summary>The start that the last ready player's ready message asked for, if the server moved it later because the message arrived late.</summary>
+        private long? _movedRequestedStartTick;
         private bool _movedStartRpcIgnored;
         private long? _rejoinDeadlineTick;
         private bool _preStartRpcIgnored;
@@ -192,7 +192,7 @@ namespace Elympics
             if (requested < earliest)
             {
                 _logger.LogInfo($"The last ready message (tick {readyTick}) arrived {Tick - readyTick} ticks late. Starting the game at tick {earliest} instead of {requested}.");
-                _movedPredictedStartTick = requested;
+                _movedRequestedStartTick = requested;
                 return earliest;
             }
             return Math.Min(requested, earliest + Config.PredictionHorizonTicks);
@@ -261,13 +261,13 @@ namespace Elympics
         {
             if (IsGameStartedAt(rpcMessage.SentOnTick))
                 return false;
-            if (IsSentFromMovedPredictedStart(rpcMessage))
+            if (IsSentFromMovedRequestedStart(rpcMessage))
             {
                 if (!_movedStartRpcIgnored)
                 {
                     _movedStartRpcIgnored = true;
-                    _logger.LogInfo($"Ignoring RPCs of player {_lastReadyPlayer} sent from its predicted game start (tick {_movedPredictedStartTick}) "
-                        + $"until the actual start (tick {GameStartTick}), which its late ready message moved later.");
+                    _logger.LogInfo($"Ignoring RPCs of player {_lastReadyPlayer} sent from tick {_movedRequestedStartTick}, the start its late ready message asked for, "
+                        + $"until the actual start (tick {GameStartTick}), which that message moved later.");
                 }
                 return true;
             }
@@ -280,9 +280,9 @@ namespace Elympics
             return true;
         }
 
-        private bool IsSentFromMovedPredictedStart(ElympicsRpcMessage rpcMessage) =>
-            _movedPredictedStartTick is { } predictedStartTick && _lastReadyPlayer is { } player
-            && rpcMessage.Sender == (int)player && rpcMessage.SentOnTick >= predictedStartTick;
+        private bool IsSentFromMovedRequestedStart(ElympicsRpcMessage rpcMessage) =>
+            _movedRequestedStartTick is { } requestedStartTick && _lastReadyPlayer is { } player
+            && rpcMessage.Sender == (int)player && rpcMessage.SentOnTick >= requestedStartTick;
 
         internal ResultMatchPlayerDatas? ResolveMatchResult(ResultMatchPlayerDatas? result)
         {

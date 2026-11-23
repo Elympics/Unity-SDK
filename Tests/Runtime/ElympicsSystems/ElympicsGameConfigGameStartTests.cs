@@ -35,7 +35,7 @@ namespace Elympics.Tests
         [TestCase(2, 0f, 30L, Description = "More humans get at least the minimum.")]
         [TestCase(3, 0.5f, 30L, Description = "A configured delay shorter than the minimum is raised.")]
         [TestCase(2, 2f, 60L, Description = "A configured delay longer than the minimum is kept.")]
-        public void StartDelayHasAMinimumOnlyWithMoreThanOneHuman(int humanCount, float seconds, long expectedTicks)
+        public void StartDelayHasAMinimumWithMoreThanOneHuman(int humanCount, float seconds, long expectedTicks)
         {
             SetField("startDelayAfterReadySeconds", seconds);
 

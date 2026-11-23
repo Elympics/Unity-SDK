@@ -43,11 +43,14 @@ Before the start:
 ## Start delay
 
 The game starts `startDelayAfterReadySeconds` (game config "Start delay after ready", default 0) after the tick in
-which the last player called `MarkReady()`. That player's client predicts the start itself, so with the default delay
-a single-player game starts in the tick of the "Play" click.
+which the last player called `MarkReady()`. If that player's client knows that it's the only one not ready, it
+predicts the start itself, so with the default delay a single-player game starts in the tick of the "Play" click.
 
-- With more than one human player, the delay is at least the total prediction limit plus 2 ticks, so that the other
-  clients learn about the start before they predict it.
+- The delay is at least the total prediction limit plus 2 ticks, so that clients learn about the start before they
+  predict it, if:
+  - there's more than one human player,
+  - `reconciliationFrequency` is `Never`, because nothing would correct a mispredicted start,
+  - or the last client to get ready uses an older SDK version, which doesn't predict the start.
 - If the last ready message reaches the server too late for that tick, the server starts the game the delay after its
   current tick instead. The client then corrects its prediction like any other: `IGameStartHandler.OnGameStarted` may
   have run a few ticks early, and the server ignores player-to-server RPCs sent before the actual start.

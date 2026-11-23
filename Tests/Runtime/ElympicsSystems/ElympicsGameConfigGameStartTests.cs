@@ -39,7 +39,18 @@ namespace Elympics.Tests
         {
             SetField("startDelayAfterReadySeconds", seconds);
 
-            Assert.That(_config.GetStartDelayTicks(humanCount), Is.EqualTo(expectedTicks));
+            Assert.That(_config.GetStartDelayTicks(humanCount, true), Is.EqualTo(expectedTicks));
+        }
+
+        [Test]
+        public void StartDelayHasTheMinimumWithAnUnknownReadyTick() => Assert.That(_config.GetStartDelayTicks(1, false), Is.EqualTo(30L));
+
+        [Test]
+        public void StartDelayHasTheMinimumWithoutReconciliation()
+        {
+            SetField("reconciliationFrequency", ElympicsGameConfig.ReconciliationFrequencyEnum.Never);
+
+            Assert.That(_config.GetStartDelayTicks(1, true), Is.EqualTo(30L));
         }
 
         [Test]

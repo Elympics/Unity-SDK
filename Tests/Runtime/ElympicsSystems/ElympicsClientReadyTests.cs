@@ -5,6 +5,7 @@ using Elympics.Communication.Models.Public;
 using Elympics.Cysharp.Threading.Tasks;
 using Elympics.Replication;
 using MatchTcpClients.Synchronizer;
+using MessagePack;
 using NUnit.Framework;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -58,6 +59,17 @@ namespace Elympics.Tests
 
             Assert.That(_matchClient.SendReadyCalls, Is.EqualTo(1));
             Assert.That(_matchClient.LastReadyTick, Is.EqualTo(Tick));
+        }
+
+        [Test]
+        public void ReadyMessageKeepsItsTickAndHasNoneFromAnOlderVersion()
+        {
+            var roundTripped = MessagePackSerializer.Deserialize<IToServer>(MessagePackSerializer.Serialize<IToServer>(new ElympicsReadyMessage { Tick = Tick }));
+            // Union key 2 with an empty ElympicsReadyMessage, as SDK versions before the tick send it.
+            var fromOlderVersion = MessagePackSerializer.Deserialize<IToServer>(new byte[] { 0x92, 0x02, 0x90 });
+
+            Assert.That(((ElympicsReadyMessage)roundTripped).Tick, Is.EqualTo(Tick));
+            Assert.That(((ElympicsReadyMessage)fromOlderVersion).Tick, Is.Null);
         }
 
         [Test]

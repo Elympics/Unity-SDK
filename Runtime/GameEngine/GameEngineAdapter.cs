@@ -36,7 +36,7 @@ namespace Elympics
 
         public event Action<ElympicsRpcMessageList>? RpcMessageListReceived;
         /// <summary>Raised on the network thread, with the client's tick from <see cref="ElympicsReadyMessage.Tick"/>.</summary>
-        internal event Action<ElympicsPlayer, long>? PlayerReadyReceived;
+        internal event Action<ElympicsPlayer, long?>? PlayerReadyReceived;
 
         private InitialMatchData _initialMatchData = null!;
         private int UserCount => _initialMatchData.UserData.Count;

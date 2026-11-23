@@ -108,7 +108,7 @@ namespace Elympics.Tests
             var tickOfScheduling = _server.Tick;
             _server.RunTick();
 
-            Assert.That(_server.GameStartTick, Is.EqualTo(tickOfScheduling + _server.Config.GetStartDelayTicks(2)));
+            Assert.That(_server.GameStartTick, Is.EqualTo(tickOfScheduling + _server.Config.GetStartDelayTicks(2, true)));
         }
 
         [TestCase(0f)]
@@ -138,7 +138,7 @@ namespace Elympics.Tests
             MarkPlayerReady(1, lastReadyTick);
             _server.RunTick();
 
-            Assert.That(_server.GameStartTick, Is.EqualTo(lastReadyTick + _server.Config.GetStartDelayTicks(2)));
+            Assert.That(_server.GameStartTick, Is.EqualTo(lastReadyTick + _server.Config.GetStartDelayTicks(2, true)));
         }
 
         [TestCase(1)]
@@ -154,7 +154,7 @@ namespace Elympics.Tests
             var tickOfScheduling = _server.Tick;
             _server.RunTick();
 
-            var expectedDelay = _server.Config.GetStartDelayTicks(humanCount);
+            var expectedDelay = _server.Config.GetStartDelayTicks(humanCount, true);
             Assert.That(_server.GameStartTick, Is.EqualTo(tickOfScheduling + expectedDelay));
         }
 
@@ -168,7 +168,7 @@ namespace Elympics.Tests
             var tickOfScheduling = _server.Tick;
             _server.RunTick();
 
-            Assert.That(_server.GameStartTick, Is.EqualTo(tickOfScheduling + _server.Config.MinMultiHumanStartDelayTicks));
+            Assert.That(_server.GameStartTick, Is.EqualTo(tickOfScheduling + _server.Config.PredictionHorizonTicks));
         }
 
         [Test]
@@ -183,7 +183,7 @@ namespace Elympics.Tests
             _server.RunTick();
 
             Assert.That(_server.GameStartTick, Is.EqualTo(tickOfScheduling + _server.Config.GameStartDelayTicks));
-            Assert.That(_server.GameStartTick, Is.LessThan(tickOfScheduling + _server.Config.GetStartDelayTicks(2)));
+            Assert.That(_server.GameStartTick, Is.LessThan(tickOfScheduling + _server.Config.GetStartDelayTicks(2, true)));
         }
 
         [Test]
@@ -194,7 +194,7 @@ namespace Elympics.Tests
             Assert.That(_server.LastNotReadyPlayer, Is.Null, "Two players aren't ready.");
 
             MarkPlayerReady(0);
-            Assert.That(_server.LastReadyStartDelayTicks, Is.EqualTo(_server.Config.GetStartDelayTicks(2)));
+            Assert.That(_server.LastReadyStartDelayTicks, Is.EqualTo(_server.Config.GetStartDelayTicks(2, true)));
             Assert.That(_server.LastNotReadyPlayer, Is.EqualTo(ElympicsPlayer.FromIndex(1)));
 
             MarkPlayerReady(1);
@@ -209,6 +209,36 @@ namespace Elympics.Tests
             SetHumanPlayers(0);
 
             Assert.That(_server.LastReadyStartDelayTicks, Is.EqualTo(_server.Config.GameStartDelayTicks));
+        }
+
+        [Test]
+        public void WithoutReconciliationTheStartIsNotPredictedAndHasTheFloor()
+        {
+            SetConfigField("reconciliationFrequency", ElympicsGameConfig.ReconciliationFrequencyEnum.Never);
+            SetConfigField("startDelayAfterReadySeconds", 0f);
+            SetHumanPlayers(0);
+            Assert.That(_server.LastReadyStartDelayTicks, Is.Null);
+            Assert.That(_server.LastNotReadyPlayer, Is.Null);
+
+            var readyTick = _server.Tick;
+            MarkPlayerReady(0, readyTick);
+            _server.RunTick();
+
+            Assert.That(_server.GameStartTick, Is.EqualTo(readyTick + _server.Config.PredictionHorizonTicks));
+        }
+
+        [Test]
+        public void ReadyWithoutATickFromAnOlderClientGetsTheFloor()
+        {
+            SetConfigField("startDelayAfterReadySeconds", 0f);
+            SetHumanPlayers(0);
+            RunTicks(10);
+            _server.AddReadyPlayer(ElympicsPlayer.FromIndex(0), null);
+
+            var tickOfScheduling = _server.Tick;
+            _server.RunTick();
+
+            Assert.That(_server.GameStartTick, Is.EqualTo(tickOfScheduling + _server.Config.PredictionHorizonTicks));
         }
 
         [Test]
@@ -434,6 +464,17 @@ namespace Elympics.Tests
             _server.InvokeQueuedRpcMessages();
 
             Assert.That(_server.RpcMessagesToInvoke, Is.Empty);
+        }
+
+        [Test]
+        public void PlayerRpcBeyondThePredictionHorizonIsNotHeld()
+        {
+            SetHumanPlayers(0);
+            _server.RunTick();
+            var horizon = _server.Tick + _server.Config.PredictionHorizonTicks;
+
+            Assert.That(_server.ShouldHoldPlayerRpc(CreateRpc(sender: 0, sentOnTick: horizon)), Is.True);
+            Assert.That(_server.ShouldHoldPlayerRpc(CreateRpc(sender: 0, sentOnTick: horizon + 1)), Is.False);
         }
 
         [Test]

@@ -780,8 +780,9 @@ namespace MessagePack.Formatters.Elympics
                 return;
             }
 
+            global::MessagePack.IFormatterResolver formatterResolver = options.Resolver;
             writer.WriteArrayHeader(1);
-            writer.Write(value.Tick);
+            global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<long?>(formatterResolver).Serialize(ref writer, value.Tick, options);
         }
 
         public global::Elympics.ElympicsReadyMessage Deserialize(ref global::MessagePack.MessagePackReader reader, global::MessagePack.MessagePackSerializerOptions options)
@@ -792,6 +793,7 @@ namespace MessagePack.Formatters.Elympics
             }
 
             options.Security.DepthStep(ref reader);
+            global::MessagePack.IFormatterResolver formatterResolver = options.Resolver;
             var length = reader.ReadArrayHeader();
             var ____result = new global::Elympics.ElympicsReadyMessage();
 
@@ -800,7 +802,7 @@ namespace MessagePack.Formatters.Elympics
                 switch (i)
                 {
                     case 0:
-                        ____result.Tick = reader.ReadInt64();
+                        ____result.Tick = global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<long?>(formatterResolver).Deserialize(ref reader, options);
                         break;
                     default:
                         reader.Skip();

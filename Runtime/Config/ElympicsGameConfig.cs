@@ -48,7 +48,7 @@ namespace Elympics
         [Min(30)]
         [SerializeField] private float noPlayerTimeoutSeconds = 180;
         [Tooltip("How long after the tick of the last IElympics.MarkReady() call the game starts. "
-            + "With more than one human player, it's at least the total prediction limit plus 2 ticks.")]
+            + "With more than one human player or without reconciliation, it's at least the total prediction limit plus 2 ticks (not in local modes).")]
         [Min(0)]
         [SerializeField] private float startDelayAfterReadySeconds;
         [Tooltip("After the game start, the server ends the match if any or all (human) players leave.")]
@@ -118,17 +118,19 @@ namespace Elympics
         public int TotalPredictionLimitInTicks => inputLagTicks + snapshotSendingPeriodInTicks + predictionLimitInTicks;
         public float ReadyTimeoutSeconds => readyTimeoutSeconds;
         public float NoPlayerTimeoutSeconds => noPlayerTimeoutSeconds;
-        /// <summary>Added to the total prediction limit, so that no client has predicted past the start.</summary>
-        private const int GameStartDelayMarginTicks = 2;
-        /// <summary>
-        /// The minimum start delay with more than one human player, so that the start is beyond every client's prediction when it learns about it.
-        /// Also the most a ready tick from the future can push the start beyond the delay after the server's tick.
-        /// </summary>
-        internal long MinMultiHumanStartDelayTicks => TotalPredictionLimitInTicks + GameStartDelayMarginTicks;
+        private const int PredictionHorizonMarginTicks = 2;
+        /// <summary>How far past the server's tick a client may have predicted: the total prediction limit plus a margin.</summary>
+        internal long PredictionHorizonTicks => TotalPredictionLimitInTicks + PredictionHorizonMarginTicks;
         /// <summary>The configured start delay, without the minimum of <see cref="GetStartDelayTicks"/>.</summary>
         internal long GameStartDelayTicks => (long)Math.Ceiling(startDelayAfterReadySeconds * ticksPerSecond);
-        internal long GetStartDelayTicks(int humanCount) =>
-            humanCount > 1 ? Math.Max(GameStartDelayTicks, MinMultiHumanStartDelayTicks) : GameStartDelayTicks;
+        /// <summary>A mispredicted start is corrected only by reconciliation, so without it no client predicts the start.</summary>
+        internal bool IsGameStartPredictable => ReconciliationFrequency != ReconciliationFrequencyEnum.Never;
+        /// <summary>
+        /// Unless the only human player predicts the start from its ready tick, the delay is at least <see cref="PredictionHorizonTicks"/>,
+        /// so that every client learns about the start before predicting it.
+        /// </summary>
+        internal long GetStartDelayTicks(int humanCount, bool isReadyTickKnown) =>
+            humanCount == 1 && isReadyTickKnown && IsGameStartPredictable ? GameStartDelayTicks : Math.Max(GameStartDelayTicks, PredictionHorizonTicks);
         public TerminationOption TerminateWhenPlayersLeave => terminateWhenPlayersLeave;
         public float RejoinTimeoutSeconds => rejoinTimeoutSeconds;
         internal long RejoinTimeoutTicks => (long)Math.Ceiling(rejoinTimeoutSeconds * ticksPerSecond);

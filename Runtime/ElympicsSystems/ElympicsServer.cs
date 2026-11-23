@@ -175,12 +175,12 @@ namespace Elympics
 
         /// <summary>
         /// Counts from the tick of the last ready message, so that its sender can predict the start (see <see cref="LastReadyStartDelayTicks"/>).
-        /// Never earlier than the delay from the current tick, so that a late message doesn't start the game in the past of other clients.
-        /// Never later than that plus <see cref="ElympicsGameConfig.MinMultiHumanStartDelayTicks"/>, which bounds a far-future tick.
+        /// Never earlier than the delay from the current tick, so that a late message doesn't start the game in the past.
+        /// Never later than that plus <see cref="ElympicsGameConfig.PredictionHorizonTicks"/>, which bounds a far-future tick.
         /// </summary>
         private long CalculateStartTickFromLastReady()
         {
-            var delay = StartDelayTicks;
+            var delay = Config.GetStartDelayTicks(HumanPlayers.Count, _lastReadyTick.HasValue);
             var earliest = Tick + delay;
             if (_lastReadyTick is not { } readyTick)
                 return earliest;
@@ -190,18 +190,16 @@ namespace Elympics
                 _logger.LogInfo($"The last ready message (tick {readyTick}) arrived {Tick - readyTick} ticks late. Starting the game at tick {earliest} instead of {requested}.");
                 return earliest;
             }
-            return Math.Min(requested, earliest + Config.MinMultiHumanStartDelayTicks);
+            return Math.Min(requested, earliest + Config.PredictionHorizonTicks);
         }
 
-        private long StartDelayTicks => Config.GetStartDelayTicks(HumanPlayers.Count);
-
-        internal override long? LastReadyStartDelayTicks => LastNotReadyPlayer.HasValue ? StartDelayTicks : null;
+        internal override long? LastReadyStartDelayTicks => LastNotReadyPlayer.HasValue ? Config.GetStartDelayTicks(HumanPlayers.Count, true) : null;
 
         internal override ElympicsPlayer? LastNotReadyPlayer
         {
             get
             {
-                if (_gameStartTick.HasValue || IsLocalMode || HumanPlayers.Count - ReadyPlayers.Count != 1)
+                if (_gameStartTick.HasValue || IsLocalMode || !Config.IsGameStartPredictable || HumanPlayers.Count - ReadyPlayers.Count != 1)
                     return null;
                 foreach (var player in HumanPlayers)
                     if (!ReadyPlayers.Contains(player))
@@ -248,10 +246,11 @@ namespace Elympics
 
         /// <remarks>
         /// The last ready player's client predicts the start, so its RPCs from the start tick on can arrive before (or with) its ready message.
-        /// A start scheduled later is after the current tick, so only RPCs sent after it are held: at most the client's prediction lead.
+        /// A start scheduled later is after the current tick, so only RPCs sent after it are held, and only within a client's prediction lead.
         /// </remarks>
         internal override bool ShouldHoldPlayerRpc(ElympicsRpcMessage rpcMessage) =>
-            !IsLocalMode && rpcMessage.Sender >= 0 && !_gameStartTick.HasValue && rpcMessage.SentOnTick > Tick;
+            !IsLocalMode && rpcMessage.Sender >= 0 && !_gameStartTick.HasValue
+            && rpcMessage.SentOnTick > Tick && rpcMessage.SentOnTick <= Tick + Config.PredictionHorizonTicks;
 
         internal override bool ShouldIgnorePlayerRpc(ElympicsRpcMessage rpcMessage)
         {
@@ -283,14 +282,16 @@ namespace Elympics
             return result;
         }
 
-        private void OnPlayerReadyReceived(ElympicsPlayer player, long tick) => Enqueue(() => AddReadyPlayer(player, tick));
+        private void OnPlayerReadyReceived(ElympicsPlayer player, long? tick) => Enqueue(() => AddReadyPlayer(player, tick));
 
-        internal void AddReadyPlayer(ElympicsPlayer player, long tick)
+        internal void AddReadyPlayer(ElympicsPlayer player, long? tick)
         {
             if (!HumanPlayers.Contains(player) || !ReadyPlayers.Add(player))
                 return;
             _lastReadyTick = tick;
-            _logger.LogInfo($"Player {player} is ready (tick {tick}).");
+            _logger.LogInfo(tick.HasValue
+                ? $"Player {player} is ready (tick {tick})."
+                : $"Player {player} is ready (no tick: an older SDK version, which doesn't predict the game start).");
         }
 
         private void OnPlayerConnected(ElympicsPlayer player) => Enqueue(() =>

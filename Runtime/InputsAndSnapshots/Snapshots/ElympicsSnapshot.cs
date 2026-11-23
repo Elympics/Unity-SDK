@@ -22,7 +22,7 @@ namespace Elympics
         /// <summary>The tick the game starts at, or null while the start isn't scheduled.</summary>
         [Key(7)] public long? GameStartTick { get; set; }
         /// <summary>
-        /// The start delay in ticks, sent before the start only to the one human player who isn't ready (<see cref="LastNotReadyPlayer"/>); null otherwise.
+        /// The start delay in ticks, sent only to the one human player who isn't ready (<see cref="LastNotReadyPlayer"/>) and only until the start is scheduled; null otherwise.
         /// That player's client adds it to its ready tick to predict <see cref="GameStartTick"/>.
         /// </summary>
         [Key(8)] public long? LastReadyStartDelayTicks { get; set; }

@@ -26,8 +26,9 @@ duplicate one of the prefabs (the copy gets a new GUID), switch its references t
 
 The server and the clients must be built from the same project state, so their registries match. After connecting,
 each client sends its registry hash to the server and gets the server's hash back. On a mismatch, both sides log an
-error. A spawn that refers to a prefab the client doesn't know throws an `ElympicsException`. Prefabs registered on only
-one side don't affect the IDs of the others.
+error. The hash covers only which prefabs are registered, not what is in them. A spawn that refers to a prefab the
+client doesn't know, or to one with a different number of `ElympicsBehaviour`s than on the server, throws an exception
+that tells you to rebuild. Prefabs registered on only one side don't affect the IDs of the others.
 
 ## Moving from paths in Resources
 
@@ -44,4 +45,4 @@ To stop depending on Resources:
 3. Enable **Spawnable** on the prefab's root `ElympicsBehaviour`, adding one to the root if it has none.
 
 Snapshot-analysis files and replays recorded before this change name spawned prefabs by their path in Resources. They
-can still be read while those prefabs stay at the same path.
+can still be read while those prefabs stay at the same path in Resources and contain an `ElympicsBehaviour`.

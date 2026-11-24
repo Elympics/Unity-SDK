@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using Elympics.Core.Logger;
+using Elympics.Editor.Communication;
 using UnityEditor;
 using UnityEditor.UIElements;
 using UnityEngine;
@@ -54,16 +55,20 @@ namespace Elympics.Editor.Config
         {
             public SerializedObject Config { get; }
             public SerializedProperty AvailableGames { get; }
-            public SerializedProperty ElympicsWebEndpoint { get; }
-            public SerializedProperty ElympicsGameServersEndpoint { get; }
+            public SerializedProperty CustomApiEndpoint { get; }
+            public SerializedProperty CustomAuthEndpoint { get; }
+            public SerializedProperty CustomLobbyEndpoint { get; }
+            public SerializedProperty CustomGameServersEndpoint { get; }
 
             public SerializedConfig(SerializedObject config)
             {
                 Config = config;
 
                 AvailableGames = Config.FindProperty("availableGames");
-                ElympicsWebEndpoint = Config.FindProperty("elympicsWebEndpoint");
-                ElympicsGameServersEndpoint = Config.FindProperty("elympicsGameServersEndpoint");
+                CustomApiEndpoint = Config.FindProperty(nameof(ElympicsConfig.customApiEndpoint));
+                CustomAuthEndpoint = Config.FindProperty(nameof(ElympicsConfig.customAuthEndpoint));
+                CustomLobbyEndpoint = Config.FindProperty(nameof(ElympicsConfig.customLobbyEndpoint));
+                CustomGameServersEndpoint = Config.FindProperty(nameof(ElympicsConfig.customGameServersEndpoint));
             }
 
             public void ApplyModifiedProperties() => Config.ApplyModifiedProperties();
@@ -84,6 +89,7 @@ namespace Elympics.Editor.Config
 
         private UnityEditor.Editor? _gameConfigEditor;
         private bool? _lastIsLogin;
+        private ElympicsEnvironment? _lastEnvironment;
 
         // NOT SERIALIZED for rebuilding the visual tree after a domain reload.
         private ElympicsConfig? _lastRebuildConfig;
@@ -113,9 +119,15 @@ namespace Elympics.Editor.Config
             public TextField LoginPassword { get; }
             public Button LoginButton { get; }
             public Button LogoutButton { get; }
-            public TextField LoginWebEndpoint { get; }
-            public TextField WebEndpoint { get; }
-            public TextField GameServersEndpoint { get; }
+            public EnumField LoginEnvironment { get; }
+            public EnumField Environment { get; }
+            public TextField[] ApiEndpointPresets { get; }
+            public TextField AuthEndpointPreset { get; }
+            public TextField LobbyEndpointPreset { get; }
+            public TextField GameServersEndpointPreset { get; }
+            public TextField[] CustomEndpointsWithChecks { get; }
+            public List<VisualElement> PresetEndpointFields { get; }
+            public List<VisualElement> CustomEndpointFields { get; }
             public Button SynchronizeButton { get; }
             public Button BuildUploadServerButton { get; }
             public Button LogVersionsButton { get; }
@@ -146,9 +158,18 @@ namespace Elympics.Editor.Config
                 LoginPassword = root.Q<TextField>("login-password");
                 LoginButton = root.Q<Button>("login-button");
                 LogoutButton = root.Q<Button>("logout-button");
-                LoginWebEndpoint = root.Q<TextField>("login-web-endpoint");
-                WebEndpoint = root.Q<TextField>("web-endpoint");
-                GameServersEndpoint = root.Q<TextField>("gs-endpoint");
+                LoginEnvironment = root.Q<EnumField>("login-environment");
+                Environment = root.Q<EnumField>("environment");
+                ApiEndpointPresets = new[] { root.Q<TextField>("login-api-endpoint-preset"), root.Q<TextField>("api-endpoint-preset") };
+                AuthEndpointPreset = root.Q<TextField>("auth-endpoint-preset");
+                LobbyEndpointPreset = root.Q<TextField>("lobby-endpoint-preset");
+                GameServersEndpointPreset = root.Q<TextField>("gs-endpoint-preset");
+                CustomEndpointsWithChecks = new[]
+                {
+                    root.Q<TextField>("login-api-endpoint-custom"), root.Q<TextField>("api-endpoint-custom"), root.Q<TextField>("gs-endpoint-custom"),
+                };
+                PresetEndpointFields = root.Query(className: "elympics-preset-endpoint").ToList();
+                CustomEndpointFields = root.Query(className: "elympics-custom-endpoint").ToList();
                 SynchronizeButton = root.Q<Button>("synchronize-button");
                 BuildUploadServerButton = root.Q<Button>("build-upload-server-button");
                 LogVersionsButton = root.Q<Button>("log-versions-button");
@@ -222,6 +243,7 @@ namespace Elympics.Editor.Config
             rootVisualElement.Clear();
             DestroyGameConfigEditor();
             _lastIsLogin = null;
+            _lastEnvironment = null;
             _lastWebIndicator = null;
             _lastGameServersIndicator = null;
 
@@ -240,12 +262,13 @@ namespace Elympics.Editor.Config
             _lastRebuildConfig = config;
             _serializedConfig = new SerializedConfig(new SerializedObject(config));
 
-            _webEndpointChecker = new EditorEndpointChecker();
+            // Production's public API doesn't serve /health, and every API serves the regions route without a login.
+            _webEndpointChecker = new EditorEndpointChecker(ElympicsApiModels.ApiModels.Regions.Routes.AllRegionsRouteUnityFormat);
             _gameServersEndpointChecker = new EditorEndpointChecker();
 
             _elements = new VisualElements(rootVisualElement);
             BindLoginSection(_elements, _webEndpointChecker);
-            BindEndpointsSection(_elements, _serializedConfig, _webEndpointChecker, _gameServersEndpointChecker);
+            BindEndpointsSection(_elements);
             BindAvailableGamesSection(_elements);
             BindGameManagementSection(_elements);
             FillExtensionSections();
@@ -359,56 +382,132 @@ namespace Elympics.Editor.Config
 
         #region Elympics Endpoints Section
 
-        private void BindEndpointsSection(VisualElements elements, SerializedConfig serializedConfig, EditorEndpointChecker webChecker, EditorEndpointChecker gsChecker)
+        private void BindEndpointsSection(VisualElements elements)
         {
-            _ = elements.LoginWebEndpoint.RegisterValueChangedCallback(evt => webChecker.UpdateUri(evt.newValue));
-            _ = elements.WebEndpoint.RegisterValueChangedCallback(evt => webChecker.UpdateUri(evt.newValue));
-            _ = elements.GameServersEndpoint.RegisterValueChangedCallback(evt => gsChecker.UpdateUri(evt.newValue));
+            foreach (var preset in elements.PresetEndpointFields.OfType<TextField>())
+                preset.isReadOnly = true;
 
-            webChecker.UpdateUri(serializedConfig.ElympicsWebEndpoint.stringValue);
-            gsChecker.UpdateUri(serializedConfig.ElympicsGameServersEndpoint.stringValue);
+            // Deferred: a change reaches the ElympicsConfig asset only after the binding applies it.
+            _ = elements.LoginEnvironment.RegisterValueChangedCallback(_ => rootVisualElement.schedule.Execute(UpdateEnvironment));
+            _ = elements.Environment.RegisterValueChangedCallback(_ => rootVisualElement.schedule.Execute(UpdateEnvironment));
+            foreach (var field in elements.CustomEndpointsWithChecks)
+                _ = field.RegisterValueChangedCallback(_ => rootVisualElement.schedule.Execute(UpdateEndpointView));
+
+            UpdateEnvironment();
 
             elements.SynchronizeButton.clicked += Synchronize;
         }
 
-        private void Synchronize()
+        private void UpdateEnvironment()
         {
-            if (_webEndpointChecker is null || !IsConnected(_webEndpointChecker))
+            if (config == null || _serializedConfig is null)
                 return;
 
-            ElympicsWebIntegration.GetElympicsEndpoints(endpoint =>
+            var environment = config.Environment;
+            if (_lastEnvironment is { } previous && previous != environment)
             {
-                if (_gameServersEndpointChecker is null || _serializedConfig is null || config is null)
-                    return;
+                if (ElympicsEditorApi.LoginStore.IsLogin)
+                {
+                    ElympicsWebIntegration.Logout();
+                    _elements?.LoginUsername.SetValueWithoutNotify(ElympicsConfig.Username);
+                    _elements?.LoginPassword.SetValueWithoutNotify(ElympicsConfig.Password);
+                    ElympicsLogger.LogInfo($"Logged out of Elympics: the login was for the {previous} environment, and the config now uses {environment}.");
+                }
+                _accountGames = new List<ElympicsWebIntegration.GameResponseModel>();
+                _availableRegions = null;
+                UpdateAccountGames();
+                UpdateAvailableRegions();
+                if (environment == ElympicsEnvironment.Custom && string.IsNullOrEmpty(config.customApiEndpoint) && ElympicsEndpoints.GetPreset(previous) is { } start)
+                    PrefillCustomEndpoints(_serializedConfig, start);
+            }
+            _lastEnvironment = environment;
+            UpdateEndpointView();
+        }
 
-                _serializedConfig.ElympicsGameServersEndpoint.stringValue = endpoint.GameServers;
-                _serializedConfig.ApplyModifiedProperties();
-                _gameServersEndpointChecker.UpdateUri(endpoint.GameServers);
+        private static void PrefillCustomEndpoints(SerializedConfig serializedConfig, ElympicsEndpoints endpoints)
+        {
+            serializedConfig.Config.Update();
+            serializedConfig.CustomApiEndpoint.stringValue = endpoints.Api;
+            serializedConfig.CustomAuthEndpoint.stringValue = endpoints.Auth;
+            serializedConfig.CustomLobbyEndpoint.stringValue = endpoints.Lobby;
+            serializedConfig.CustomGameServersEndpoint.stringValue = endpoints.GameServers;
+            serializedConfig.ApplyModifiedProperties();
+        }
 
+        private void UpdateEndpointView()
+        {
+            if (config == null || _elements is null)
+                return;
+
+            var isCustom = config.Environment == ElympicsEnvironment.Custom;
+            foreach (var preset in _elements.PresetEndpointFields)
+                preset.SetVisible(!isCustom);
+            foreach (var custom in _elements.CustomEndpointFields)
+                custom.SetVisible(isCustom);
+
+            var endpoints = config.Endpoints;
+            foreach (var apiPreset in _elements.ApiEndpointPresets)
+                apiPreset.SetValueWithoutNotify(endpoints.Api);
+            _elements.AuthEndpointPreset.SetValueWithoutNotify(endpoints.Auth);
+            _elements.LobbyEndpointPreset.SetValueWithoutNotify(endpoints.Lobby);
+            _elements.GameServersEndpointPreset.SetValueWithoutNotify(endpoints.GameServers);
+
+            _webEndpointChecker?.UpdateUri(endpoints.Api);
+            _gameServersEndpointChecker?.UpdateUri(GetGameServersHealthCheckEndpoint(endpoints));
+        }
+
+        /// <summary>Game servers are reached through region hosts, so check one of them when the environment names it.</summary>
+        internal static string GetGameServersHealthCheckEndpoint(ElympicsEndpoints endpoints)
+        {
+            if (endpoints.HealthCheckRegion is not { } region || !Uri.TryCreate(endpoints.GameServers, UriKind.Absolute, out var gameServers))
+                return endpoints.GameServers;
+            var builder = new UriBuilder(gameServers);
+            builder.Host = region + "-" + builder.Host;
+            return builder.Uri.AbsoluteUri;
+        }
+
+        private void Synchronize()
+        {
+            if (_webEndpointChecker is null || !IsConnected(_webEndpointChecker) || config == null)
+                return;
+
+            if (config.Environment == ElympicsEnvironment.Custom)
+                ElympicsWebIntegration.GetElympicsEndpoints(endpoint =>
+                {
+                    if (_serializedConfig is null)
+                        return;
+                    _serializedConfig.Config.Update();
+                    _serializedConfig.CustomGameServersEndpoint.stringValue = endpoint.GameServers;
+                    _serializedConfig.ApplyModifiedProperties();
+                    UpdateEndpointView();
+                });
+
+            if (config.Endpoints.ServesFullEditorApi)
                 ElympicsWebIntegration.GetGames(availableGamesOnline =>
                 {
                     ElympicsLogger.LogInfo($"Received {availableGamesOnline.Count} games: {string.Join(", ", availableGamesOnline.Select(x => x.Name))}");
                     _accountGames = availableGamesOnline;
                     UpdateAccountGames();
                 });
+            else
+                ElympicsLogger.LogInfo($"The {config.Environment} API doesn't list your account's games. Copy the game name and ID from the Elympics panel into the game config.");
 
-                var gameId = config.GetCurrentGameConfig()?.GameId;
-                if (gameId == null)
-                    return;
-                ElympicsWebIntegration.GetAvailableRegionsForGameId(gameId,
-                    regionsResponse =>
-                    {
-                        _availableRegions = regionsResponse.Select(x => x.Name).ToArray();
-                        ElympicsLogger.LogInfo($"Received {regionsResponse.Count} regions: {string.Join(", ", _availableRegions)}");
-                        UpdateAvailableRegions();
-                    },
-                    () =>
-                    {
-                        _availableRegions = Array.Empty<string>();
-                        ElympicsLogger.LogError($"Error receiving regions for game ID: {gameId}");
-                        UpdateAvailableRegions();
-                    });
-            });
+            var gameId = config.GetCurrentGameConfig()?.GameId;
+            if (gameId == null)
+                return;
+            ElympicsWebIntegration.GetAvailableRegionsForGameId(gameId,
+                regionsResponse =>
+                {
+                    _availableRegions = regionsResponse.Select(x => x.Name).ToArray();
+                    ElympicsLogger.LogInfo($"Received {regionsResponse.Count} regions: {string.Join(", ", _availableRegions)}");
+                    UpdateAvailableRegions();
+                },
+                () =>
+                {
+                    _availableRegions = Array.Empty<string>();
+                    ElympicsLogger.LogError($"Error receiving regions for game ID: {gameId}");
+                    UpdateAvailableRegions();
+                });
         }
 
         private void UpdateAccountGames()

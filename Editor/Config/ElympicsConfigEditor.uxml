@@ -1,7 +1,8 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="True">
     <ui:Label text="Elympics SDK version: X.X.X" display-tooltip-when-elided="true" name="sdk-version" style="margin-left: 3px; margin-right: 3px; margin-top: 1px; margin-bottom: 1px;" />
-    <ui:TextField label="Web endpoint" name="web-endpoint" binding-path="elympicsWebEndpoint" readonly="true" />
-    <ui:TextField label="Game servers endpoint" name="gs-endpoint" binding-path="elympicsGameServersEndpoint" readonly="true" />
+    <ui:TextField label="Environment" name="environment" readonly="true" />
+    <ui:TextField label="API endpoint" name="api-endpoint" readonly="true" />
+    <ui:TextField label="Game servers endpoint" name="gs-endpoint" readonly="true" />
     <uie:ObjectField label="Boot scene" name="boot-scene-object" type="UnityEditor.SceneAsset, UnityEditor" binding-path="bootSceneAsset" allow-scene-objects="false" tooltip="Scene the match launcher returns to after a match. Must be in Build Settings." />
     <ui:TextField label="Boot scene path" name="boot-scene-path" binding-path="bootScene" readonly="true" />
     <ui:HelpBox display-tooltip-when-elided="true" message-type="Warning" name="launcher-build-problems" style="display: none;" />

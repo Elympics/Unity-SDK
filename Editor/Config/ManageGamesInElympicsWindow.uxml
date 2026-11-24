@@ -14,8 +14,13 @@
         <ui:Label text="Elympics endpoints" name="login-endpoints-header" class="elympics-header" />
         <ui:VisualElement class="elympics-header-line" />
         <ui:VisualElement class="elympics-endpoint-row">
-            <ui:Label text="Elympics Web endpoint" class="elympics-endpoint-label" />
-            <ui:TextField name="login-web-endpoint" binding-path="elympicsWebEndpoint" class="elympics-endpoint-field" />
+            <ui:Label text="Environment" class="elympics-endpoint-label" />
+            <ui:EnumField name="login-environment" binding-path="environment" class="elympics-endpoint-field" />
+        </ui:VisualElement>
+        <ui:VisualElement class="elympics-endpoint-row">
+            <ui:Label text="API endpoint" class="elympics-endpoint-label" />
+            <ui:TextField name="login-api-endpoint-preset" readonly="true" class="elympics-endpoint-field elympics-preset-endpoint" />
+            <ui:TextField name="login-api-endpoint-custom" binding-path="customApiEndpoint" class="elympics-endpoint-field elympics-custom-endpoint" />
             <ui:Label text="Connecting..." display-tooltip-when-elided="true" name="login-web-endpoint-status" class="elympics-endpoint-status" />
         </ui:VisualElement>
     </ui:VisualElement>
@@ -32,17 +37,33 @@
         <ui:Label text="Endpoints" name="endpoints-header" class="elympics-header" />
         <ui:VisualElement class="elympics-header-line" />
         <ui:VisualElement class="elympics-endpoint-row">
-            <ui:Label text="Web endpoint" class="elympics-endpoint-label" />
-            <ui:TextField name="web-endpoint" binding-path="elympicsWebEndpoint" class="elympics-endpoint-field" />
+            <ui:Label text="Environment" class="elympics-endpoint-label" />
+            <ui:EnumField name="environment" binding-path="environment" class="elympics-endpoint-field" />
+        </ui:VisualElement>
+        <ui:VisualElement class="elympics-endpoint-row">
+            <ui:Label text="API endpoint" class="elympics-endpoint-label" />
+            <ui:TextField name="api-endpoint-preset" readonly="true" class="elympics-endpoint-field elympics-preset-endpoint" />
+            <ui:TextField name="api-endpoint-custom" binding-path="customApiEndpoint" class="elympics-endpoint-field elympics-custom-endpoint" />
             <ui:Label text="Connecting..." display-tooltip-when-elided="true" name="web-endpoint-status" class="elympics-endpoint-status" />
         </ui:VisualElement>
-        <ui:Button text="Synchronize" display-tooltip-when-elided="true" name="synchronize-button" class="elympics-wide-button" />
-        <ui:Label text="Synchronize endpoints and games available for your account" display-tooltip-when-elided="true" class="elympics-info elympics-centered" />
+        <ui:VisualElement class="elympics-endpoint-row">
+            <ui:Label text="Auth endpoint" class="elympics-endpoint-label" />
+            <ui:TextField name="auth-endpoint-preset" readonly="true" class="elympics-endpoint-field elympics-preset-endpoint" />
+            <ui:TextField name="auth-endpoint-custom" binding-path="customAuthEndpoint" class="elympics-endpoint-field elympics-custom-endpoint" />
+        </ui:VisualElement>
+        <ui:VisualElement class="elympics-endpoint-row">
+            <ui:Label text="Lobby endpoint" class="elympics-endpoint-label" />
+            <ui:TextField name="lobby-endpoint-preset" readonly="true" class="elympics-endpoint-field elympics-preset-endpoint" />
+            <ui:TextField name="lobby-endpoint-custom" binding-path="customLobbyEndpoint" class="elympics-endpoint-field elympics-custom-endpoint" />
+        </ui:VisualElement>
         <ui:VisualElement class="elympics-endpoint-row">
             <ui:Label text="Game Servers endpoint" class="elympics-endpoint-label" />
-            <ui:TextField name="gs-endpoint" binding-path="elympicsGameServersEndpoint" class="elympics-endpoint-field" />
+            <ui:TextField name="gs-endpoint-preset" readonly="true" class="elympics-endpoint-field elympics-preset-endpoint" />
+            <ui:TextField name="gs-endpoint-custom" binding-path="customGameServersEndpoint" class="elympics-endpoint-field elympics-custom-endpoint" />
             <ui:Label text="Connecting..." display-tooltip-when-elided="true" name="gs-endpoint-status" class="elympics-endpoint-status" />
         </ui:VisualElement>
+        <ui:Button text="Synchronize" display-tooltip-when-elided="true" name="synchronize-button" class="elympics-wide-button" />
+        <ui:Label text="Synchronize the games and regions available for your account" display-tooltip-when-elided="true" class="elympics-info elympics-centered" />
         <ui:ScrollView name="manage-scroll" style="flex-grow: 1; margin-top: 5px;">
             <ui:VisualElement name="account-games-section" style="display: none;">
                 <ui:Label text="Account Games - use this data to fill local game configs" name="account-games-header" class="elympics-header" />

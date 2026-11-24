@@ -14,7 +14,14 @@ namespace Elympics
         private Uri? _uri;
         private bool _uriUpdated;
 
+        private readonly string _healthPath;
+
         private UnityWebRequest? _request;
+
+        public EditorEndpointChecker() : this(HealthQuery) { }
+
+        /// <param name="healthPath">Path, relative to the checked endpoint, of a route that answers unauthenticated GETs with success.</param>
+        public EditorEndpointChecker(string healthPath) => _healthPath = healthPath;
 
         public void UpdateUri(string? url)
         {
@@ -29,7 +36,7 @@ namespace Elympics
             }
 
             var builder = new UriBuilder(validatedUrl);
-            builder.Path = $"{builder.Path.TrimEnd('/')}/{HealthQuery}";
+            builder.Path = $"{builder.Path.TrimEnd('/')}/{_healthPath}";
             builder.Query = "";
             builder.Fragment = "";
             _uri = builder.Uri;

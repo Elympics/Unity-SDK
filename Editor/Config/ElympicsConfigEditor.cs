@@ -41,6 +41,11 @@ namespace Elympics.Editor.Config
             var bootSceneAsset = inspectorTree.Q<ObjectField>("boot-scene-object");
             var bootScenePath = inspectorTree.Q<TextField>("boot-scene-path");
             var launcherBuildProblems = inspectorTree.Q<HelpBox>("launcher-build-problems");
+            var environment = inspectorTree.Q<TextField>("environment");
+            var apiEndpoint = inspectorTree.Q<TextField>("api-endpoint");
+            var gameServersEndpoint = inspectorTree.Q<TextField>("gs-endpoint");
+
+            inspectorTree.TrackSerializedObjectValue(serializedObject, _ => UpdateEndpoints());
 
             _ = bootSceneAsset.RegisterValueChangedCallback(evt =>
             {
@@ -63,10 +68,19 @@ namespace Elympics.Editor.Config
                 ManageGamesInElympicsWindow.ShowWindow(serializedObject);
 
             UpdateSdkVersion();
+            UpdateEndpoints();
             UpdateChosenGameConfig();
             UpdateLauncherBuildProblems();
 
             return inspectorTree;
+
+            void UpdateEndpoints()
+            {
+                var endpoints = config.Endpoints;
+                environment.SetValueWithoutNotify(config.Environment.ToString());
+                apiEndpoint.SetValueWithoutNotify(endpoints.Api);
+                gameServersEndpoint.SetValueWithoutNotify(endpoints.GameServers);
+            }
 
             void UpdateLauncherBuildProblems()
             {

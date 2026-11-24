@@ -202,14 +202,20 @@ namespace Elympics
                 ElympicsLogger.LogInfo($"Elympics endpoints have been set to: {endpoints.Lobby}, {endpoints.GameServers}.");
             });
 
+        private static bool ApiServesUsageStatistics() => ElympicsConfig.Load() is { } config && config.Endpoints.ServesFullEditorApi;
+
         public static void PostStartEvent()
         {
+            if (!ApiServesUsageStatistics())
+                return;
             var gameConfig = ElympicsConfig.LoadCurrentElympicsGameConfig();
             PostTelemetryEvent(UsageStatisticsRoutes.Start, new StartRequest { gameId = gameConfig != null ? gameConfig.GameId : string.Empty });
         }
 
         public static void PostPlayEvent(string mode)
         {
+            if (!ApiServesUsageStatistics())
+                return;
             var gameConfig = ElympicsConfig.LoadCurrentElympicsGameConfig();
             PostTelemetryEvent(UsageStatisticsRoutes.Play,
                 new PlayRequest
@@ -222,6 +228,8 @@ namespace Elympics
         /// <remarks>Blocks the Editor for up to a second, so that the request leaves before the Editor quits.</remarks>
         public static void PostStopEvent()
         {
+            if (!ApiServesUsageStatistics())
+                return;
             var gameConfig = ElympicsConfig.LoadCurrentElympicsGameConfig();
             var requestBody = new StopRequest { gameId = gameConfig != null ? gameConfig.GameId : string.Empty };
             ElympicsEditorApi.RunBlocking(ct => ElympicsEditorApi.PostUsageEventAsync(UsageStatisticsRoutes.Stop, requestBody, false, StopEventTimeoutSeconds, ct));

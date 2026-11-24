@@ -16,8 +16,11 @@ namespace Elympics.Editor.UnityCli
         public static Task<object> ListGames([CliArg("timeout_seconds", CliWeb.TimeoutDescription)] int timeoutSeconds = CliWeb.DefaultTimeoutSeconds) =>
             CliWeb.RunAsync(timeoutSeconds, async ct =>
             {
-                var games = await ElympicsEditorApi.GetGamesAsync(timeoutSeconds, ct);
                 var config = ElympicsConfig.Load();
+                if (config != null && !config.Endpoints.ServesFullEditorApi)
+                    throw new ElympicsCliException(ElympicsCliErrors.RequestFailed, $"The {config.Environment} API doesn't list an account's games.",
+                        "pass the game ID from the Elympics panel to the commands that take game_id.");
+                var games = await ElympicsEditorApi.GetGamesAsync(timeoutSeconds, ct);
                 var configured = config != null ? config.AvailableGames.Where(game => game != null).Select(game => game.GameId).ToList() : new List<string>();
                 var active = config?.GetCurrentGameConfig()?.GameId;
                 return new

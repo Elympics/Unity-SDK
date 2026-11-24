@@ -59,7 +59,16 @@ namespace Elympics.Editor.UnityCli
                     : config.AvailableGames.Select((game, index) => game == null
                         ? (object)new { index, missing = true }
                         : new { index, gameId = game.GameId, gameName = game.GameName, gameVersion = game.GameVersion, assetPath = AssetDatabase.GetAssetPath(game) }).ToArray(),
-                endpoints = config == null ? null : new { api = config.ElympicsApiEndpoint, gameServers = config.ElympicsGameServersEndpoint },
+                endpoints = config == null
+                    ? null
+                    : new
+                    {
+                        environment = config.Environment.ToString(),
+                        api = config.ElympicsApiEndpoint,
+                        auth = config.ElympicsAuthEndpoint,
+                        lobby = config.ElympicsLobbyEndpoint,
+                        gameServers = config.ElympicsGameServersEndpoint,
+                    },
                 editor = new
                 {
                     EditorApplication.isPlaying,

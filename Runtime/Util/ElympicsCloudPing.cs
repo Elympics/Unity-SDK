@@ -7,94 +7,90 @@ namespace Elympics
 {
     public static class ElympicsCloudPing
     {
-        private const int IterationNumber = 3;
-        private static readonly Dictionary<string, LatencyData> RegionLatencyData = new();
-        internal static IPingResultFactory PingResultFactory = new GoogleCloudPingResultFactory();
+        private const int WarmRequestCount = 3;
 
-        public static async UniTask<(string Region, float LatencyMs)> ChooseClosestRegion(IList<string> regions)
+        internal static IRegionPingTransport Transport = new UnityRegionPingTransport();
+        internal static IRegionPingClock Clock = new StopwatchRegionPingClock();
+
+        public static async UniTask<(string Region, float LatencyMs)> ChooseClosestRegion(IList<string> regions) =>
+            await ChooseClosestRegion(await GetRegionModels(regions));
+
+        public static async UniTask<Dictionary<string, TimeSpan>> GetLatencyDataForRegions(IList<string> regions) =>
+            await GetLatencyDataForRegions(await GetRegionModels(regions));
+
+        internal static async UniTask<(string Region, float LatencyMs)> ChooseClosestRegion(IList<RegionResponseModel> regions)
         {
             var closestRegion = string.Empty;
             var minLatencyMs = double.MaxValue;
-            foreach (var (region, latencyMs) in await GetLatencyDataForRegions(regions))
-                if (latencyMs.TotalMilliseconds < minLatencyMs)
+            foreach (var (region, latency) in await GetLatencyDataForRegions(regions))
+                if (latency.TotalMilliseconds < minLatencyMs)
                 {
-                    minLatencyMs = latencyMs.TotalMilliseconds;
+                    minLatencyMs = latency.TotalMilliseconds;
                     closestRegion = region;
                 }
 
             return (Region: closestRegion, LatencyMs: (float)minLatencyMs);
         }
 
-        public static async UniTask<Dictionary<string, TimeSpan>> GetLatencyDataForRegions(IList<string> regions)
+        /// <summary>Regions without a ping URL are skipped. Regions that fail to answer are left out of the result.</summary>
+        internal static async UniTask<Dictionary<string, TimeSpan>> GetLatencyDataForRegions(IList<RegionResponseModel> regions)
         {
             if (regions == null)
                 throw new ArgumentNullException(nameof(regions));
-
             if (regions.Count == 0)
                 throw new ArgumentException("Regions list cannot be empty.", nameof(regions));
 
-            var distinctRegions = new HashSet<string>();
-
+            var latencies = new Dictionary<string, TimeSpan>();
+            var pinged = new HashSet<string>();
             foreach (var region in regions)
             {
-                if (!ElympicsRegionToGCRegionMapper.ElympicsRegionToGCRegionPingUrl.ContainsKey(region))
-                    throw new ArgumentException($"Could not find Google Cloud URL for region {region}", nameof(regions));
-                _ = distinctRegions.Add(region);
-            }
-
-            var results = new List<PingResults>();
-            foreach (var region in distinctRegions)
-                for (var i = 0; i < IterationNumber; i++)
-                {
-                    var result = await PingResultFactory.GetPingResult(region);
-                    results.Add(result);
-                }
-
-            RegionLatencyData.Clear();
-            foreach (var pingResult in results)
-            {
-                if (!pingResult.IsValid)
+                if (region == null || string.IsNullOrEmpty(region.Name) || string.IsNullOrEmpty(region.UrlPing) || !pinged.Add(region.Name))
                     continue;
-
-                if (!RegionLatencyData.ContainsKey(pingResult.RegionName))
-                    RegionLatencyData.Add(pingResult.RegionName, new LatencyData(pingResult.LatencyMs));
-                else
-                    RegionLatencyData[pingResult.RegionName].AddLatency(pingResult.LatencyMs);
+                var latencyMs = await MeasureLatencyMs(region.UrlPing);
+                if (latencyMs.HasValue)
+                    latencies.Add(region.Name, TimeSpan.FromMilliseconds(latencyMs.Value));
             }
 
-            if (RegionLatencyData.Count == 0)
+            if (pinged.Count == 0)
+                throw new ElympicsException("None of the regions has a ping URL.");
+            if (latencies.Count == 0)
                 throw new ElympicsException("No valid results received. Possible network error.");
-
-            return RegionLatencyData.ToDictionary(entry => entry.Key, entry => TimeSpan.FromMilliseconds(entry.Value.LatencyMedian));
+            return latencies;
         }
 
-        private class LatencyData
+        private static async UniTask<IList<RegionResponseModel>> GetRegionModels(IList<string> regionNames)
         {
-            public double LatencyMedian { get; private set; }
+            if (regionNames == null)
+                throw new ArgumentNullException(nameof(regionNames));
+            if (regionNames.Count == 0)
+                throw new ArgumentException("Regions list cannot be empty.", nameof(regionNames));
 
-            private readonly List<double> _latencies;
-
-            public LatencyData(double latency)
-            {
-                _latencies = new List<double>();
-                AddLatency(latency);
-            }
-
-            public void AddLatency(double latency)
-            {
-                _latencies.Add(latency);
-                _latencies.Sort();
-                if (_latencies.Count % 2 != 0)
-                {
-                    LatencyMedian = _latencies[_latencies.Count / 2];
-                }
-                else
-                {
-                    var value1 = _latencies[_latencies.Count / 2];
-                    var value2 = _latencies[_latencies.Count / 2 - 1];
-                    LatencyMedian = (value1 + value2) / 2;
-                }
-            }
+            var available = await ElympicsRegions.GetAvailableRegionModels() ?? throw new ElympicsException("Could not retrieve the available regions.");
+            var matching = available.Where(x => x != null && regionNames.Contains(x.Name)).ToList();
+            if (matching.Count == 0)
+                throw new ElympicsException($"None of the requested regions is available for this game. Fix: pass names from {nameof(ElympicsRegions)}.{nameof(ElympicsRegions.GetAvailableRegions)}().");
+            return matching;
         }
+
+        // The first request pays for DNS and the TLS handshake, so it is discarded. A region that fails it is dropped
+        // without spending the timeout on the warm requests.
+        private static async UniTask<double?> MeasureLatencyMs(string pingUrl)
+        {
+            if (!await Transport.SendGet(BuildRequestUrl(pingUrl)))
+                return null;
+
+            double? minLatencyMs = null;
+            for (var i = 0; i < WarmRequestCount; i++)
+            {
+                var start = Clock.GetTimestampMs();
+                var succeeded = await Transport.SendGet(BuildRequestUrl(pingUrl));
+                var elapsedMs = Clock.GetTimestampMs() - start;
+                if (succeeded && (!minLatencyMs.HasValue || elapsedMs < minLatencyMs.Value))
+                    minLatencyMs = elapsedMs;
+            }
+            return minLatencyMs;
+        }
+
+        private static string BuildRequestUrl(string pingUrl) => $"{pingUrl}{(pingUrl.Contains('?') ? '&' : '?')}t={DateTime.UtcNow.Ticks}";
     }
 }

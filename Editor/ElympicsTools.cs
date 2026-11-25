@@ -11,14 +11,9 @@ namespace Elympics.Editor
     public static class ElympicsTools
     {
         [MenuItem(ElympicsEditorMenuPaths.ManageGamesInElympics, priority = 1)]
-        internal static void OpenManageGamesInElympicsWindow()
-        {
-            var elympicsConfig = LoadOrCreateConfig();
-            var serializedElympicsConfig = new SerializedObject(elympicsConfig);
-            _ = ManageGamesInElympicsWindow.ShowWindow(serializedElympicsConfig);
-        }
+        internal static void OpenElympicsSettings() => ElympicsSettings.Open();
 
-        private static ElympicsConfig LoadOrCreateConfig() => ElympicsConfig.Load() ?? CreateConfigAsset();
+        internal static ElympicsConfig LoadOrCreateConfig() => ElympicsConfig.Load() ?? CreateConfigAsset();
 
         [MenuItem(ElympicsEditorMenuPaths.SetupMenuPath, priority = 2)]
         public static void SelectOrCreateConfig()

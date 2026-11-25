@@ -64,8 +64,7 @@ namespace Elympics.Editor.Config
                 UpdateLauncherBuildProblems();
             });
 
-            inspectorTree.Q<Button>("manage-games-button").clicked += () =>
-                ManageGamesInElympicsWindow.ShowWindow(serializedObject);
+            inspectorTree.Q<Button>("open-settings-button").clicked += ElympicsSettings.Open;
 
             UpdateSdkVersion();
             UpdateEndpoints();

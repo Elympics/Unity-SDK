@@ -70,7 +70,7 @@ Under `Runtime/GameEngine/Libraries/`:
 - `Communication/`: the backend layer. `ElympicsEditorApi` holds every request (with token refresh and `RunBlocking` for Editor quit), `IEditorApiTransport` (`EditorApiTransport.cs`) sends them, and `ElympicsApiHostPolicy` limits where the login is sent. `UsageStatistics/` sends usage events.
 - `ElympicsWebIntegration.cs`: menu and window entry points on top of `ElympicsEditorApi` (login, game lists, usage events, build and upload with a progress bar).
 - `WebGLUploader.cs`: input checks and packing for client builds and StreamingAssets bundles (no network code).
-- `Config/`: `ElympicsConfig` and game config editors, the Manage Games window and its pluggable sections (`ManageGamesWindowSections`).
+- `Config/`: `ElympicsConfig` and game config editors, the Elympics page of Project Settings (`ElympicsSettings`: games list, game config inspector, scripting defines; list edits in `GameConfigList`).
 - `UnityCli/` (`Elympics.Editor.UnityCli`): the `[CliCommand]`s. `Internal/` holds the argument, error and web helpers plus the launch record, and `PackageUpdates/` the git-based package updater.
 - Custom inspectors and drawers, some in UXML/UI Toolkit.
 - `SceneNetworkIdAssigner`, `Replay/`.

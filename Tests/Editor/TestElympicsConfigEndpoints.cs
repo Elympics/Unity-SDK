@@ -4,7 +4,6 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.IO;
-using Elympics.Editor.Config;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -176,15 +175,6 @@ namespace Elympics.Editor.Tests
             {
                 _ = AssetDatabase.DeleteAsset(folder);
             }
-        }
-
-        [Test]
-        public void GameServersHealthCheckUsesTheRegionHost()
-        {
-            Assert.That(ManageGamesInElympicsWindow.GetGameServersHealthCheckEndpoint(ElympicsEndpoints.Production), Is.EqualTo("https://warsaw-gs.elympics.ai/"));
-            Assert.That(ManageGamesInElympicsWindow.GetGameServersHealthCheckEndpoint(ElympicsEndpoints.Staging), Is.EqualTo("https://stg-gs.stg.elympics.ai/"));
-            var custom = new ElympicsEndpoints("", "", "", "http://localhost:9000", null, true);
-            Assert.That(ManageGamesInElympicsWindow.GetGameServersHealthCheckEndpoint(custom), Is.EqualTo("http://localhost:9000"));
         }
 
         private void SetCustomEndpoints()

@@ -34,7 +34,7 @@ Important, non-obvious knowledge about this package. Use this file as your memor
 
 ### UITK Bind() discards earlier .value writes
 - **Rule:** don't set a bound field's `.value` during `CreateInspectorGUI`/`PrepareInspectorTree`. Write the serialized property instead, or derive the value in `ElympicsGameConfig.OnValidate` or a computed property.
-- **Reason:** binding runs after tree construction (`ManageGamesInElympicsWindow` calls `inspector.Bind(...)`, and Unity's inspector path does the same) and overwrites the write with no error. Writing after the bind instead dirties the asset just because a window was opened. Unbound fields set with `SetValueWithoutNotify` aren't affected.
+- **Reason:** binding runs after tree construction (`InspectorElement` and Unity's inspector path both bind after building the tree) and overwrites the write with no error. Writing after the bind instead dirties the asset just because a window was opened. Unbound fields set with `SetValueWithoutNotify` aren't affected.
 - **Example:** re-deriving `scenePath` next to the initial `Update*()` calls in `ElympicsGameConfigEditor` compiled, looked right, and did nothing.
 - **Time scope:** If `ElympicsGameConfigEditor` stops using UI Toolkit binding, remove this.
 

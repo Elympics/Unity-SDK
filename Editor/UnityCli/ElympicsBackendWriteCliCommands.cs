@@ -46,7 +46,7 @@ namespace Elympics.Editor.UnityCli
                 {
                     if (string.IsNullOrEmpty(gameId))
                         throw new ElympicsCliException(ElympicsCliErrors.RequestFailed, "The game was created, but the backend's response has no game ID, so no game config was created.",
-                            "find the game with elympics_list_games and create its config in Tools > Elympics > Manage games in Elympics.");
+                            "find the game with elympics_list_games and create its config in Project Settings > Elympics.");
                     try
                     {
                         configAsset = ElympicsTools.CreateAndActivateGameConfig(config!, gameId!, string.IsNullOrWhiteSpace(created!.Name) ? name : created.Name!);
@@ -54,7 +54,7 @@ namespace Elympics.Editor.UnityCli
                     catch (Exception exception) when (exception is not ElympicsCliException)
                     {
                         throw new ElympicsCliException(ElympicsCliErrors.RequestFailed, $"The game {gameId} was created, but creating its game config failed: {exception.Message}",
-                            $"do not retry elympics_create_game (it would create a duplicate game); create the config for game ID {gameId} in Tools > Elympics > Manage games in Elympics.");
+                            $"do not retry elympics_create_game (it would create a duplicate game); create the config for game ID {gameId} in Project Settings > Elympics.");
                     }
                 }
                 return new { status = "created", gameId, game = created, configAsset };

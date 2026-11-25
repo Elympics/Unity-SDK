@@ -9,7 +9,7 @@ namespace Elympics.Editor
         public const string SetupMenuPath = ToolsMenuPath + "Select or Create Config";
         public const string BuildWindowsServer = ToolsMenuPath + "Build Windows Server";
         public const string BuildLinuxServer = ToolsMenuPath + "Build Linux Server";
-        public const string ManageGamesInElympics = ToolsMenuPath + "Manage games in Elympics";
+        public const string OpenElympicsSettings = ToolsMenuPath + "Elympics Settings";
         public const string MatchLauncher = ToolsMenuPath + MatchLauncherWindow.EditorTitle;
         public const string AddPhysics2DSimulator = ToolsMenuPath + "Add 2D Physics Simulator";
 

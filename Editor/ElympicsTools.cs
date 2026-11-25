@@ -10,7 +10,7 @@ namespace Elympics.Editor
 {
     public static class ElympicsTools
     {
-        [MenuItem(ElympicsEditorMenuPaths.ManageGamesInElympics, priority = 1)]
+        [MenuItem(ElympicsEditorMenuPaths.OpenElympicsSettings, priority = 1)]
         internal static void OpenElympicsSettings() => ElympicsSettings.Open();
 
         internal static ElympicsConfig LoadOrCreateConfig() => ElympicsConfig.Load() ?? CreateConfigAsset();

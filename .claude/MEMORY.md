@@ -119,9 +119,9 @@ Important, non-obvious knowledge about this package. Use this file as your memor
 - **Time scope:** If the version is 1.0.0 or above, remove this.
 
 ### com.unity.pipeline 0.8 is the floor; UPM can't downgrade below a package dependency
-- **Rule:** keep `com.unity.pipeline` in `package.json` at the lowest version Elympics supports, and don't design for older versions than that: a project can't pin one. `[CliCommand]`/`[CliArg]` come from `Unity.Pipeline.Attributes` (0.8+). Verify a command through the `unity command` listing, never by running an upload command.
-- **Reason:** Unity 6's Package Manager treats a package's dependency version as a minimum ("Requested version X overridden by minimum version Y" in `upm.log`): a project manifest pin of 0.7 still resolved 0.8 (embedded and tarball installs, lock deleted). The command compiled against 0.5–0.8, but those versions were unreachable, so the user chose 0.8 as the floor: 0.8 binds its servers to loopback, 0.7+ keeps the Roslyn DLLs out of release players, and 0.5–0.7 likely don't compile on 6000.7. StreamingAssets uploads are write-once, and pipeline has no `dry_run` for custom commands.
-- **Example:** after updating the host to 0.8, PlayPad's `PlayPadUploadCliCommands.cs` failed with `CS0246 CliCommandAttribute` until the asmdef referenced `Unity.Pipeline.Attributes`. Pipeline 0.4 lacks `CliCommandAttribute.Tags`.
+- **Rule:** keep `com.unity.pipeline` in `package.json` at the lowest version Elympics supports, and don't design for older versions than that: a project can't pin one. `[CliCommand]`/`[CliArg]` come from `Unity.Pipeline.Attributes` (0.8+). Verify a command through the `unity command` listing, never by running a command that changes state.
+- **Reason:** Unity 6's Package Manager treats a package's dependency version as a minimum ("Requested version X overridden by minimum version Y" in `upm.log`): a project manifest pin of 0.7 still resolved 0.8 (embedded and tarball installs, lock deleted). The command compiled against 0.5–0.8, but those versions were unreachable, so the user chose 0.8 as the floor: 0.8 binds its servers to loopback, 0.7+ keeps the Roslyn DLLs out of release players, and 0.5–0.7 likely don't compile on 6000.7. Pipeline has no `dry_run` for custom commands.
+- **Example:** after updating the host to 0.8, a PlayPad CLI command file failed with `CS0246 CliCommandAttribute` until the asmdef referenced `Unity.Pipeline.Attributes`. Pipeline 0.4 lacks `CliCommandAttribute.Tags`.
 - **Time scope:** If Unity's Package Manager lets projects downgrade package dependencies, revisit.
 
 ## Verification
@@ -165,7 +165,7 @@ Important, non-obvious knowledge about this package. Use this file as your memor
 ### Generated csprojs follow the Editor's build target
 - **Rule:** before trusting a redirected `dotnet build`, check the platform defines in the host's generated csproj (`<DefineConstants>`). If it has `UNITY_WEBGL` (or another player platform), also compile with that platform's defines swapped for the other platform, so both sides of every `#if` build. Build the references normally first and rebuild only the Elympics projects with `-p:DefineConstants=…` (semicolons escaped as `%3B`) and `-p:BuildProjectReferences=false`. A global define override also replaces the defines of vendored projects such as UniTask. Tests that depend on a platform define should take the capability as input (like `ElympicsLaunchPlatform`), not read the define.
 - **Reason:** Unity generates the csprojs, and runs Editor tests, with the active build target's defines. With WebGL selected, `UNITY_WEBGL` is defined in the Editor, so the `#else` branches are never compiled by a plain redirected build, and Editor tests take the WebGL paths.
-- **Example:** a `#if UNITY_WEBGL` TCP/UDP guard made two validation tests fail in the Editor, whose build target was WebGL. A global `DefineConstants` override then broke UniTask's `UnityWebRequest` extensions (CS8209/CS0246 in `GoogleCloudPingResultFactory.cs`).
+- **Example:** a `#if UNITY_WEBGL` TCP/UDP guard made two validation tests fail in the Editor, whose build target was WebGL. A global `DefineConstants` override then broke UniTask's `UnityWebRequest` extensions (CS8209/CS0246 in its `UnityWebRequest` extension files).
 - **Time scope:** If CI or the host project stops generating csprojs per build target, rewrite this.
 
 ### Regenerate stale host csprojs before running mpc or a redirected build
@@ -193,9 +193,9 @@ Important, non-obvious knowledge about this package. Use this file as your memor
 - **Time scope:** If the tests stop vendoring NSubstitute, or Project Auditor stops referencing unrelated precompiled DLLs, shorten this to the canary check.
 
 ### The running Editor caches EditorPrefs
-- **Rule:** to force Editor state for a manual test (e.g. an expired developer token), make a temporary, uncommitted code change inside the Editor, then revert it. Don't write EditorPrefs from outside Unity.
+- **Rule:** to force Editor state for a manual test (e.g. a different preference value), make a temporary, uncommitted code change inside the Editor, then revert it. Don't write EditorPrefs from outside Unity.
 - **Reason:** an open Editor caches EditorPrefs in memory, so an external registry write isn't seen, and the test silently checks nothing.
-- **Example:** setting `AuthTokenExp` to 0 in the registry left the Editor using its cached value, and the Play-mode token refresh never ran. A temporary 1-day expiry margin in the hook forced the refresh instead.
+- **Example:** changing a preference value in the registry left the Editor using its cached value, so the test silently checked the old state. A temporary code change inside the Editor forced the state instead.
 - **Time scope:** If Unity stops caching EditorPrefs per process, remove this.
 
 ### Test Runner window runs write TestResults.xml only through the performance package
@@ -221,6 +221,12 @@ Important, non-obvious knowledge about this package. Use this file as your memor
 - **Reason:** `HttpListenerContext.AcceptWebSocketAsync` throws NotImplementedException in Unity's Mono, so the client's `ConnectAsync` waits forever without an error.
 - **Example:** `TestNativeWebSocket` in PlayPad.
 - **Time scope:** If tests run on CoreCLR Unity, `HttpListener` may work; recheck.
+
+### Scratch Editors share the machine-wide endpoint EditorPrefs
+- **Rule:** the Elympics endpoint preferences (`Elympics.Environment`, `Elympics.CustomApi`, `Elympics.CustomLobby`, `Elympics.CustomGameServers`, `Elympics.CustomPlatform`) are one set per machine, shared by every Editor of every project, including scratch hosts, batchmode runs and Multiplayer Play Mode virtual players. No script or test writes them. Tests point the code at a fake with `ElympicsEndpoints.SetTestOverride` (and `ClearTestOverride`) or replace `ReadEditorPreference`. A manual run that needs another cluster passes the `ELYMPICS_API`/`ELYMPICS_LOBBY`/`ELYMPICS_GS`/`ELYMPICS_PLATFORM` parameters to that process only.
+- **Reason:** a write from a scratch Editor changes the developer's own Editor on its next Editor start, and the developer's next play session then talks to whatever cluster the script chose. Staging is reachable only on the company VPN, so a stray Staging value also looks like an outage.
+- **Example:** on Windows these keys sit in the user's registry hive for Unity, not in the project, so a scratch host reads the developer's values and a `Custom` environment with a dead URL set there would break the developer's region lookup too.
+- **Time scope:** If the endpoint preferences become per-project (or stop being EditorPrefs), rewrite this.
 
 ### Editor API tests that can reach the backend need EditorApiScope
 - **Rule:** any Editor test whose code under test could send an `ElympicsEditorApi` request, even only when a check it tests regresses, runs inside `EditorApiScope` with a `FakeTransport` (`Tests/Editor/EditorApiFakes.cs`).
@@ -262,7 +268,7 @@ Important, non-obvious knowledge about this package. Use this file as your memor
 ### The active game is availableGames[0]; duplicate game IDs resolve to the first entry
 - **Rule:** the launcher, the Editor tools and PlayPad use `ElympicsConfig.availableGames[0]` as the active game. When several entries share a game ID, a launch by that ID picks the first.
 - **Reason:** the legacy `currentGame` index was removed. With duplicate IDs, the list order silently decides which gameplay scene loads.
-- **Example:** two sample configs uploaded to the same staging game ID, and reordering `availableGames` switched which sample's gameplay scene a launch loaded.
+- **Example:** two sample configs shared one game ID, and reordering `availableGames` switched which sample's gameplay scene a launch loaded.
 - **Time scope:** If `ElympicsConfig` gets an explicit active-game field again, rewrite this.
 
 ## Git

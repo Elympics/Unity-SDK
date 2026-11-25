@@ -26,7 +26,7 @@ Simply add this package in Unity (using Unity Package Manager and git) with `htt
 
 The idea behind parallel simulation execution is available [here](https://elympics.medium.com/elympics-multiplayer-services-how-it-works-3205bff2b2ff)
 
-Find out more in our official documentation: https://docs.elympics.cc/.
+Find out more in our official documentation: https://docs.elympics.ai/.
 
 ## Keeping server code out of client builds
 

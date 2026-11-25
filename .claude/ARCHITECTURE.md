@@ -14,7 +14,7 @@ Matches are started by `ElympicsMatchLauncher` (`Runtime/Launcher/`).
 4. **Suppressed:** the scene activated while its launch is being torn down.
 5. **None:** the scene waits for a launch.
 
-Configuration lives in the `ElympicsConfig` ScriptableObject (`Resources/Elympics/ElympicsConfig`), which holds a list of `ElympicsGameConfig` assets (tick rate, half-remote endpoints, lag simulation).
+Configuration lives in the `ElympicsConfig` ScriptableObject (`Resources/Elympics/ElympicsConfig`), which holds a list of `ElympicsGameConfig` assets (tick rate, half-remote address, match settings). It holds no cluster endpoints: `ElympicsEndpoints` resolves them (test override, then `ELYMPICS_*` parameters, then the Editor preference in Preferences > Elympics, then Production; see `Documentation~/Endpoints.md`).
 
 ## Tick loop
 All of this is in `Runtime/ElympicsSystems/`.

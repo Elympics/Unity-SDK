@@ -25,16 +25,12 @@ namespace Elympics.Editor.Communication
     {
         public EditorApiErrorKind Kind { get; }
         public long StatusCode { get; }
-        public string Problem { get; }
-        public string? Fix { get; }
 
-        public ElympicsEditorApiException(EditorApiErrorKind kind, string message, long statusCode = 0, string? fix = null)
-            : base(fix == null ? message : $"{message} Fix: {fix}")
+        public ElympicsEditorApiException(EditorApiErrorKind kind, string message, long statusCode = 0)
+            : base(message)
         {
             Kind = kind;
             StatusCode = statusCode;
-            Problem = message;
-            Fix = fix;
         }
     }
 
@@ -48,8 +44,7 @@ namespace Elympics.Editor.Communication
 
         private static string ApiEndpoint =>
             GetApiEndpointOverride?.Invoke()
-            ?? ElympicsConfig.Load()?.ElympicsApiEndpoint
-            ?? throw new ElympicsException($"No ElympicsConfig found in Resources/{ElympicsConfig.PathInResources}.");
+            ?? ElympicsEndpoints.Api;
 
         private static string BuildUrl(params string[] segments)
         {

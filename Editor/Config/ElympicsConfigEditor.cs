@@ -75,10 +75,9 @@ namespace Elympics.Editor.Config
 
             void UpdateEndpoints()
             {
-                var endpoints = config.Endpoints;
-                environment.SetValueWithoutNotify(config.Environment.ToString());
-                apiEndpoint.SetValueWithoutNotify(endpoints.ApiUrl);
-                gameServersEndpoint.SetValueWithoutNotify(endpoints.GameServersUrl);
+                environment.SetValueWithoutNotify(ElympicsEndpoints.CurrentEnvironment.ToString());
+                apiEndpoint.SetValueWithoutNotify(ElympicsEndpoints.Api);
+                gameServersEndpoint.SetValueWithoutNotify(ElympicsEndpoints.GameServers);
             }
 
             void UpdateLauncherBuildProblems()

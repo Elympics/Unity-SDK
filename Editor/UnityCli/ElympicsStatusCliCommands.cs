@@ -61,7 +61,6 @@ namespace Elympics.Editor.UnityCli
                 {
                     environment = ElympicsEndpoints.CurrentEnvironment.ToString(),
                     api = ElympicsEndpoints.Api,
-                    auth = ElympicsEndpoints.Auth,
                     lobby = ElympicsEndpoints.Lobby,
                     gameServers = ElympicsEndpoints.GameServers,
                     platform = ElympicsEndpoints.Platform,

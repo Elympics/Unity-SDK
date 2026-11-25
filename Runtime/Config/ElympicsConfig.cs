@@ -2,9 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Elympics.Core.Logger;
-using JetBrains.Annotations;
 using UnityEngine;
-using UnityEngine.Serialization;
 #if UNITY_EDITOR
 using UnityEditor;
 #endif
@@ -14,26 +12,11 @@ using UnityEditor;
 namespace Elympics
 {
     [CreateAssetMenu(fileName = "ElympicsConfig", menuName = "Elympics/Config")]
-    public class ElympicsConfig : ScriptableObject, ISerializationCallbackReceiver
+    public class ElympicsConfig : ScriptableObject
     {
         public const string ElympicsResourcesPath = "Assets/Resources/Elympics";
         internal const string PathInResourcesDefault = "Elympics/ElympicsConfig";
         public static string PathInResources { get; internal set; } = PathInResourcesDefault;
-
-        [SerializeField] internal ElympicsEnvironment environment = ElympicsEnvironment.Production;
-        [SerializeField] internal string customApiEndpoint = "";
-        [SerializeField] internal string customAuthEndpoint = "";
-        [SerializeField] internal string customLobbyEndpoint = "";
-        [FormerlySerializedAs("elympicsGameServersEndpoint")]
-        [SerializeField] internal string customGameServersEndpoint = "";
-
-        // Before 0.31.0 every service was <web endpoint>/v2/<service>. Non-empty only in an asset that hasn't been migrated yet.
-        [SerializeField, HideInInspector] internal string elympicsWebEndpoint = "";
-
-        internal const string LegacyProductionWebEndpoint = "https://api.elympics.cc";
-        internal const string LegacyStagingWebEndpoint = "https://api-stg.elympics.cc";
-
-        [NonSerialized] private string? _legacyEndpointsMigration;
 
         [SerializeField] internal List<ElympicsGameConfig> availableGames = new();
 
@@ -59,91 +42,6 @@ namespace Elympics
         [InitializeOnLoadMethod]
 #endif
         private static void UpdateSdkVersion() => sdkVersion = ElympicsVersionRetriever.GetVersionStringFromAssembly();
-
-        [PublicAPI]
-        public ElympicsEnvironment Environment => ElympicsEndpoints.CurrentEnvironment;
-
-        /// <summary>The endpoints this process uses: launch parameters, then the Editor preference, then Production. The asset's own endpoint fields are ignored.</summary>
-        internal ElympicsEndpoints Endpoints => ElympicsEndpoints.GetPreset(Environment)
-            ?? new ElympicsEndpoints(ElympicsEndpoints.Api, ElympicsEndpoints.Auth, ElympicsEndpoints.Lobby, ElympicsEndpoints.GameServers, null, true, ElympicsEndpoints.Platform);
-
-        internal string ElympicsApiEndpoint => ElympicsEndpoints.Api;
-
-        internal string ElympicsAuthEndpoint => ElympicsEndpoints.Auth;
-
-        internal string ElympicsLobbyEndpoint => ElympicsEndpoints.Lobby;
-
-        internal string ElympicsGameServersEndpoint => ElympicsEndpoints.GameServers;
-
-        internal string ElympicsAvailableRegionsUrl => ElympicsApiEndpoint.AppendPathSegments(ElympicsApiModels.ApiModels.Regions.Routes.AllRegionsRouteUnityFormat).ToString();
-        internal string GameAvailableRegionsUrl(string gameId) =>
-            ElympicsApiEndpoint.AppendPathSegments(string.Format(ElympicsApiModels.ApiModels.Regions.Routes.RegionForGameIdRoute, gameId)).ToString();
-
-        /// <returns>The <paramref name="serviceName"/> endpoint of <see cref="Environment"/>: <c>api</c>, <c>auth</c> or <c>lobby</c>.</returns>
-        [PublicAPI]
-        [Obsolete("Elympics services no longer share one web endpoint with /v2/<service> paths. Each environment has its own api, auth and lobby endpoints.")]
-        public Uri GetV2Endpoint(string serviceName) => new(serviceName switch
-        {
-            "api" => ElympicsEndpoints.Api,
-            "auth" => ElympicsEndpoints.Auth,
-            "lobby" => ElympicsEndpoints.Lobby,
-            _ => throw new ArgumentException($"Unknown Elympics service \"{serviceName}\". Known services: api, auth, lobby.", nameof(serviceName)),
-        }, UriKind.RelativeOrAbsolute);
-
-        void ISerializationCallbackReceiver.OnBeforeSerialize() { }
-
-        // Runs in players too, so a build made from an asset that wasn't migrated still uses the new endpoints.
-        void ISerializationCallbackReceiver.OnAfterDeserialize() => _legacyEndpointsMigration ??= MigrateLegacyEndpoints();
-
-        /// <summary>Moves a pre-0.31.0 web endpoint to an environment: the old production and staging hosts to their presets, anything else to custom <c>/v2/&lt;service&gt;</c> endpoints.</summary>
-        /// <returns>What changed, or null if there was nothing to migrate.</returns>
-        internal string? MigrateLegacyEndpoints()
-        {
-            if (string.IsNullOrWhiteSpace(elympicsWebEndpoint))
-                return null;
-
-            var web = elympicsWebEndpoint.Trim().TrimEnd('/');
-            var gameServers = customGameServersEndpoint;
-            if (string.Equals(web, LegacyProductionWebEndpoint, StringComparison.OrdinalIgnoreCase))
-                environment = ElympicsEnvironment.Production;
-            else if (string.Equals(web, LegacyStagingWebEndpoint, StringComparison.OrdinalIgnoreCase))
-                environment = ElympicsEnvironment.Staging;
-            else
-                environment = ElympicsEnvironment.Custom;
-
-            if (environment == ElympicsEnvironment.Custom)
-            {
-                customApiEndpoint = web + "/v2/api";
-                customAuthEndpoint = web + "/v2/auth";
-                customLobbyEndpoint = web + "/v2/lobby";
-            }
-            else
-                customGameServersEndpoint = "";
-            elympicsWebEndpoint = "";
-
-            var endpoints = ElympicsEndpoints.GetPreset(environment)
-                ?? new ElympicsEndpoints(customApiEndpoint, customAuthEndpoint, customLobbyEndpoint, customGameServersEndpoint, null, true);
-            return $"Moved the ElympicsConfig endpoints (web \"{web}\", game servers \"{gameServers}\") to the {environment} environment: "
-                + $"api {endpoints.ApiUrl}, auth {endpoints.AuthUrl}, lobby {endpoints.LobbyUrl}, game servers {endpoints.GameServersUrl}.";
-        }
-
-#if UNITY_EDITOR
-        private void OnEnable()
-        {
-            if (_legacyEndpointsMigration is not { } migration)
-                return;
-            _legacyEndpointsMigration = null;
-            ElympicsLogger.LogWarning(migration);
-            // Assets can't be saved while they're being loaded. A batch-mode Editor that quits first migrates again on its next load.
-            EditorApplication.delayCall += () =>
-            {
-                if (this == null || !EditorUtility.IsPersistent(this))
-                    return;
-                EditorUtility.SetDirty(this);
-                AssetDatabase.SaveAssetIfDirty(this);
-            };
-        }
-#endif
 
         public IReadOnlyList<ElympicsGameConfig> AvailableGames => availableGames;
 

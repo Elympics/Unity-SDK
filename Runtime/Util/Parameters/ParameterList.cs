@@ -35,10 +35,6 @@ namespace Elympics
         // Read by the PlayPad lobby.
         public readonly Parameter<Uri> LobbyEndpoint = new("ELYMPICS_LOBBY", "elympicsLobby", "elympics-lobby",
             parse: ParseUri);
-        public readonly Parameter<Uri> AuthEndpoint = new("ELYMPICS_AUTH", "elympicsAuth", "elympics-auth",
-            parse: ParseUri);
-        public readonly Parameter<string> ClientSecret =
-            new("ELYMPICS_CLIENT_SECRET", "elympicsClientSecret", "elympics-client-secret") { IsSensitive = true };
 
         public readonly Parameter<Uri> ReplaySource = new("ELYMPICS_REPLAY", "elympicsReplay", "elympics-replay",
             parse: ParseUri);

@@ -51,7 +51,7 @@ namespace Elympics
             var config = ElympicsConfig.Load();
             var gameId = config.GetCurrentGameConfig().gameId;
             var completionSource = new UniTaskCompletionSource<AvailableRegionsResponseModel>();
-            ElympicsWebClient.SendGetRequest<AvailableRegionsResponseModel>(config.GameAvailableRegionsUrl(gameId), null, null, OnResponse);
+            ElympicsWebClient.SendGetRequest<AvailableRegionsResponseModel>(ElympicsEndpoints.GetGameAvailableRegionsUrl(gameId), null, null, OnResponse);
 
             var result = await completionSource.Task;
             return result.Regions.Select(x => x.Name).ToList();

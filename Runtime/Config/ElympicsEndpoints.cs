@@ -27,24 +27,19 @@ namespace Elympics
 
         public static readonly ElympicsEndpoints Production = new(
             api: "https://api.elympics.ai",
-            auth: "https://api.elympics.ai/auth",
             lobby: "https://lobby.elympics.ai",
             gameServers: "https://gs.elympics.ai",
             healthCheckRegion: "warsaw",
-            servesFullEditorApi: false,
             platform: "https://api-demo.joyflick.com/api");
 
         public static readonly ElympicsEndpoints Staging = new(
             api: "https://api-server.stg.elympics.ai",
-            auth: "https://api-server.stg.elympics.ai/auth",
             lobby: "https://lobby.stg.elympics.ai",
             gameServers: "https://gs.stg.elympics.ai",
             healthCheckRegion: "stg",
-            servesFullEditorApi: true,
             platform: "https://joyflick-demo-backend.stg.elympics.ai/api");
 
         public string ApiUrl { get; }
-        public string AuthUrl { get; }
         public string LobbyUrl { get; }
 
         /// <summary>Game servers are reached through <c>&lt;region&gt;-&lt;host&gt;</c>, so this host itself may serve nothing.</summary>
@@ -55,21 +50,13 @@ namespace Elympics
         /// <summary>Region whose game-servers host answers <c>/health</c>, or null to check the <see cref="GameServersUrl"/> host itself.</summary>
         public string? HealthCheckRegion { get; }
 
-        /// <summary>
-        /// False when the API serves only what a public client needs: login, token refresh, game versions, regions and client builds.
-        /// Production's public API doesn't serve the account's game list, the game-servers endpoint lookup or usage statistics.
-        /// </summary>
-        public bool ServesFullEditorApi { get; }
-
-        public ElympicsEndpoints(string api, string auth, string lobby, string gameServers, string? healthCheckRegion, bool servesFullEditorApi, string platform = "")
+        public ElympicsEndpoints(string api, string lobby, string gameServers, string? healthCheckRegion, string platform = "")
         {
             ApiUrl = api;
-            AuthUrl = auth;
             LobbyUrl = lobby;
             GameServersUrl = gameServers;
             PlatformUrl = platform;
             HealthCheckRegion = healthCheckRegion;
-            ServesFullEditorApi = servesFullEditorApi;
         }
 
         /// <returns>The endpoints of a preset environment, or null for <see cref="ElympicsEnvironment.Custom"/>.</returns>
@@ -121,17 +108,10 @@ namespace Elympics
             ?? ApplicationParameters.Parameters.PlatformEndpoint.GetValue()?.GetAbsoluteOrRelativeString()
             ?? GetPreferred(CustomPlatformPreferenceKey, static endpoints => endpoints.PlatformUrl);
 
-        /// <summary>The auth endpoint: the <c>ELYMPICS_AUTH</c> parameter, else the preferred environment's, else <c>&lt;api&gt;/auth</c> for Custom.</summary>
-        internal static string Auth
-        {
-            get
-            {
-                if (ApplicationParameters.Parameters.AuthEndpoint.GetValue() is { } parameter)
-                    return parameter.GetAbsoluteOrRelativeString();
-                return GetPreset(CurrentEnvironment)?.AuthUrl
-                    ?? (HasCustomValue(CustomApiPreferenceKey) ? Api.TrimEnd('/') + "/auth" : Production.AuthUrl);
-            }
-        }
+        internal static string AvailableRegionsUrl => Api.AppendPathSegments(ElympicsApiModels.ApiModels.Regions.Routes.AllRegionsRouteUnityFormat).ToString();
+
+        internal static string GetGameAvailableRegionsUrl(string gameId) =>
+            Api.AppendPathSegments(string.Format(ElympicsApiModels.ApiModels.Regions.Routes.RegionForGameIdRoute, gameId)).ToString();
 
         /// <summary>Overrides the endpoints for a test. Null leaves an endpoint to the normal resolution. Pair it with <see cref="ClearTestOverride"/>.</summary>
         internal static void SetTestOverride(string? api = null, string? lobby = null, string? gameServers = null, string? platform = null)
@@ -153,8 +133,6 @@ namespace Elympics
                 return custom;
             return select(GetPreset(environment) ?? Production);
         }
-
-        private static bool HasCustomValue(string key) => CurrentEnvironment == ElympicsEnvironment.Custom && ReadCustomValue(key) != null;
 
         private static string? ReadCustomValue(string key)
         {

@@ -31,7 +31,7 @@ namespace Elympics
             if (ElympicsMatchLauncher.Current != null)
                 return;
 
-            // Endpoints in ElympicsConfig read these, so initialize them before any scene code runs.
+            // ElympicsEndpoints reads these, so initialize them before any scene code runs.
             if (!ApplicationParameters.InitializeParameters())
                 ElympicsLogger.LogError("Could not initialize application parameters.");
 #if !UNITY_EDITOR && !UNITY_SERVER

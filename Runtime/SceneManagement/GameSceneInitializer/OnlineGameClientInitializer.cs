@@ -27,7 +27,7 @@ namespace Elympics
             else
 #endif
             {
-                var gsEndpoint = ElympicsConfig.Load().ElympicsGameServersEndpoint;
+                var gsEndpoint = ElympicsEndpoints.GameServers;
                 var webSignalingEndpoint = WebGameServerClient.GetSignalingServerBaseAddress(gsEndpoint, data.ServerAddress, data.RegionName);
                 gameServerClient = new WebGameServerClient(serializer, config, new HttpSignalingClient(webSignalingEndpoint, data.MatchId, config, data.IceServers));
             }

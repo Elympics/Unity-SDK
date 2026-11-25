@@ -173,42 +173,12 @@ namespace Elympics.Editor.Tests
         }
 
         [Test]
-        public void ConfigGettersDelegateToTheResolvedEndpoints()
+        public void RegionsUrlsAreBuiltFromTheResolvedApiEndpoint()
         {
-            var config = UnityEngine.ScriptableObject.CreateInstance<ElympicsConfig>();
-            try
-            {
-                SetPreference(ElympicsEnvironment.Staging);
-                InitializeParameters(new Dictionary<string, string> { { "ELYMPICS_LOBBY", "https://lobby.example/z" } });
+            SetPreference(ElympicsEnvironment.Staging);
 
-                Assert.That(config.Environment, Is.EqualTo(ElympicsEnvironment.Staging));
-                Assert.That(config.ElympicsApiEndpoint, Is.EqualTo(ElympicsEndpoints.Api));
-                Assert.That(config.ElympicsLobbyEndpoint, Is.EqualTo("https://lobby.example/z"));
-                Assert.That(config.ElympicsGameServersEndpoint, Is.EqualTo(ElympicsEndpoints.GameServers));
-                Assert.That(config.ElympicsAuthEndpoint, Is.EqualTo("https://api-server.stg.elympics.ai/auth"));
-            }
-            finally
-            {
-                UnityEngine.Object.DestroyImmediate(config);
-            }
-        }
-
-        [Test]
-        public void ConfigIgnoresItsSerializedEndpointFields()
-        {
-            var config = UnityEngine.ScriptableObject.CreateInstance<ElympicsConfig>();
-            try
-            {
-                config.environment = ElympicsEnvironment.Staging;
-                config.customApiEndpoint = "http://localhost:5000/api";
-
-                Assert.That(config.Environment, Is.EqualTo(ElympicsEnvironment.Production));
-                Assert.That(config.ElympicsApiEndpoint, Is.EqualTo("https://api.elympics.ai"));
-            }
-            finally
-            {
-                UnityEngine.Object.DestroyImmediate(config);
-            }
+            Assert.That(ElympicsEndpoints.AvailableRegionsUrl, Is.EqualTo("https://api-server.stg.elympics.ai/Regions/unity-format"));
+            Assert.That(ElympicsEndpoints.GetGameAvailableRegionsUrl("game-id"), Does.StartWith("https://api-server.stg.elympics.ai/").And.Contain("game-id"));
         }
 
         [Test]

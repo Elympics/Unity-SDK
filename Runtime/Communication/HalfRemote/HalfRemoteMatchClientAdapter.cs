@@ -31,7 +31,6 @@ namespace Elympics
 
         public HalfRemoteMatchClientAdapter(ElympicsGameConfig config)
         {
-            _disposeToken = _disposeCts.Token;
             _input = new RingBufferElympicsDataWithTick<ElympicsInput>(config.InputsToSendBufferSize);
             _inputsBuffer = new ElympicsInput[config.InputsToSendBufferSize];
             _inputsToSend = new List<ElympicsInput>(config.InputsToSendBufferSize);
@@ -118,9 +117,10 @@ namespace Elympics
 
         public void SendRawDataToServer(byte[] rawData, bool reliable)
         {
-            Action<byte[]> sendDataAsync = reliable ? _client.SendInputReliable : _client.SendInputUnreliable;
-
-            sendDataAsync(rawData);
+            if (reliable)
+                _client.SendInputReliable(rawData);
+            else
+                _client.SendInputUnreliable(rawData);
         }
 
         private void OnUnreliableInGameDataReceived(byte[] data, string userId)
@@ -187,15 +187,9 @@ namespace Elympics
             if (_disposed)
                 return;
             _disposed = true;
-            // Drops lag-delayed sends, which would otherwise fire after the match is torn down.
-            _disposeCts.Cancel();
-            _disposeCts.Dispose();
             _input?.Dispose();
         }
 
-        private readonly CancellationTokenSource _disposeCts = new();
-        // Cached: reading CancellationTokenSource.Token after Dispose throws, and late sends are expected.
-        private readonly CancellationToken _disposeToken;
         private bool _disposed;
     }
 }

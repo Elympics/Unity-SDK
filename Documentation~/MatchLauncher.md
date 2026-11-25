@@ -335,6 +335,7 @@ online ones, and has no fixed random seed, so runs differ.
 
 - **Windows:** [clumsy](https://jagt.github.io/clumsy/). Use this filter for a half-remote match:
   `outbound and loopback and (tcp.DstPort == 9101 or tcp.SrcPort == 9101 or udp.DstPort == 9101 or udp.SrcPort == 9101)`.
+  9101 is the default half-remote TCP port (`tcpPortForHalfRemoteMode`); use the port your game config sets.
   WinDivert sees loopback traffic only as outbound, so keep `outbound` in the filter. WebRTC uses random UDP ports,
   so for a WebRTC match filter more broadly (for example `udp`).
 - **Linux:** `sudo tc qdisc add dev lo root netem delay 80ms 10ms loss 2%` adds 80 ms delay with 10 ms jitter and 2% loss

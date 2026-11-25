@@ -61,36 +61,32 @@ namespace Elympics
         private static void UpdateSdkVersion() => sdkVersion = ElympicsVersionRetriever.GetVersionStringFromAssembly();
 
         [PublicAPI]
-        public ElympicsEnvironment Environment => environment;
+        public ElympicsEnvironment Environment => ElympicsEndpoints.CurrentEnvironment;
 
-        /// <summary>The endpoints configured for <see cref="Environment"/>, without the runtime parameter overrides.</summary>
-        internal ElympicsEndpoints Endpoints => ElympicsEndpoints.GetPreset(environment)
-            ?? new ElympicsEndpoints(customApiEndpoint, customAuthEndpoint, customLobbyEndpoint, customGameServersEndpoint, null, true);
+        /// <summary>The endpoints this process uses: launch parameters, then the Editor preference, then Production. The asset's own endpoint fields are ignored.</summary>
+        internal ElympicsEndpoints Endpoints => ElympicsEndpoints.GetPreset(Environment)
+            ?? new ElympicsEndpoints(ElympicsEndpoints.Api, ElympicsEndpoints.Auth, ElympicsEndpoints.Lobby, ElympicsEndpoints.GameServers, null, true, ElympicsEndpoints.Platform);
 
-        internal string ElympicsApiEndpoint => GetValueOrConfigured(ApplicationParameters.Parameters.ApiEndpoint, Endpoints.Api);
+        internal string ElympicsApiEndpoint => ElympicsEndpoints.Api;
 
-        internal string ElympicsAuthEndpoint => GetValueOrConfigured(ApplicationParameters.Parameters.AuthEndpoint, Endpoints.Auth);
+        internal string ElympicsAuthEndpoint => ElympicsEndpoints.Auth;
 
-        internal string ElympicsLobbyEndpoint => GetValueOrConfigured(ApplicationParameters.Parameters.LobbyEndpoint, Endpoints.Lobby);
+        internal string ElympicsLobbyEndpoint => ElympicsEndpoints.Lobby;
 
-        internal string ElympicsGameServersEndpoint => ApplicationParameters.Parameters.GameServersEndpoint.GetValue(new UriBuilder(Endpoints.GameServers).Uri)
-            .GetAbsoluteOrRelativeString();
+        internal string ElympicsGameServersEndpoint => ElympicsEndpoints.GameServers;
 
         internal string ElympicsAvailableRegionsUrl => ElympicsApiEndpoint.AppendPathSegments(ElympicsApiModels.ApiModels.Regions.Routes.AllRegionsRouteUnityFormat).ToString();
         internal string GameAvailableRegionsUrl(string gameId) =>
             ElympicsApiEndpoint.AppendPathSegments(string.Format(ElympicsApiModels.ApiModels.Regions.Routes.RegionForGameIdRoute, gameId)).ToString();
-
-        private static string GetValueOrConfigured(Parameter<Uri> parameter, string configured) =>
-            parameter.GetValue() is { } value ? value.GetAbsoluteOrRelativeString() : configured;
 
         /// <returns>The <paramref name="serviceName"/> endpoint of <see cref="Environment"/>: <c>api</c>, <c>auth</c> or <c>lobby</c>.</returns>
         [PublicAPI]
         [Obsolete("Elympics services no longer share one web endpoint with /v2/<service> paths. Each environment has its own api, auth and lobby endpoints.")]
         public Uri GetV2Endpoint(string serviceName) => new(serviceName switch
         {
-            "api" => Endpoints.Api,
-            "auth" => Endpoints.Auth,
-            "lobby" => Endpoints.Lobby,
+            "api" => ElympicsEndpoints.Api,
+            "auth" => ElympicsEndpoints.Auth,
+            "lobby" => ElympicsEndpoints.Lobby,
             _ => throw new ArgumentException($"Unknown Elympics service \"{serviceName}\". Known services: api, auth, lobby.", nameof(serviceName)),
         }, UriKind.RelativeOrAbsolute);
 
@@ -125,9 +121,10 @@ namespace Elympics
                 customGameServersEndpoint = "";
             elympicsWebEndpoint = "";
 
-            var endpoints = Endpoints;
+            var endpoints = ElympicsEndpoints.GetPreset(environment)
+                ?? new ElympicsEndpoints(customApiEndpoint, customAuthEndpoint, customLobbyEndpoint, customGameServersEndpoint, null, true);
             return $"Moved the ElympicsConfig endpoints (web \"{web}\", game servers \"{gameServers}\") to the {environment} environment: "
-                + $"api {endpoints.Api}, auth {endpoints.Auth}, lobby {endpoints.Lobby}, game servers {endpoints.GameServers}.";
+                + $"api {endpoints.ApiUrl}, auth {endpoints.AuthUrl}, lobby {endpoints.LobbyUrl}, game servers {endpoints.GameServersUrl}.";
         }
 
 #if UNITY_EDITOR

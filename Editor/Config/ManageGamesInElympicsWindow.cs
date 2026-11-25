@@ -427,10 +427,10 @@ namespace Elympics.Editor.Config
         private static void PrefillCustomEndpoints(SerializedConfig serializedConfig, ElympicsEndpoints endpoints)
         {
             serializedConfig.Config.Update();
-            serializedConfig.CustomApiEndpoint.stringValue = endpoints.Api;
-            serializedConfig.CustomAuthEndpoint.stringValue = endpoints.Auth;
-            serializedConfig.CustomLobbyEndpoint.stringValue = endpoints.Lobby;
-            serializedConfig.CustomGameServersEndpoint.stringValue = endpoints.GameServers;
+            serializedConfig.CustomApiEndpoint.stringValue = endpoints.ApiUrl;
+            serializedConfig.CustomAuthEndpoint.stringValue = endpoints.AuthUrl;
+            serializedConfig.CustomLobbyEndpoint.stringValue = endpoints.LobbyUrl;
+            serializedConfig.CustomGameServersEndpoint.stringValue = endpoints.GameServersUrl;
             serializedConfig.ApplyModifiedProperties();
         }
 
@@ -447,20 +447,20 @@ namespace Elympics.Editor.Config
 
             var endpoints = config.Endpoints;
             foreach (var apiPreset in _elements.ApiEndpointPresets)
-                apiPreset.SetValueWithoutNotify(endpoints.Api);
-            _elements.AuthEndpointPreset.SetValueWithoutNotify(endpoints.Auth);
-            _elements.LobbyEndpointPreset.SetValueWithoutNotify(endpoints.Lobby);
-            _elements.GameServersEndpointPreset.SetValueWithoutNotify(endpoints.GameServers);
+                apiPreset.SetValueWithoutNotify(endpoints.ApiUrl);
+            _elements.AuthEndpointPreset.SetValueWithoutNotify(endpoints.AuthUrl);
+            _elements.LobbyEndpointPreset.SetValueWithoutNotify(endpoints.LobbyUrl);
+            _elements.GameServersEndpointPreset.SetValueWithoutNotify(endpoints.GameServersUrl);
 
-            _webEndpointChecker?.UpdateUri(endpoints.Api);
+            _webEndpointChecker?.UpdateUri(endpoints.ApiUrl);
             _gameServersEndpointChecker?.UpdateUri(GetGameServersHealthCheckEndpoint(endpoints));
         }
 
         /// <summary>Game servers are reached through region hosts, so check one of them when the environment names it.</summary>
         internal static string GetGameServersHealthCheckEndpoint(ElympicsEndpoints endpoints)
         {
-            if (endpoints.HealthCheckRegion is not { } region || !Uri.TryCreate(endpoints.GameServers, UriKind.Absolute, out var gameServers))
-                return endpoints.GameServers;
+            if (endpoints.HealthCheckRegion is not { } region || !Uri.TryCreate(endpoints.GameServersUrl, UriKind.Absolute, out var gameServers))
+                return endpoints.GameServersUrl;
             var builder = new UriBuilder(gameServers);
             builder.Host = region + "-" + builder.Host;
             return builder.Uri.AbsoluteUri;

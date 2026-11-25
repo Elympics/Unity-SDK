@@ -78,8 +78,8 @@ namespace Elympics.Editor.Config
             {
                 var endpoints = config.Endpoints;
                 environment.SetValueWithoutNotify(config.Environment.ToString());
-                apiEndpoint.SetValueWithoutNotify(endpoints.Api);
-                gameServersEndpoint.SetValueWithoutNotify(endpoints.GameServers);
+                apiEndpoint.SetValueWithoutNotify(endpoints.ApiUrl);
+                gameServersEndpoint.SetValueWithoutNotify(endpoints.GameServersUrl);
             }
 
             void UpdateLauncherBuildProblems()

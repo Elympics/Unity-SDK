@@ -26,6 +26,9 @@ namespace Elympics
 
         public readonly Parameter<Uri> ApiEndpoint = new("ELYMPICS_API", "elympicsApi", "elympics-api",
             parse: ParseUri);
+        public readonly Parameter<Uri> PlatformEndpoint = new("ELYMPICS_PLATFORM", "elympicsPlatform", "elympics-platform",
+            parse: ParseUri);
+        public readonly Parameter<string> GuestSlot = new("ELYMPICS_GUEST_SLOT", "elympicsGuestSlot", "elympics-guest-slot");
         public readonly Parameter<Uri> GameServersEndpoint = new("ELYMPICS_GS", "elympicsGs", "elympics-gs",
             parse: ParseUri);
 

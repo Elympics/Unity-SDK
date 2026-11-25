@@ -4,6 +4,7 @@ UAL0010 | Packages/com.daftmobile.elympics/Runtime/BehaviourPredefined/ElympicsP
 UAL0010 | Packages/com.daftmobile.elympics/Runtime/Communication/MissingTypesResolver.cs | Issue with AutoStaticsCleanup
 UAL0010 | Packages/com.daftmobile.elympics/Runtime/Communication/ResolverRegistrator.cs | Issue with AutoStaticsCleanup
 UAL0010 | Packages/com.daftmobile.elympics/Runtime/Config/ElympicsConfig.cs | Issue with AutoStaticsCleanup
+UAL0010 | Packages/com.daftmobile.elympics/Runtime/Config/ElympicsEndpoints.cs | Issue with AutoStaticsCleanup
 UAL0010 | Packages/com.daftmobile.elympics/Runtime/Core/AssemblyCommunicator/BroadcastEventCollection.cs | Issue with AutoStaticsCleanup
 UAL0010 | Packages/com.daftmobile.elympics/Runtime/Core/ElympicsScore.cs | Issue with AutoStaticsCleanup
 UAL0010 | Packages/com.daftmobile.elympics/Runtime/Core/Logger/ElympicsLogger.cs | Issue with AutoStaticsCleanup
@@ -40,6 +41,7 @@ UAL0013 | Packages/com.daftmobile.elympics/Runtime/BehaviourPredefined/ElympicsP
 UAL0013 | Packages/com.daftmobile.elympics/Runtime/Communication/MissingTypesResolver.cs | Issue with AutoStaticsCleanup
 UAL0013 | Packages/com.daftmobile.elympics/Runtime/Communication/ResolverRegistrator.cs | Issue with AutoStaticsCleanup
 UAL0013 | Packages/com.daftmobile.elympics/Runtime/Config/ElympicsConfig.cs | Issue with AutoStaticsCleanup
+UAL0013 | Packages/com.daftmobile.elympics/Runtime/Config/ElympicsEndpoints.cs | Issue with AutoStaticsCleanup
 UAL0013 | Packages/com.daftmobile.elympics/Runtime/Core/AssemblyCommunicator/CrossAssemblyEventBroadcaster.cs | Issue with AutoStaticsCleanup
 UAL0013 | Packages/com.daftmobile.elympics/Runtime/Core/ElympicsScore.cs | Issue with AutoStaticsCleanup
 UAL0013 | Packages/com.daftmobile.elympics/Runtime/Core/Logger/ElympicsLogger.cs | Issue with AutoStaticsCleanup
@@ -73,6 +75,7 @@ UAL0013 | Packages/com.daftmobile.elympics/Runtime/WebRequest/ElympicsWebClient.
 UDR0001 | Packages/com.daftmobile.elympics/Runtime/Behaviour/ElympicsBehavioursManager.cs | No method with RuntimeInitializeOnLoadMethod attribute
 UDR0001 | Packages/com.daftmobile.elympics/Runtime/BehaviourPredefined/ElympicsPhysicsSimulatorBase.cs | No method with RuntimeInitializeOnLoadMethod attribute
 UDR0001 | Packages/com.daftmobile.elympics/Runtime/Config/ElympicsConfig.cs | No method with RuntimeInitializeOnLoadMethod attribute
+UDR0001 | Packages/com.daftmobile.elympics/Runtime/Config/ElympicsEndpoints.cs | No method with RuntimeInitializeOnLoadMethod attribute
 UDR0001 | Packages/com.daftmobile.elympics/Runtime/GameEngine/ErrorLogForwarder.cs | No method with RuntimeInitializeOnLoadMethod attribute
 UDR0001 | Packages/com.daftmobile.elympics/Runtime/GameEngine/Libraries/WebRtc/Other/WebRtcClient.cs | No method with RuntimeInitializeOnLoadMethod attribute
 UDR0001 | Packages/com.daftmobile.elympics/Runtime/Launcher/ElympicsMatchLauncher.cs | No method with RuntimeInitializeOnLoadMethod attribute

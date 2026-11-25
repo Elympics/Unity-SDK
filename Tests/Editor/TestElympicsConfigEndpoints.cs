@@ -15,10 +15,15 @@ namespace Elympics.Editor.Tests
     public class TestElympicsConfigEndpoints
     {
         private ElympicsConfig _config = null!;
+        private readonly Dictionary<string, string> _preferences = new();
+        private Func<string, string> _originalReader = null!;
 
         [SetUp]
         public void SetUp()
         {
+            _preferences.Clear();
+            _originalReader = ElympicsEndpoints.ReadEditorPreference;
+            ElympicsEndpoints.ReadEditorPreference = key => _preferences.TryGetValue(key, out var value) ? value : "";
             _config = ScriptableObject.CreateInstance<ElympicsConfig>();
             InitializeParameters(new Dictionary<string, string>());
         }
@@ -26,6 +31,7 @@ namespace Elympics.Editor.Tests
         [TearDown]
         public void TearDown()
         {
+            ElympicsEndpoints.ReadEditorPreference = _originalReader;
             Object.DestroyImmediate(_config);
             InitializeParameters(new Dictionary<string, string>());
         }
@@ -47,7 +53,7 @@ namespace Elympics.Editor.Tests
         [Test]
         public void StagingUsesTheStagingCluster()
         {
-            _config.environment = ElympicsEnvironment.Staging;
+            _preferences[ElympicsEndpoints.EnvironmentPreferenceKey] = nameof(ElympicsEnvironment.Staging);
 
             Assert.That(_config.ElympicsApiEndpoint, Is.EqualTo("https://api-server.stg.elympics.ai"));
             Assert.That(_config.ElympicsAuthEndpoint, Is.EqualTo("https://api-server.stg.elympics.ai/auth"));
@@ -61,7 +67,7 @@ namespace Elympics.Editor.Tests
             SetCustomEndpoints();
 
             Assert.That(_config.ElympicsApiEndpoint, Is.EqualTo("http://localhost:5000/api"));
-            Assert.That(_config.ElympicsAuthEndpoint, Is.EqualTo("http://localhost:5001/auth"));
+            Assert.That(_config.ElympicsAuthEndpoint, Is.EqualTo("http://localhost:5000/api/auth"));
             Assert.That(_config.ElympicsLobbyEndpoint, Is.EqualTo("http://localhost:5002"));
             Assert.That(_config.ElympicsGameServersEndpoint, Is.EqualTo("http://localhost:9000/"));
         }
@@ -71,7 +77,7 @@ namespace Elympics.Editor.Tests
         public void ParametersOverrideTheConfiguredEndpoints(ElympicsEnvironment environment)
         {
             SetCustomEndpoints();
-            _config.environment = environment;
+            _preferences[ElympicsEndpoints.EnvironmentPreferenceKey] = environment.ToString();
             InitializeParameters(new Dictionary<string, string>
             {
                 { "ELYMPICS_API", "https://api.example/x" },
@@ -90,9 +96,9 @@ namespace Elympics.Editor.Tests
         public void ProductionDoesNotServeTheFullEditorApi()
         {
             Assert.IsFalse(_config.Endpoints.ServesFullEditorApi);
-            _config.environment = ElympicsEnvironment.Staging;
+            _preferences[ElympicsEndpoints.EnvironmentPreferenceKey] = nameof(ElympicsEnvironment.Staging);
             Assert.IsTrue(_config.Endpoints.ServesFullEditorApi);
-            _config.environment = ElympicsEnvironment.Custom;
+            _preferences[ElympicsEndpoints.EnvironmentPreferenceKey] = nameof(ElympicsEnvironment.Custom);
             Assert.IsTrue(_config.Endpoints.ServesFullEditorApi);
         }
 
@@ -117,7 +123,7 @@ namespace Elympics.Editor.Tests
 
             Assert.That(_config.MigrateLegacyEndpoints(), Does.Contain(expected.ToString()));
 
-            Assert.That(_config.Environment, Is.EqualTo(expected));
+            Assert.That(_config.environment, Is.EqualTo(expected));
             Assert.That(_config.elympicsWebEndpoint, Is.Empty);
             Assert.That(_config.customGameServersEndpoint, Is.Empty);
         }
@@ -130,11 +136,11 @@ namespace Elympics.Editor.Tests
 
             Assert.That(_config.MigrateLegacyEndpoints(), Is.Not.Null);
 
-            Assert.That(_config.Environment, Is.EqualTo(ElympicsEnvironment.Custom));
-            Assert.That(_config.ElympicsApiEndpoint, Is.EqualTo("http://localhost:5000/v2/api"));
-            Assert.That(_config.ElympicsAuthEndpoint, Is.EqualTo("http://localhost:5000/v2/auth"));
-            Assert.That(_config.ElympicsLobbyEndpoint, Is.EqualTo("http://localhost:5000/v2/lobby"));
-            Assert.That(_config.ElympicsGameServersEndpoint, Is.EqualTo("http://localhost:9000/"));
+            Assert.That(_config.environment, Is.EqualTo(ElympicsEnvironment.Custom));
+            Assert.That(_config.customApiEndpoint, Is.EqualTo("http://localhost:5000/v2/api"));
+            Assert.That(_config.customAuthEndpoint, Is.EqualTo("http://localhost:5000/v2/auth"));
+            Assert.That(_config.customLobbyEndpoint, Is.EqualTo("http://localhost:5000/v2/lobby"));
+            Assert.That(_config.customGameServersEndpoint, Is.EqualTo("http://localhost:9000"));
             Assert.That(_config.elympicsWebEndpoint, Is.Empty);
         }
 
@@ -144,7 +150,7 @@ namespace Elympics.Editor.Tests
             _config.environment = ElympicsEnvironment.Staging;
 
             Assert.That(_config.MigrateLegacyEndpoints(), Is.Null);
-            Assert.That(_config.Environment, Is.EqualTo(ElympicsEnvironment.Staging));
+            Assert.That(_config.environment, Is.EqualTo(ElympicsEnvironment.Staging));
         }
 
         [TestCase("https://api.elympics.cc", "https://gs.elympics.cc", ElympicsEnvironment.Production, "")]
@@ -162,7 +168,7 @@ namespace Elympics.Editor.Tests
                 var config = AssetDatabase.LoadAssetAtPath<ElympicsConfig>(path);
 
                 Assert.That(config, Is.Not.Null);
-                Assert.That(config.Environment, Is.EqualTo(expected));
+                Assert.That(config.environment, Is.EqualTo(expected));
                 Assert.That(config.elympicsWebEndpoint, Is.Empty);
                 Assert.That(config.customGameServersEndpoint, Is.EqualTo(expectedCustomGameServers));
             }
@@ -183,11 +189,10 @@ namespace Elympics.Editor.Tests
 
         private void SetCustomEndpoints()
         {
-            _config.environment = ElympicsEnvironment.Custom;
-            _config.customApiEndpoint = "http://localhost:5000/api";
-            _config.customAuthEndpoint = "http://localhost:5001/auth";
-            _config.customLobbyEndpoint = "http://localhost:5002";
-            _config.customGameServersEndpoint = "http://localhost:9000";
+            _preferences[ElympicsEndpoints.EnvironmentPreferenceKey] = nameof(ElympicsEnvironment.Custom);
+            _preferences[ElympicsEndpoints.CustomApiPreferenceKey] = "http://localhost:5000/api";
+            _preferences[ElympicsEndpoints.CustomLobbyPreferenceKey] = "http://localhost:5002";
+            _preferences[ElympicsEndpoints.CustomGameServersPreferenceKey] = "http://localhost:9000";
         }
 
         private static string CreateLegacyAssetYaml(string web, string gameServers) =>

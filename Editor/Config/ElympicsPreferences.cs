@@ -25,6 +25,10 @@ namespace Elympics.Editor.Config
         internal static void SaveEnvironment(ElympicsEnvironment environment) =>
             EditorPrefs.SetString(ElympicsEndpoints.EnvironmentPreferenceKey, environment.ToString());
 
+        /// <returns>The saved custom URL if there is one, else the previous preset's URL as a starting point.</returns>
+        internal static string GetPrefilledValue(string savedCustomValue, string previousPresetValue) =>
+            string.IsNullOrWhiteSpace(savedCustomValue) ? previousPresetValue : savedCustomValue;
+
         private static VisualElement CreateTree()
         {
             var root = new VisualElement { style = { paddingLeft = 10, paddingTop = 10, paddingRight = 10 } };
@@ -54,7 +58,8 @@ namespace Elympics.Editor.Config
                     return;
                 if (environment == ElympicsEnvironment.Custom)
                     foreach (var field in fields)
-                        EditorPrefs.SetString(field.PreferenceKey, field.GetPresetValue(ElympicsEndpoints.GetPreset(previous) ?? ElympicsEndpoints.Production));
+                        EditorPrefs.SetString(field.PreferenceKey, GetPrefilledValue(EditorPrefs.GetString(field.PreferenceKey, ""),
+                            field.GetPresetValue(ElympicsEndpoints.GetPreset(previous) ?? ElympicsEndpoints.Production)));
                 SaveEnvironment(environment);
                 RefreshFields();
             });

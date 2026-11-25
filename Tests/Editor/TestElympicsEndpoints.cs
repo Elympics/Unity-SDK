@@ -212,6 +212,14 @@ namespace Elympics.Editor.Tests
         }
 
         [Test]
+        public void SwitchingToCustomKeepsSavedUrlsAndPrefillsEmptyOnes()
+        {
+            Assert.That(ElympicsPreferences.GetPrefilledValue("http://localhost:5000/api", ElympicsEndpoints.Staging.ApiUrl), Is.EqualTo("http://localhost:5000/api"));
+            Assert.That(ElympicsPreferences.GetPrefilledValue("", ElympicsEndpoints.Staging.ApiUrl), Is.EqualTo(ElympicsEndpoints.Staging.ApiUrl));
+            Assert.That(ElympicsPreferences.GetPrefilledValue("  ", ElympicsEndpoints.Staging.ApiUrl), Is.EqualTo(ElympicsEndpoints.Staging.ApiUrl));
+        }
+
+        [Test]
         public void BuildWarningIsSkippedForProduction() =>
             Assert.That(ElympicsEndpointsBuildWarning.CreateWarning(), Is.Null);
 

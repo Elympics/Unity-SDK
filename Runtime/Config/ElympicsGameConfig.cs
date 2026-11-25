@@ -146,15 +146,7 @@ namespace Elympics
         public InitialMatchData TestMatchData => testMatchData;
         public List<InitialUserData> TestPlayers => testPlayers;
 
-        [SerializeField] private HalfRemoteLagConfig halfRemoteLagConfig = new();
         [SerializeField] private ReconciliationFrequencyEnum reconciliationFrequency = ReconciliationFrequencyEnum.OnlyIfNeeded;
-        public HalfRemoteLagConfig HalfRemoteLagConfig
-        {
-            get => halfRemoteLagConfig;
-#if UNITY_EDITOR
-            set => halfRemoteLagConfig = value;
-#endif
-        }
 
         public ReconciliationFrequencyEnum ReconciliationFrequency
         {

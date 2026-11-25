@@ -328,6 +328,19 @@ half-remote server and three clients.
 
 The samples launch the same way. Open a sample's boot or gameplay scene and use the window.
 
+## Simulating network conditions
+
+The SDK doesn't simulate latency or packet loss itself. Use an OS-level tool instead. It affects every match, including
+online ones, and has no fixed random seed, so runs differ.
+
+- **Windows:** [clumsy](https://jagt.github.io/clumsy/). Use this filter for a half-remote match:
+  `outbound and loopback and (tcp.DstPort == 9101 or tcp.SrcPort == 9101 or udp.DstPort == 9101 or udp.SrcPort == 9101)`.
+  WinDivert sees loopback traffic only as outbound, so keep `outbound` in the filter. WebRTC uses random UDP ports,
+  so for a WebRTC match filter more broadly (for example `udp`).
+- **Linux:** `sudo tc qdisc add dev lo root netem delay 80ms 10ms loss 2%` adds 80 ms delay with 10 ms jitter and 2% loss
+  on loopback. Remove it with `sudo tc qdisc del dev lo root`.
+- **macOS:** Network Link Conditioner, or `dnctl` with `pfctl`. Not verified for loopback traffic.
+
 ## Quitting, per platform
 
 `quitApplication` is a backup escape hatch. The normal reset is `returnToBoot` and waiting for `idle`. Quit

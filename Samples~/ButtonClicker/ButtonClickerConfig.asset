@@ -60,9 +60,4 @@ MonoBehaviour:
     gameEngineData: 
     matchmakerData: []
     customDatas: []
-  halfRemoteLagConfig:
-    DelayMs: 0
-    PacketLoss: 0
-    JitterMs: 0
-    RandomSeed: 4206969
   reconciliationFrequency: 0

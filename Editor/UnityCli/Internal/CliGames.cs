@@ -8,7 +8,7 @@ namespace Elympics.Editor.UnityCli
     internal static class CliGames
     {
         private const string CreateConfigFix = "repeat the call with --create_if_missing true, or use Tools > Elympics > Select or Create Config.";
-        private const string AddGameFix = "import a sample (elympics_import_sample) or create a game (elympics_create_game --create_config true), "
+        private const string AddGameFix = "import a sample (elympics_import_sample) or add a game in the config, "
             + "then make it active with elympics_set_active_game.";
 
         public static ElympicsConfig RequireConfig(bool createIfMissing = false)

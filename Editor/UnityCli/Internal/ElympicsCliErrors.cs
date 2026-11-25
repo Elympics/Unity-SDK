@@ -17,10 +17,8 @@ namespace Elympics.Editor.UnityCli
         public const string NoActiveGame = "ELYMPICS_NO_ACTIVE_GAME";
         public const string GameNotFound = "ELYMPICS_GAME_NOT_FOUND";
 
-        public const string NotLoggedIn = "ELYMPICS_NOT_LOGGED_IN";
         public const string NetworkTimeout = "ELYMPICS_NETWORK_TIMEOUT";
         public const string RequestFailed = "ELYMPICS_REQUEST_FAILED";
-        public const string UntrustedHost = "ELYMPICS_UNTRUSTED_HOST";
 
         public const string EditorPlaying = "ELYMPICS_EDITOR_PLAYING";
         public const string Compiling = "ELYMPICS_COMPILING";
@@ -48,9 +46,7 @@ namespace Elympics.Editor.UnityCli
 
         public const string BuildFailed = "ELYMPICS_BUILD_FAILED";
         public const string MissingBuildModule = "ELYMPICS_MISSING_BUILD_MODULE";
-        public const string PackFailed = "ELYMPICS_PACK_FAILED";
         public const string BuildDirNotFound = "ELYMPICS_BUILD_DIR_NOT_FOUND";
-        public const string UploadFailed = "ELYMPICS_UPLOAD_FAILED";
 
         public static string Format(string code, string message, string? fix) =>
             string.IsNullOrWhiteSpace(fix) ? $"{code}: {message}" : $"{code}: {message}{FixMarker}{fix}";

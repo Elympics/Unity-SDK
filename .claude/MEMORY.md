@@ -41,7 +41,7 @@ Important, non-obvious knowledge about this package. Use this file as your memor
 ### Multiplayer Play Mode's CurrentPlayer throws without the package
 - **Rule:** read Multiplayer Play Mode state only through `PlayModeInstance` (`IsVirtualPlayer`, `Tags`, `PlayerName`), never `CurrentPlayer` directly. It reads `CurrentPlayer` only under `ELYMPICS_MPPM`, a `versionDefines` entry of `Runtime/Elympics.asmdef` set when `com.unity.multiplayer.playmode` is installed. That define exists only in the `Elympics` assembly, so MPPM code in other assemblies goes through `PlayModeInstance` too. Compile both sides of the define: CI testing projects don't have the package.
 - **Reason:** in 6.3, `Unity.Multiplayer.PlayMode.CurrentPlayer` (in the built-in `UnityEditor.MultiplayerModule`, so it always compiles) throws a NullReferenceException from `IsMainEditor` and `Tags` (from `SystemDataStore.GetMain`) when the package isn't installed, which is most games. Without the define, `PlayModeInstance` returns the main Editor's answers without calling it; with it, a narrow `catch (NullReferenceException)` stays as a safeguard. The answers are process-constant and cached, which also keeps inspector repaints cheap.
-- **Example:** `UsageStatisticsSender`'s `[InitializeOnLoad]` static constructor threw on Editor reload in a host without the package. A catch-all around every read used to hide that, with a throw on each reload.
+- **Example:** an `[InitializeOnLoad]` static constructor threw on Editor reload in a host without the package. A catch-all around every read used to hide that, with a throw on each reload.
 - **Time scope:** If Unity stops throwing there, drop the catch. If Elympics starts depending on the package, drop the define.
 
 ### Multiplayer Play Mode virtual players run the main Editor's scenes
@@ -104,20 +104,12 @@ Important, non-obvious knowledge about this package. Use this file as your memor
 - **Example:** in a Windows Mono dev build on 6000.3.10f1 (2026-12-03), `Managed/` held 135 DLLs. 30 of them were `ManagedLibrary`, including the precompiled `Elympics.Google.Protobuf.dll` (no `.pdb`). `mscorlib.dll` was `DependentManagedLibrary`, and `UnityEngine.CoreModule.dll` was `ManagedEngineAPI`. All 30 were in one folder. `BuildReport.GetLatestReport()` in `script eval` shows the roles.
 - **Time scope:** Re-check if a Unity upgrade changes `CommonRoles`, or on a platform not yet checked (Android, iOS).
 
-## Backend contracts
-
-### StreamingAssets upload contract
-- **Rule:** treat the per-extension Content-Type map as a verified allowlist: `.json` → `application/json`, `.xml` → `application/xml`, `.txt` → `text/plain`, everything else `application/octet-stream`. Don't add an extension without a real upload confirming it. Keep the upload order bundles → catalogs → `variants.meta.json`. Don't validate catalog URLs baked into builds. The upload code stays in the SDK: the map and order are in `WebGLUploader.cs`, and the PUTs are in `ElympicsEditorApi.UploadStreamingAssetsAsync`. PlayPad's `playpad_upload_streaming_assets` command calls them via `ElympicsWebIntegration`.
-- **Reason:** a version is write-once (re-initializing returns 400, and there's no resume), so any failed PUT uses up that version number. The upload order makes a partial version fail closed. The signed URL covers `content-type`, so a mismatch surfaces as GCS `SignatureDoesNotMatch`, not as a content-type error. The game runner overwrites the baked URLs at runtime. Bucket layout: `{bucket}/{gameId}/sa/{version}/{variant}/aa/…`.
-- **Example:** sending `text/plain` for `.hash` failed with `SignatureDoesNotMatch` and used up that version number. On staging (2026-10-23), `application/octet-stream` for `.txt` failed the same way, and `text/plain` for `.txt` then worked; `.bin` with `application/octet-stream` and `.json` worked too.
-- **Time scope:** If the backend `/client-builds/streaming-assets` contract changes (resumable uploads, `Content-Type` no longer signed), rewrite this.
-
 ## API and compatibility
 
 ### Shipped [PublicAPI]: add a sibling (inactive until 1.0.0)
 - **Rule:** from 1.0.0 on, don't refactor or change a `[PublicAPI]` method to share code with a new one. Add a sibling method, accept the duplication, and prove the original is untouched (`git diff --stat` shows insertions only). Below 1.0.0, refactoring is allowed.
 - **Reason:** these methods are the documented surface games call, for example via `-executeMethod`, and nothing in this repo tests that path.
-- **Example:** a new entry point that needs most of `ElympicsWebIntegration.UploadStreamingAssetsInBatchmode` gets its own method next to it.
+- **Example:** a new entry point that needs most of an existing `-executeMethod` entry point gets its own method next to it.
 - **Time scope:** Inactive below 1.0.0. At 1.0.0 or above, remove the "inactive" note.
 
 ### Breaking changes are allowed before 1.0.0; ask before designing for compatibility
@@ -137,7 +129,7 @@ Important, non-obvious knowledge about this package. Use this file as your memor
 ### dotnet format is not a compile check
 - **Rule:** never cite a `dotnet format` exit code as proof that code compiles.
 - **Reason:** it checks style only.
-- **Example:** it exited 0 on a `WebGLUploader.cs` that the compiler rejected with six errors (CS0201, CS0019, CS0029).
+- **Example:** it exited 0 on a file that the compiler rejected with six errors (CS0201, CS0019, CS0029).
 - **Time scope:** If the CI style check stops using `dotnet format`, remove this.
 
 ### dotnet format --include must match files inside the host project
@@ -231,16 +223,10 @@ Important, non-obvious knowledge about this package. Use this file as your memor
 - **Time scope:** If tests run on CoreCLR Unity, `HttpListener` may work; recheck.
 
 ### Editor API tests that can reach the backend need EditorApiScope
-- **Rule:** any Editor test whose code under test could send an `ElympicsEditorApi` request, even only when a check it tests regresses, runs inside `EditorApiScope` with `FakeLoginStore` and `FakeTransport` (`Tests/Editor/EditorApiFakes.cs`).
-- **Reason:** `CliAssert.ThrowsAsync` and other `[Test]` helpers block the main thread on the task. The real transport completes `UnityWebRequest`s only on the Editor's player loop, so the wait deadlocks and freezes the Editor. The Test Runner's timeout doesn't unfreeze it, so the Editor has to be killed. Without the fakes, the test also uses the developer's real login and backend.
-- **Example:** on 2026-10-26, `QueueUpdateRejectsNonPositiveTeamSizes` without the fakes froze the Editor once the fix it guards was undone: `queue_update` went on to refresh the real token.
+- **Rule:** any Editor test whose code under test could send an `ElympicsEditorApi` request, even only when a check it tests regresses, runs inside `EditorApiScope` with a `FakeTransport` (`Tests/Editor/EditorApiFakes.cs`).
+- **Reason:** `CliAssert.ThrowsAsync` and other `[Test]` helpers block the main thread on the task. The real transport completes `UnityWebRequest`s only on the Editor's player loop, so the wait deadlocks and freezes the Editor. The Test Runner's timeout doesn't unfreeze it, so the Editor has to be killed. Without the fakes, the test also reaches the real backend.
+- **Example:** on 2026-10-26, a CLI test without the fakes froze the Editor once the check it guards was undone: the command went on to send a real request.
 - **Time scope:** If the real transport stops depending on the player loop, or tests stop blocking on tasks, remove this.
-
-### Scratch Editors share the developer's Elympics login and can log it out
-- **Rule:** before launching scratch or batch-mode Editors with this package, point the scratch `ElympicsConfig` at the developer's web endpoint (a dead one is harmless too; another live backend may reject the refresh token), or make sure the stored login isn't expired. Afterwards, check whether the developer is still logged in.
-- **Reason:** the Elympics login (auth and refresh tokens) lives in machine-global EditorPrefs, so every Editor on the machine shares it. On each Editor start, `UsageStatisticsSender` (`[InitializeOnLoad]`) posts telemetry, which refreshes an expired token through `ElympicsEditorApi.EnsureLoggedInAsync`. A refresh rejected with 400, 401 or 403 clears the login in every Editor. A successful refresh rotates the refresh token. An unreachable endpoint no longer logs out.
-- **Example:** on 2026-10-15, scratch projects whose config pointed at a dead endpoint (`127.0.0.1:9`) logged "Auth token expired. Refreshing…" at every launch, and the developer's Editor was left logged out. Before a25b4159, any failed refresh logged out.
-- **Time scope:** If login state stops being machine-global, or a rejected refresh stops clearing it, remove this.
 
 ### Driving the Editor through the pipeline CLI
 - **Rule:** put `command`'s own flags (`--result-only`, `--timeout <s>`) right after `command` and before the subcommand (`unity command --result-only --timeout 300 run_tests …`); `unity --json` goes before `command`. New files only appear after `eval --code 'UnityEditor.AssetDatabase.Refresh(); return "ok";'` (then poll `recompile_status`). `run_tests --filter_type` takes `testName` (namespace/class prefix), `assembly` or `category`, not regex. PlayMode tests need `--async_tests true` and polling `test_status` (its result uses lowercase `summary`/`results`). Use `recompile` + `recompile_status`, or, when compile errors already exist (it then refuses), `CompilationPipeline.RequestScriptCompilation` via `eval` or a window minimize/restore. Keep `eval` work under ~5 s and reach internal types through reflection. For anything longer (a Project Auditor scan, a build step), have a `run_script` entry point schedule the work with `EditorApplication.delayCall`, return at once, and write its result to a file to poll. Before `build --target X`, run `switch_build_target --target X --confirm true` (poll `switch_build_target_status`). Array arguments take JSON (`--scenes '["Assets/A.unity"]'`). Always set `UNITY_PROJECT_PATH` (or `--project-path`) on every call: discovery fails with more than one Editor open, and also when Unity Hub started the Editor (`-projectpath` in lowercase), even though the server is running. Treat a test run as evidence only when its summary total is above 0. Before a PlayMode `run_tests`, make sure the compile succeeded: run `recompile` and read `console` for `error CS`, or check that `Library/ScriptAssemblies/<assembly>.dll` is newer than your edit. A `recompile_status` of `completed` without errors can be left over from an earlier compile. If `test_status` stays `running` while `EditorApplication.isPlaying` is false (check with `eval`), the run never started: read `console`, fix the errors and start it again.

@@ -25,7 +25,6 @@ Generated from `MEMORY.md`; don't edit by hand. Details, reasons, examples and t
 - **Stale host csprojs:** after adding files, regenerate them (Rider `SyncSolution` via `eval`) before mpc or `dotnet build`.
 - **Host Editor may be on the Server sub-target:** check `standaloneBuildSubtarget` before setting defines.
 - **Editor API tests need EditorApiScope:** fakes for any code that may hit the backend; real transport deadlocks blocking tests.
-- **Scratch Editors share the Elympics login:** use the developer's endpoint or a dead one, never another live backend; check the login afterwards.
 - **Pipeline CLI:** flags after `command`; `eval` ~5 s, public API; long work via `run_script`; set `UNITY_PROJECT_PATH`; check tests > 0; compile errors leave PlayMode `test_status` stuck at `running`.
 - **MPPM virtual players:** own pipeline via `UNITY_PROJECT_PATH=<host>/Library/VP/<id>`; read logs via `Application.consoleLogPath`.
 
@@ -38,7 +37,6 @@ Generated from `MEMORY.md`; don't edit by hand. Details, reasons, examples and t
 - **Ignore "LF will be replaced by CRLF":** `.gitattributes` normalizes line endings; don't check them.
 
 ## Situational (see MEMORY.md)
-- StreamingAssets upload rules
 - runInBackground PlayerSetting
 - BuildPlayer Server subtarget
 - 6.5+ re-reports scripts

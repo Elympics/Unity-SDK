@@ -25,19 +25,6 @@ namespace Elympics.Editor.UnityCli
             return value!.Trim();
         }
 
-        /// <summary>Lexical check: links and junctions aren't resolved.</summary>
-        public static string ResolveProjectPath(string path, string argumentName, bool allowExternal)
-        {
-            var root = Path.GetFullPath(GetProjectRoot()).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            var resolved = Path.GetFullPath(Path.Combine(root, path));
-            var inside = resolved.Equals(root, StringComparison.OrdinalIgnoreCase)
-                || resolved.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
-            if (!inside && !allowExternal)
-                throw ElympicsCliErrors.InvalidArgumentException($"--{argumentName} {resolved} is outside the project {root}, so its files could be anything on this machine.",
-                    $"pass a folder inside the project, or add --allow_external_path true if uploading {resolved} is intended.");
-            return resolved;
-        }
-
         public static void RequireConfirm(bool confirm, string action)
         {
             if (!confirm)
@@ -56,22 +43,12 @@ namespace Elympics.Editor.UnityCli
             return version;
         }
 
-        public static string ValidateName(string? name, string argumentName)
-        {
-            name = Require(name, argumentName);
-            if (name.Length > MaxLength)
-                throw ElympicsCliErrors.InvalidArgumentException(
-                    $"--{argumentName} '{name}' is too long: use at most {MaxLength} characters.",
-                    $"pass a shorter --{argumentName}.");
-            return name;
-        }
-
         public static string ValidateGuid(string? value, string argumentName)
         {
             value = Require(value, argumentName);
             if (!Guid.TryParse(value, out var guid))
                 throw ElympicsCliErrors.InvalidArgumentException($"--{argumentName} '{value}' is not a GUID.",
-                    "pass an ID from elympics_list_games (or elympics_list_queues for queues).");
+                    "pass a valid GUID.");
             return guid.ToString("D");
         }
 

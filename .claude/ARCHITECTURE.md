@@ -67,9 +67,7 @@ Under `Runtime/GameEngine/Libraries/`:
 - WebRTC `Other` (non-WebGL, uses `com.unity.webrtc`) and `WebGL` (browser, through `webrtc.jslib`) define classes with the **same names**. That lets `WebRtcFactory` stay free of `#if`, so keep the two implementations API-identical.
 
 ## Editor
-- `Communication/`: the backend layer. `ElympicsEditorApi` holds every request (with token refresh and `RunBlocking` for Editor quit), `IEditorApiTransport` (`EditorApiTransport.cs`) sends them, and `ElympicsApiHostPolicy` limits where the login is sent. `UsageStatistics/` sends usage events.
-- `ElympicsWebIntegration.cs`: menu and window entry points on top of `ElympicsEditorApi` (login, game lists, usage events, build and upload with a progress bar).
-- `WebGLUploader.cs`: input checks and packing for client builds and StreamingAssets bundles (no network code).
+- `Communication/`: the backend layer. `ElympicsEditorApi` makes the anonymous region lookup (`elympics_list_regions`) and `IEditorApiTransport` (`EditorApiTransport.cs`) sends it. The SDK has no developer-account features; `DeveloperAccountPrefsCleanup` deletes the old login EditorPrefs on Editor load.
 - `Config/`: `ElympicsConfig` and game config editors, the Elympics page of Project Settings (`ElympicsSettings`: games list, game config inspector, scripting defines; list edits in `GameConfigList`).
 - `UnityCli/` (`Elympics.Editor.UnityCli`): the `[CliCommand]`s. `Internal/` holds the argument, error and web helpers plus the launch record, and `PackageUpdates/` the git-based package updater.
 - Custom inspectors and drawers, some in UXML/UI Toolkit.
@@ -77,7 +75,7 @@ Under `Runtime/GameEngine/Libraries/`:
 
 ## Tests
 - **`Tests/Editor/BuildOnly`** (category `BuildOnly`): calls `BuildOnlyStripper.Process` on Cecil copies of the fixture assemblies in `Fixtures/` (the Editor never strips them), with golden-IL, byte-level, runtime-behaviour and post-build-scan tests.
-- **`Tests/Editor`:** RPC weaving validation, endpoint and file checks, the Editor API and host policy, and `UnityCli/` (the CLI commands). `EditorApiFakes` (`FakeTransport`, `FakeLoginStore`, `EditorApiScope`) fakes the backend.
+- **`Tests/Editor`:** RPC weaving validation, endpoint and file checks, the Editor API, and `UnityCli/` (the CLI commands). `EditorApiFakes` (`FakeTransport`, `EditorApiScope`) fakes the backend.
 - **`Tests/Runtime`:** runs in the editor only (all player platforms excluded).
   - Uses NUnit and NSubstitute. Runtime internals are visible to `DynamicProxyGenAssembly2` so they can be mocked.
   - Shared mocks and asserts are in `Tests/Runtime/Common/` and `Tests/Runtime/Util/`.

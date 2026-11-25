@@ -1,8 +1,6 @@
 #nullable enable
 
-using System;
 using System.Linq;
-using System.Threading.Tasks;
 using Unity.Pipeline.Commands;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
@@ -34,40 +32,6 @@ namespace Elympics.Editor.UnityCli
                 gameVersion = game.GameVersion,
             };
         });
-
-        [CliCommand("elympics_upload_server",
-            "Build the active game's Linux server and upload it as the game version set in its game config (elympics_set_config_game_version). "
-            + "Irreversible: a version name can't be uploaded again. Needs --confirm true. Takes minutes: run it with --detach.",
-            Tags = new[] { "elympics/build" })]
-        public static Task<object> UploadServer(
-            [CliArg("confirm", CliWeb.UploadConfirmDescription)] bool confirm = false,
-            [CliArg("development", "Upload a development build.")] bool development = false,
-            [CliArg("timeout_seconds", CliWeb.UploadTimeoutDescription)] int timeoutSeconds = CliWeb.DefaultUploadTimeoutSeconds) =>
-            CliRun.RunAsync(async () =>
-            {
-                CliWeb.RequirePositiveTimeout(timeoutSeconds);
-                CliArgs.RequireConfirm(confirm, "Uploading a server version");
-                RequireReadyToBuild();
-                var game = CliGames.RequireActiveGame(CliGames.RequireConfig());
-                if (!Guid.TryParse(game.GameId, out _))
-                    throw ElympicsCliErrors.InvalidArgumentException($"The active game config's GameId '{game.GameId}' is not a GUID.",
-                        "set the active game's GameId in the Elympics config to an ID from elympics_list_games.");
-                await CliWeb.EnsureLoggedInAsync(ElympicsCliErrors.UploadFailed);
-                var report = BuildTools.BuildServerLinux(development ? BuildOptions.Development : BuildOptions.None);
-                ThrowIfFailed(report);
-                return await CliWeb.RunAsync(timeoutSeconds, async ct =>
-                {
-                    try
-                    {
-                        await ElympicsWebIntegration.PackAndUploadServerUsingCurrentLoginAsync(timeoutSeconds, ct);
-                    }
-                    catch (ElympicsPackFailedException e)
-                    {
-                        throw new ElympicsCliException(ElympicsCliErrors.PackFailed, e.Message, "check that serverbuild/Engine isn't locked by another process and that the disk has space, then retry.");
-                    }
-                    return new { status = "uploaded", gameId = game.GameId, gameVersion = game.GameVersion, buildResult = report.summary.result.ToString() };
-                }, ElympicsCliErrors.UploadFailed, CliWeb.UploadTimeoutFix);
-            });
 
         private static void RequireReadyToBuild()
         {

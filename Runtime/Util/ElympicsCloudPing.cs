@@ -72,11 +72,12 @@ namespace Elympics
             return matching;
         }
 
-        // The first request pays for DNS and the TLS handshake, so it is discarded. A region that fails it is dropped
-        // without spending the timeout on the warm requests.
+        // The first request pays for DNS and the TLS handshake, so it is discarded. It is retried once, because the
+        // cold request fails more often than a warm one. A region that fails both is dropped without spending the
+        // timeout on the warm requests.
         private static async UniTask<double?> MeasureLatencyMs(string pingUrl)
         {
-            if (!await Transport.SendGet(BuildRequestUrl(pingUrl)))
+            if (!await Transport.SendGet(BuildRequestUrl(pingUrl)) && !await Transport.SendGet(BuildRequestUrl(pingUrl)))
                 return null;
 
             double? minLatencyMs = null;

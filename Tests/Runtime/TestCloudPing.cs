@@ -40,8 +40,8 @@ namespace Elympics.Tests
         [UnityTest]
         public IEnumerator ClosestRegionIsTheOneWithTheLowestLatency() => UniTask.ToCoroutine(async () =>
         {
-            _transport.Script(WarsawUrl, Ok(100), Ok(60), Ok(60), Ok(60));
-            _transport.Script(AshburnUrl, Ok(100), Ok(20), Ok(20), Ok(20));
+            _transport.Script(WarsawUrl, CreateSuccess(100), CreateSuccess(60), CreateSuccess(60), CreateSuccess(60));
+            _transport.Script(AshburnUrl, CreateSuccess(100), CreateSuccess(20), CreateSuccess(20), CreateSuccess(20));
 
             var result = await ElympicsCloudPing.ChooseClosestRegion(CreateRegions(("warsaw", WarsawUrl), ("ashburn", AshburnUrl)));
 
@@ -52,7 +52,7 @@ namespace Elympics.Tests
         [UnityTest]
         public IEnumerator RegionsWithoutPingUrlAreSkipped() => UniTask.ToCoroutine(async () =>
         {
-            _transport.Script(WarsawUrl, Ok(50), Ok(50), Ok(50), Ok(50));
+            _transport.Script(WarsawUrl, CreateSuccess(50), CreateSuccess(50), CreateSuccess(50), CreateSuccess(50));
 
             var data = await ElympicsCloudPing.GetLatencyDataForRegions(CreateRegions(("warsaw", WarsawUrl), ("tokyo", null), ("dallas", "")));
 
@@ -73,7 +73,7 @@ namespace Elympics.Tests
         [UnityTest]
         public IEnumerator ColdRequestIsDiscarded() => UniTask.ToCoroutine(async () =>
         {
-            _transport.Script(WarsawUrl, Ok(5), Ok(40), Ok(45), Ok(50));
+            _transport.Script(WarsawUrl, CreateSuccess(5), CreateSuccess(40), CreateSuccess(45), CreateSuccess(50));
 
             var data = await ElympicsCloudPing.GetLatencyDataForRegions(CreateRegions(("warsaw", WarsawUrl)));
 
@@ -84,7 +84,7 @@ namespace Elympics.Tests
         [UnityTest]
         public IEnumerator MinimumOfWarmRequestsIsTaken() => UniTask.ToCoroutine(async () =>
         {
-            _transport.Script(WarsawUrl, Ok(500), Ok(80), Ok(30), Ok(70));
+            _transport.Script(WarsawUrl, CreateSuccess(500), CreateSuccess(80), CreateSuccess(30), CreateSuccess(70));
 
             var data = await ElympicsCloudPing.GetLatencyDataForRegions(CreateRegions(("warsaw", WarsawUrl)));
 
@@ -94,7 +94,7 @@ namespace Elympics.Tests
         [UnityTest]
         public IEnumerator FailedWarmRequestsDoNotCount() => UniTask.ToCoroutine(async () =>
         {
-            _transport.Script(WarsawUrl, Ok(500), Fail(1), Ok(80), Fail(1));
+            _transport.Script(WarsawUrl, CreateSuccess(500), CreateFailure(1), CreateSuccess(80), CreateFailure(1));
 
             var data = await ElympicsCloudPing.GetLatencyDataForRegions(CreateRegions(("warsaw", WarsawUrl)));
 
@@ -104,20 +104,31 @@ namespace Elympics.Tests
         [UnityTest]
         public IEnumerator RegionFailingTheColdRequestIsDroppedWithoutWarmRequests() => UniTask.ToCoroutine(async () =>
         {
-            _transport.Script(WarsawUrl, Fail(2000));
-            _transport.Script(AshburnUrl, Ok(100), Ok(20), Ok(20), Ok(20));
+            _transport.Script(WarsawUrl, CreateFailure(2000), CreateFailure(2000));
+            _transport.Script(AshburnUrl, CreateSuccess(100), CreateSuccess(20), CreateSuccess(20), CreateSuccess(20));
 
             var data = await ElympicsCloudPing.GetLatencyDataForRegions(CreateRegions(("warsaw", WarsawUrl), ("ashburn", AshburnUrl)));
 
             CollectionAssert.AreEqual(new[] { "ashburn" }, data.Keys);
-            Assert.AreEqual(1, _transport.Requests.Count(x => x.StartsWith(WarsawUrl)));
+            Assert.AreEqual(2, _transport.Requests.Count(x => x.StartsWith(WarsawUrl)));
+        });
+
+        [UnityTest]
+        public IEnumerator RegionFailingTheColdRequestOnceIsKeptAfterRetry() => UniTask.ToCoroutine(async () =>
+        {
+            _transport.Script(WarsawUrl, CreateFailure(2000), CreateSuccess(100), CreateSuccess(60), CreateSuccess(70), CreateSuccess(80));
+
+            var data = await ElympicsCloudPing.GetLatencyDataForRegions(CreateRegions(("warsaw", WarsawUrl)));
+
+            Assert.AreEqual(60, data["warsaw"].TotalMilliseconds, 0.01);
+            Assert.AreEqual(5, _transport.Requests.Count);
         });
 
         [UnityTest]
         public IEnumerator ThrowsWhenEveryRegionFails() => UniTask.ToCoroutine(async () =>
         {
-            _transport.Script(WarsawUrl, Fail(2000));
-            _transport.Script(AshburnUrl, Fail(2000));
+            _transport.Script(WarsawUrl, CreateFailure(2000), CreateFailure(2000));
+            _transport.Script(AshburnUrl, CreateFailure(2000), CreateFailure(2000));
 
             var thrown = await CatchAsync(async () => await ElympicsCloudPing.ChooseClosestRegion(CreateRegions(("warsaw", WarsawUrl), ("ashburn", AshburnUrl))));
 
@@ -127,8 +138,8 @@ namespace Elympics.Tests
         [UnityTest]
         public IEnumerator RequestsCarryCacheBustingQuery() => UniTask.ToCoroutine(async () =>
         {
-            _transport.Script(WarsawUrl, Ok(1), Ok(1), Ok(1), Ok(1));
-            _transport.Script("https://q.test/health?a=1", Ok(1), Ok(1), Ok(1), Ok(1));
+            _transport.Script(WarsawUrl, CreateSuccess(1), CreateSuccess(1), CreateSuccess(1), CreateSuccess(1));
+            _transport.Script("https://q.test/health?a=1", CreateSuccess(1), CreateSuccess(1), CreateSuccess(1), CreateSuccess(1));
 
             _ = await ElympicsCloudPing.GetLatencyDataForRegions(CreateRegions(("warsaw", WarsawUrl), ("q", "https://q.test/health?a=1")));
 
@@ -139,7 +150,7 @@ namespace Elympics.Tests
         [UnityTest]
         public IEnumerator SameRegionListedTwiceIsPingedOnce() => UniTask.ToCoroutine(async () =>
         {
-            _transport.Script(WarsawUrl, Ok(1), Ok(1), Ok(1), Ok(1));
+            _transport.Script(WarsawUrl, CreateSuccess(1), CreateSuccess(1), CreateSuccess(1), CreateSuccess(1));
 
             var data = await ElympicsCloudPing.GetLatencyDataForRegions(CreateRegions(("warsaw", WarsawUrl), ("warsaw", WarsawUrl)));
 
@@ -156,8 +167,8 @@ namespace Elympics.Tests
             Assert.IsInstanceOf<ArgumentNullException>(await CatchAsync(async () => await ElympicsCloudPing.ChooseClosestRegion((IList<string>)null)));
         });
 
-        private static (double DurationMs, bool Success) Ok(double durationMs) => (durationMs, true);
-        private static (double DurationMs, bool Success) Fail(double durationMs) => (durationMs, false);
+        private static (double DurationMs, bool Success) CreateSuccess(double durationMs) => (durationMs, true);
+        private static (double DurationMs, bool Success) CreateFailure(double durationMs) => (durationMs, false);
 
         private static List<RegionResponseModel> CreateRegions(params (string Name, string UrlPing)[] regions) =>
             regions.Select(x => new RegionResponseModel { Name = x.Name, UrlPing = x.UrlPing }).ToList();

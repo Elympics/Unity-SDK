@@ -189,11 +189,22 @@ namespace Elympics
                 SendDataToPlayer(snapshot, player, false);
         }
 
-        internal void SendDataToPlayer(IFromServer data, ElympicsPlayer player, bool reliable)
+        internal void SendGameStartToPlayers(ElympicsGameStartMessage gameStart, List<ElympicsPlayer> players)
+        {
+            var serializedData = MessagePackSerializer.Serialize<IFromServer>(gameStart);
+            foreach (var player in players)
+                SendSerializedDataToPlayer(serializedData, player, true);
+        }
+
+        internal void SendStartDelayToPlayer(ElympicsStartDelayMessage startDelay, ElympicsPlayer player) => SendDataToPlayer(startDelay, player, true);
+
+        private void SendDataToPlayer(IFromServer data, ElympicsPlayer player, bool reliable) =>
+            SendSerializedDataToPlayer(MessagePackSerializer.Serialize(data), player, reliable);
+
+        private void SendSerializedDataToPlayer(byte[] serializedData, ElympicsPlayer player, bool reliable)
         {
             var sendData = reliable ? InGameDataForPlayerOnReliableChannelGenerated : InGameDataForPlayerOnUnreliableChannelGenerated;
             var userId = _initialMatchData.UserData[(int)player].UserId;
-            var serializedData = MessagePackSerializer.Serialize(data);
             sendData?.Invoke(serializedData, userId.ToString());
         }
 

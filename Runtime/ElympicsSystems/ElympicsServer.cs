@@ -57,6 +57,7 @@ namespace Elympics
         /// <summary>Players that got the start (delay) message since they last connected.</summary>
         private readonly HashSet<ElympicsPlayer> _gameStartSentTo = new();
         private readonly HashSet<ElympicsPlayer> _startDelaySentTo = new();
+        private readonly List<ElympicsPlayer> _gameStartRecipients = new();
         private long? _rejoinDeadlineTick;
         private bool _preStartRpcIgnored;
 
@@ -223,14 +224,17 @@ namespace Elympics
                 return;
             if (_gameStartTick is { } startTick)
             {
+                _gameStartRecipients.Clear();
                 foreach (var player in ConnectedHumans)
                     if (_gameStartSentTo.Add(player))
-                        _gameEngineAdapter.SendDataToPlayer(new ElympicsGameStartMessage { StartTick = startTick }, player, true);
+                        _gameStartRecipients.Add(player);
+                if (_gameStartRecipients.Count > 0)
+                    _gameEngineAdapter.SendGameStartToPlayers(new ElympicsGameStartMessage { StartTick = startTick }, _gameStartRecipients);
             }
             else if (FindLastNotReadyPlayer() is { } lastNotReadyPlayer && ConnectedHumans.Contains(lastNotReadyPlayer) && _startDelaySentTo.Add(lastNotReadyPlayer))
             {
                 var delayTicks = Config.GetStartDelayTicks(HumanPlayers.Count, true);
-                _gameEngineAdapter.SendDataToPlayer(new ElympicsStartDelayMessage { DelayTicks = delayTicks }, lastNotReadyPlayer, true);
+                _gameEngineAdapter.SendStartDelayToPlayer(new ElympicsStartDelayMessage { DelayTicks = delayTicks }, lastNotReadyPlayer);
             }
         }
 

@@ -45,8 +45,6 @@ namespace Elympics.Editor.Config
             var apiEndpoint = inspectorTree.Q<TextField>("api-endpoint");
             var gameServersEndpoint = inspectorTree.Q<TextField>("gs-endpoint");
 
-            inspectorTree.TrackSerializedObjectValue(serializedObject, _ => UpdateEndpoints());
-
             _ = bootSceneAsset.RegisterValueChangedCallback(evt =>
             {
                 var asset = evt.newValue as SceneAsset;

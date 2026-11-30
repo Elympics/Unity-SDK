@@ -177,7 +177,6 @@ namespace Elympics.Editor.Tests
         {
             SetPreference(ElympicsEnvironment.Staging);
 
-            Assert.That(ElympicsEndpoints.AvailableRegionsUrl, Is.EqualTo("https://api-server.stg.elympics.ai/Regions/unity-format"));
             Assert.That(ElympicsEndpoints.GetGameAvailableRegionsUrl("game-id"), Does.StartWith("https://api-server.stg.elympics.ai/").And.Contain("game-id"));
         }
 

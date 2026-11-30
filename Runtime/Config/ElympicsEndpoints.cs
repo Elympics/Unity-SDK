@@ -29,14 +29,12 @@ namespace Elympics
             api: "https://api.elympics.ai",
             lobby: "https://lobby.elympics.ai",
             gameServers: "https://gs.elympics.ai",
-            healthCheckRegion: "warsaw",
             platform: "https://api-demo.joyflick.com/api");
 
         public static readonly ElympicsEndpoints Staging = new(
             api: "https://api-server.stg.elympics.ai",
             lobby: "https://lobby.stg.elympics.ai",
             gameServers: "https://gs.stg.elympics.ai",
-            healthCheckRegion: "stg",
             platform: "https://joyflick-demo-backend.stg.elympics.ai/api");
 
         public string ApiUrl { get; }
@@ -47,16 +45,12 @@ namespace Elympics
 
         public string PlatformUrl { get; }
 
-        /// <summary>Region whose game-servers host answers <c>/health</c>, or null to check the <see cref="GameServersUrl"/> host itself.</summary>
-        public string? HealthCheckRegion { get; }
-
-        public ElympicsEndpoints(string api, string lobby, string gameServers, string? healthCheckRegion, string platform = "")
+        public ElympicsEndpoints(string api, string lobby, string gameServers, string platform = "")
         {
             ApiUrl = api;
             LobbyUrl = lobby;
             GameServersUrl = gameServers;
             PlatformUrl = platform;
-            HealthCheckRegion = healthCheckRegion;
         }
 
         /// <returns>The endpoints of a preset environment, or null for <see cref="ElympicsEnvironment.Custom"/>.</returns>
@@ -108,7 +102,6 @@ namespace Elympics
             ?? ApplicationParameters.Parameters.PlatformEndpoint.GetValue()?.GetAbsoluteOrRelativeString()
             ?? GetPreferred(CustomPlatformPreferenceKey, static endpoints => endpoints.PlatformUrl);
 
-        internal static string AvailableRegionsUrl => Api.AppendPathSegments(ElympicsApiModels.ApiModels.Regions.Routes.AllRegionsRouteUnityFormat).ToString();
 
         internal static string GetGameAvailableRegionsUrl(string gameId) =>
             Api.AppendPathSegments(string.Format(ElympicsApiModels.ApiModels.Regions.Routes.RegionForGameIdRoute, gameId)).ToString();

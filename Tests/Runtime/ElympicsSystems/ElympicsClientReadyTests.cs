@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Reflection;
 using System.Threading;
 using Elympics.Communication.Models.Public;
@@ -22,6 +23,8 @@ namespace Elympics.Tests
         private const long Tick = 40;
 
         private GameObject _clientObject;
+        private GameObject _handlerObject;
+        private RecordingGameStartHandler _handler;
         private ElympicsClient _client;
         private FakeMatchClient _matchClient;
 
@@ -29,6 +32,9 @@ namespace Elympics.Tests
         public void SetUp()
         {
             ElympicsWorld.Current = new ElympicsWorld(MaxPlayers);
+            _handlerObject = new GameObject("Handlers", typeof(ElympicsBehaviour));
+            _handlerObject.GetComponent<ElympicsBehaviour>().NetworkId = 0;
+            _handler = _handlerObject.AddComponent<RecordingGameStartHandler>();
             _clientObject = new GameObject("Elympics Client", typeof(ElympicsClient), typeof(ElympicsBehavioursManager), typeof(ElympicsFactory));
             _client = _clientObject.GetComponent<ElympicsClient>();
             var behavioursManager = _clientObject.GetComponent<ElympicsBehavioursManager>();
@@ -41,7 +47,11 @@ namespace Elympics.Tests
         }
 
         [TearDown]
-        public void TearDown() => Object.DestroyImmediate(_clientObject);
+        public void TearDown()
+        {
+            Object.DestroyImmediate(_clientObject);
+            Object.DestroyImmediate(_handlerObject);
+        }
 
         [Test]
         public void ReadyIsNotSentUntilMarkReadyIsCalled()
@@ -51,9 +61,10 @@ namespace Elympics.Tests
             Assert.That(_matchClient.SendReadyCalls, Is.EqualTo(0));
         }
 
-        [Test]
-        public void ReadyIsSentOnceAfterMarkReadyWithTheGivenTick()
+        [UnityTest]
+        public IEnumerator ReadyIsSentOnceAfterMarkReadyWithTheGivenTick()
         {
+            yield return ReceiveStartDelay(3);
             _client.MarkReady();
 
             _client.SendReadyIfPending(Tick);
@@ -139,6 +150,57 @@ namespace Elympics.Tests
         }
 
         [UnityTest]
+        public IEnumerator StartDifferentFromThePredictionCallsOnGameStartMovedOnce()
+        {
+            yield return ReceiveStartDelay(3);
+            _client.MarkReady();
+            _client.SendReadyIfPending(Tick);
+
+            yield return ReceiveGameStart(Tick + 5);
+            yield return ReceiveGameStart(Tick + 5);
+
+            Assert.That(_handler.Moves, Is.EqualTo(new[] { (Tick + 3, Tick + 5) }));
+            Assert.That(_client.GameStartTick, Is.EqualTo(Tick + 5));
+        }
+
+        [UnityTest]
+        public IEnumerator StartEqualToThePredictionDoesNotCallOnGameStartMoved()
+        {
+            yield return ReceiveStartDelay(3);
+            _client.MarkReady();
+            _client.SendReadyIfPending(Tick);
+
+            yield return ReceiveGameStart(Tick + 3);
+
+            Assert.That(_handler.Moves, Is.Empty);
+            Assert.That(_client.GameStartTick, Is.EqualTo(Tick + 3));
+        }
+
+        [UnityTest]
+        public IEnumerator StartWithoutAPredictionDoesNotCallOnGameStartMoved()
+        {
+            yield return ReceiveGameStart(Tick + 5);
+
+            Assert.That(_handler.Moves, Is.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator StartResentAfterReconnectDoesNotCallOnGameStartMovedAgain()
+        {
+            yield return ReceiveStartDelay(3);
+            _client.MarkReady();
+            _client.SendReadyIfPending(Tick);
+            yield return ReceiveGameStart(Tick + 5);
+
+            ResetClientForReconnect();
+            _client.SendReadyIfPending(Tick + 20);
+            yield return ReceiveGameStart(Tick + 5);
+
+            Assert.That(_handler.Moves, Has.Count.EqualTo(1));
+            Assert.That(_client.GameStartTick, Is.EqualTo(Tick + 5));
+        }
+
+        [UnityTest]
         public IEnumerator ReconnectClearsThePredictionButKeepsTheStartDelayForTheResend()
         {
             yield return ReceiveStartDelay(3);
@@ -192,6 +254,13 @@ namespace Elympics.Tests
         {
             _matchClient.RaiseGameStart(new ElympicsGameStartMessage { StartTick = startTick });
             yield return null;
+        }
+
+        private class RecordingGameStartHandler : MonoBehaviour, IGameStartHandler
+        {
+            public List<(long Predicted, long Actual)> Moves { get; } = new();
+            public void OnGameStarted(long startTick) { }
+            public void OnGameStartMoved(long predictedStartTick, long actualStartTick) => Moves.Add((predictedStartTick, actualStartTick));
         }
 
         private class FakeMatchClient : IMatchClient

@@ -422,6 +422,12 @@ namespace Elympics
                 elympicsBehaviour.OnGameStarted(startTick);
         }
 
+        internal void OnGameStartMoved(long predictedStartTick, long actualStartTick)
+        {
+            foreach (var (_, elympicsBehaviour) in _elympicsBehaviours.Behaviours)
+                elympicsBehaviour.OnGameStartMoved(predictedStartTick, actualStartTick);
+        }
+
         internal void OnAuthenticatedFailed(string errorMessage)
         {
             foreach (var (_, elympicsBehaviour) in _elympicsBehaviours.Behaviours)

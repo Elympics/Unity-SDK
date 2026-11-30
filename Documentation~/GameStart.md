@@ -56,7 +56,9 @@ predicts the start itself, so with the default delay a single-player game starts
   current tick instead. The server sends the start to every player in a reliable message, and the client then corrects its prediction like any other: `IGameStartHandler.OnGameStarted` may
   have run a few ticks early, and the server ignores player-to-server RPCs sent before the actual start. If the game
   sends such RPCs right at the start, set a delay of a few ticks: the client then learns about the moved start before
-  it reaches the predicted one.
+  it reaches the predicted one. To react to the move, implement `IGameStartHandler.OnGameStartMoved(long
+  predictedStartTick, long actualStartTick)`. It's optional and runs once on the client, after
+  `IElympics.GameStartTick` has become the server's value.
 - Player-to-server RPCs sent from the predicted start on can reach the server before the ready message is processed.
   The server holds them until it schedules the start.
 - In local modes, the game starts the delay after `MarkReady()`, without the minimum.

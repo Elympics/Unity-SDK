@@ -15,5 +15,15 @@ namespace Elympics
         /// </remarks>
         /// <param name="startTick">The tick the game started at.</param>
         void OnGameStarted(long startTick);
+
+        /// <summary>
+        /// Called on a client, once, when the server's start differs from the one the client predicted (see <see cref="IElympics.MarkReady"/>).
+        /// <see cref="IElympics.GameStartTick"/> is already the server's value then, and <see cref="OnGameStarted"/> may have run at the predicted tick.
+        /// </summary>
+        /// <remarks>Optional: the default does nothing.</remarks>
+        /// <param name="predictedStartTick">The tick this client predicted.</param>
+        /// <param name="actualStartTick">The tick the server scheduled.</param>
+        void OnGameStartMoved(long predictedStartTick, long actualStartTick)
+        { }
     }
 }

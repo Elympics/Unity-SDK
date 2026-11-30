@@ -263,7 +263,18 @@ namespace Elympics
         }
 
         /// <remarks>Raised on the network thread. Handled on the main thread, in order, even before the client starts.</remarks>
-        private void OnGameStartReceived(ElympicsGameStartMessage message) => Enqueue(() => _serverGameStartTick = message.StartTick);
+        private void OnGameStartReceived(ElympicsGameStartMessage message) => Enqueue(() => ApplyServerGameStart(message.StartTick));
+
+        /// <remarks>Only the first message can move a prediction: later ones are resends after a reconnect.</remarks>
+        private void ApplyServerGameStart(long startTick)
+        {
+            var predictedStartTick = _serverGameStartTick is null ? _predictedGameStartTick : null;
+            _serverGameStartTick = startTick;
+            if (predictedStartTick is not { } predicted || predicted == startTick)
+                return;
+            _logger.WithMethodName().LogInfo($"The server moved the game start from the predicted tick {predicted} to {startTick}.");
+            ElympicsBehavioursManager.OnGameStartMoved(predicted, startTick);
+        }
 
         private void OnStartDelayReceived(ElympicsStartDelayMessage message) => Enqueue(() => _startDelayTicks = message.DelayTicks);
 

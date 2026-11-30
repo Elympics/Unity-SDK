@@ -25,15 +25,15 @@ namespace Elympics
         public readonly ValueParameter<ushort> HalfRemotePort = new("ELYMPICS_HALF_REMOTE_PORT", "port", "half-remote-port");
 
         public readonly Parameter<Uri> ApiEndpoint = new("ELYMPICS_API", "elympicsApi", "elympics-api",
-            parse: ParseUri);
+            parse: ParseUri, checkValue: CreateEndpointCheck("elympicsApi"));
         public readonly Parameter<Uri> PlatformEndpoint = new("ELYMPICS_PLATFORM", "elympicsPlatform", "elympics-platform",
-            parse: ParseUri);
+            parse: ParseUri, checkValue: CreateEndpointCheck("elympicsPlatform"));
         public readonly Parameter<string> GuestSlot = new("ELYMPICS_GUEST_SLOT", "elympicsGuestSlot", "elympics-guest-slot");
         public readonly Parameter<Uri> GameServersEndpoint = new("ELYMPICS_GS", "elympicsGs", "elympics-gs",
-            parse: ParseUri);
+            parse: ParseUri, checkValue: CreateEndpointCheck("elympicsGs"));
 
         public readonly Parameter<Uri> LobbyEndpoint = new("ELYMPICS_LOBBY", "elympicsLobby", "elympics-lobby",
-            parse: ParseUri);
+            parse: ParseUri, checkValue: CreateEndpointCheck("elympicsLobby"));
 
         public readonly ValueParameter<bool> ShouldUseWebRtc = new("ELYMPICS_USE_WEBRTC", "elympicsUseWebrtc", "elympics-use-webrtc",
             parse: ParseBoolFlag);
@@ -132,6 +132,9 @@ namespace Elympics
         }
 
         private static Uri ParseUri(string rawValue) => new UriBuilder(rawValue).Uri;
+
+        private static Func<Uri, ValueSource, string> CreateEndpointCheck(string queryKey) =>
+            (uri, source) => EndpointHostPolicy.CheckEndpoint(uri, source, queryKey);
 
         /// <param name="playModeArgs">Named arguments of a Multiplayer Play Mode virtual player (see <see cref="PlayModeArguments"/>). They beat environment variables
         /// and URL queries and lose to <paramref name="args"/>. They do not count for positional arguments.</param>

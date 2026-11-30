@@ -3,7 +3,10 @@ using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Linq;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace Elympics.Tests.Parameters
 {
@@ -53,6 +56,51 @@ namespace Elympics.Tests.Parameters
             Assert.IsTrue(ApplicationParameters.Parameters.Initialize(envVariables, Array.Empty<string>(), new NameValueCollection(), new NameValueCollection()));
 
             Assert.That(ApplicationParameters.Parameters.LobbyEndpoint.GetValue(), Is.EqualTo(new Uri("https://lobby.example/v2/lobby")));
+        }
+
+        [Test]
+        public void EndpointFromUrlQueryIsAcceptedForElympicsHosts()
+        {
+            var urlQuery = new NameValueCollection { { "elympicsLobby", "https://lobby.stg.elympics.ai" } };
+
+            Assert.IsTrue(ApplicationParameters.Parameters.Initialize(new Dictionary<string, string>(), Array.Empty<string>(), urlQuery, new NameValueCollection()));
+
+            Assert.That(ApplicationParameters.Parameters.LobbyEndpoint.GetValue(), Is.EqualTo(new Uri("https://lobby.stg.elympics.ai")));
+        }
+
+        [TestCase("https://evil.example")]
+        [TestCase("http://lobby.elympics.ai")]
+        [TestCase("https://elympics.ai.evil.com")]
+        [TestCase("https://x@evil.com")]
+        public void EndpointFromUrlQueryIsRejectedForOtherHosts(string value)
+        {
+            var urlQuery = new NameValueCollection { { "elympicsLobby", value } };
+
+            LogAssert.Expect(LogType.Exception, new Regex("Error parsing the value of application parameter"));
+
+            Assert.IsFalse(ApplicationParameters.Parameters.Initialize(new Dictionary<string, string>(), Array.Empty<string>(), urlQuery, new NameValueCollection()));
+        }
+
+        [Test]
+        public void EndpointFromElympicsUrlQueryIsRejectedForOtherHosts()
+        {
+            var elympicsUrlQuery = new NameValueCollection { { "elympicsApi", "https://evil.example" } };
+
+            LogAssert.Expect(LogType.Exception, new Regex("Error parsing the value of application parameter"));
+
+            Assert.IsFalse(ApplicationParameters.Parameters.Initialize(new Dictionary<string, string>(), Array.Empty<string>(), new NameValueCollection(), elympicsUrlQuery));
+        }
+
+        [TestCase("https://evil.example")]
+        [TestCase("http://localhost:8080")]
+        public void EndpointFromEnvironmentVariableOrCommandLineIsNotRestricted(string value)
+        {
+            var envVariables = new Dictionary<string, string> { { "ELYMPICS_LOBBY", value } };
+            Assert.IsTrue(ApplicationParameters.Parameters.Initialize(envVariables, Array.Empty<string>(), new NameValueCollection(), new NameValueCollection()));
+            Assert.That(ApplicationParameters.Parameters.LobbyEndpoint.GetValue(), Is.EqualTo(new Uri(value)));
+
+            Assert.IsTrue(ApplicationParameters.Parameters.Initialize(new Dictionary<string, string>(), new[] { "--elympics-lobby=" + value }, new NameValueCollection(), new NameValueCollection()));
+            Assert.That(ApplicationParameters.Parameters.LobbyEndpoint.GetValue(), Is.EqualTo(new Uri(value)));
         }
 
         public record OnlineModeTestCase(string[] EnvKeys, bool ShouldBeServer);

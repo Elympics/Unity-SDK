@@ -47,7 +47,7 @@ namespace Elympics
         public const string LasVegas = "lasvegas";
 
         public static async UniTask<List<string>> GetAvailableRegions() =>
-            (await GetAvailableRegionModels()).Select(x => x.Name).ToList();
+            (await GetAvailableRegionModels() ?? throw new ElympicsException("Could not retrieve the available regions.")).Select(x => x.Name).ToList();
 
         /// <returns>Null when the request failed.</returns>
         internal static async UniTask<List<RegionResponseModel>> GetAvailableRegionModels()

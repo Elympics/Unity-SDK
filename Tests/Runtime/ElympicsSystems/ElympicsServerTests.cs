@@ -240,6 +240,21 @@ namespace Elympics.Tests
             Assert.That(_sentMessages.ConvertAll(sent => $"{sent.Player}:{sent.Message.GetType().Name}"), Is.EqualTo(new[] { "1:ElympicsStartDelayMessage", "1:ElympicsStartDelayMessage" }));
         }
 
+        [UnityTest]
+        public IEnumerator StartDelayIsSentAgainWhenTheLastNotReadyPlayerRejoinsWithoutAReportedDisconnect()
+        {
+            SetHumanPlayers(0, 1);
+            Connect(0, 1);
+            AttachRecordingAdapter();
+            MarkPlayerReady(0);
+            _server.RunTick();
+
+            yield return ConnectThroughTheCallback(1);
+            _server.RunTick();
+
+            Assert.That(_sentMessages.ConvertAll(sent => $"{sent.Player}:{sent.Message.GetType().Name}"), Is.EqualTo(new[] { "1:ElympicsStartDelayMessage", "1:ElympicsStartDelayMessage" }));
+        }
+
         [Test]
         public void StartDelayIsNotSentToADisconnectedPlayerUntilItConnects()
         {

@@ -25,8 +25,9 @@ namespace Elympics
         {
             if (source != ValueSource.UrlQuery || IsTrusted(uri, trustedDomains))
                 return null;
-            return $"{uri.Scheme}://{uri.Host} given in the URL query as {queryKey} isn't an https Elympics host ({string.Join(", ", trustedDomains.Select(domain => "*." + domain))}), so a URL query can't set it. "
-                + "Fix: use an https Elympics host, or set it with an environment variable or command-line argument.";
+            var hosts = string.Join(", ", trustedDomains.Select(domain => "*." + domain));
+            return $"{uri.Scheme}://{uri.Host} given in the URL query as {queryKey} isn't an https host under {hosts}, so a URL query can't set it. "
+                + $"Fix: use an https host under {hosts}, or set it with an environment variable or command-line argument.";
         }
     }
 }

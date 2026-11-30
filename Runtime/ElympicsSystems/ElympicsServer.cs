@@ -334,7 +334,7 @@ namespace Elympics
             _lastReadyTick = tick;
             _logger.LogInfo(tick.HasValue
                 ? $"Player {player} is ready (tick {tick})."
-                : $"Player {player} is ready (no tick: its client doesn't predict the game start, or hadn't received the start delay yet).");
+                : $"Player {player} is ready (no tick: its client doesn't predict the game start, hadn't received the start delay yet, or resent it after a reconnect).");
         }
 
         private void OnPlayerConnected(ElympicsPlayer player) => Enqueue(() =>
@@ -343,6 +343,9 @@ namespace Elympics
             if (!HumanPlayers.Contains(player))
                 return;
             _ = ConnectedHumans.Add(player);
+            // A rejoin can replace a connection whose disconnect is never reported, so a new connection gets the start messages again.
+            _ = _gameStartSentTo.Remove(player);
+            _ = _startDelaySentTo.Remove(player);
             FirstHumanConnectedUtc ??= DateTime.UtcNow;
         });
 

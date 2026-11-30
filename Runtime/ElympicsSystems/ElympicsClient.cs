@@ -76,6 +76,8 @@ namespace Elympics
             NotRequested,
             Pending,
             Sent,
+            /// <summary>Sent before a reconnect. The server may already have it, so it's resent without a tick.</summary>
+            Resend,
         }
 
         private ReadyState _readyState;
@@ -315,7 +317,7 @@ namespace Elympics
             _replayedCount = 0;
             _serverWorldState.ResetToEmpty();
             if (_readyState == ReadyState.Sent)
-                _readyState = ReadyState.Pending;
+                _readyState = ReadyState.Resend;
             _predictedGameStartTick = null;
             _currentTicksWithoutPrediction = 0;
             _previousTick = 0;
@@ -481,7 +483,7 @@ namespace Elympics
 
         public override long? GameStartTick => _serverGameStartTick ?? _predictedGameStartTick;
 
-        /// <remarks>Sent reliably on the next predicted tick, and again after each reconnect.</remarks>
+        /// <remarks>Sent reliably on the next predicted tick, and again (without a tick) after each reconnect.</remarks>
         public override void MarkReady()
         {
             if ((int)Player >= 0 && _readyState == ReadyState.NotRequested)
@@ -490,19 +492,26 @@ namespace Elympics
 
         /// <summary>
         /// Sends the ready message with <paramref name="tick"/>, the tick being predicted, and predicts the start from it.
-        /// With no tick if this client's reconciliation is set to Never or it hasn't received the start delay from the server yet.
+        /// With no tick if this client's reconciliation is set to Never, it hasn't received the start delay from the server yet,
+        /// or it's a resend after a reconnect (a prediction from a later tick could start the game before the server does).
         /// </summary>
         internal void SendReadyIfPending(long tick)
         {
-            if (_readyState != ReadyState.Pending)
-                return;
-            if (Config.IsGameStartPredictable && _startDelayTicks is { } startDelay)
+            switch (_readyState)
             {
-                _matchClient.SendReady(tick);
-                _predictedGameStartTick = tick + startDelay;
+                case ReadyState.Pending when Config.IsGameStartPredictable && _startDelayTicks is { } startDelay:
+                    _matchClient.SendReady(tick);
+                    _predictedGameStartTick = tick + startDelay;
+                    break;
+                case ReadyState.Pending:
+                case ReadyState.Resend:
+                    _matchClient.SendReady(null);
+                    break;
+                case ReadyState.NotRequested:
+                case ReadyState.Sent:
+                default:
+                    return;
             }
-            else
-                _matchClient.SendReady(null);
             _readyState = ReadyState.Sent;
         }
 

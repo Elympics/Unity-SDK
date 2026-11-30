@@ -201,7 +201,7 @@ namespace Elympics.Tests
         }
 
         [UnityTest]
-        public IEnumerator ReconnectClearsThePredictionButKeepsTheStartDelayForTheResend()
+        public IEnumerator ReadyResentAfterAReconnectHasNoTickAndDoesNotPredict()
         {
             yield return ReceiveStartDelay(3);
             _client.MarkReady();
@@ -213,6 +213,20 @@ namespace Elympics.Tests
             _client.SendReadyIfPending(Tick + 20);
 
             Assert.That(_matchClient.SendReadyCalls, Is.EqualTo(2));
+            Assert.That(_matchClient.LastReadyTick, Is.Null);
+            Assert.That(_client.GameStartTick, Is.Null);
+        }
+
+        [UnityTest]
+        public IEnumerator ReconnectBeforeTheReadyIsSentKeepsTheStartDelay()
+        {
+            yield return ReceiveStartDelay(3);
+            _client.MarkReady();
+
+            ResetClientForReconnect();
+            _client.SendReadyIfPending(Tick + 20);
+
+            Assert.That(_matchClient.SendReadyCalls, Is.EqualTo(1));
             Assert.That(_matchClient.LastReadyTick, Is.EqualTo(Tick + 20));
             Assert.That(_client.GameStartTick, Is.EqualTo(Tick + 23));
         }

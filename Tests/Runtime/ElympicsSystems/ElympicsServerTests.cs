@@ -237,8 +237,7 @@ namespace Elympics.Tests
             Connect(1);
             _server.RunTick();
 
-            Assert.That(_sentMessages, Has.Count.EqualTo(2));
-            Assert.That(_sentMessages.TrueForAll(sent => sent.Player == 1 && sent.Message is ElympicsStartDelayMessage));
+            Assert.That(_sentMessages.ConvertAll(sent => $"{sent.Player}:{sent.Message.GetType().Name}"), Is.EqualTo(new[] { "1:ElympicsStartDelayMessage", "1:ElympicsStartDelayMessage" }));
         }
 
         [Test]
@@ -327,6 +326,25 @@ namespace Elympics.Tests
 
             yield return DisconnectThroughTheCallback(1);
             Connect(1);
+            _server.RunTick();
+
+            Assert.That(_sentMessages, Has.Count.EqualTo(1));
+            Assert.That(_sentMessages[0].Player, Is.EqualTo(1));
+            Assert.That(((ElympicsGameStartMessage)_sentMessages[0].Message).StartTick, Is.EqualTo(_server.GameStartTick));
+        }
+
+        [UnityTest]
+        public IEnumerator StartIsSentAgainToAPlayerThatRejoinsWithoutAReportedDisconnect()
+        {
+            SetHumanPlayers(0, 1);
+            Connect(0, 1);
+            AttachRecordingAdapter();
+            MarkPlayerReady(0);
+            MarkPlayerReady(1);
+            RunTicks(2);
+            _sentMessages.Clear();
+
+            yield return ConnectThroughTheCallback(1);
             _server.RunTick();
 
             Assert.That(_sentMessages, Has.Count.EqualTo(1));
@@ -645,7 +663,13 @@ namespace Elympics.Tests
             typeof(ElympicsServer).GetField("_gameEngineAdapter", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(_server, adapter);
         }
 
-        /// <summary>The callback hands its work to the main thread, so it lands a frame later.</summary>
+        // The connection callbacks hand their work to the main thread, so it lands a frame later.
+        private IEnumerator ConnectThroughTheCallback(int playerIndex)
+        {
+            _ = typeof(ElympicsServer).GetMethod("OnPlayerConnected", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(_server, new object[] { ElympicsPlayer.FromIndex(playerIndex) });
+            yield return null;
+        }
+
         private IEnumerator DisconnectThroughTheCallback(int playerIndex)
         {
             _ = typeof(ElympicsServer).GetMethod("OnPlayerDisconnected", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(_server, new object[] { ElympicsPlayer.FromIndex(playerIndex) });
@@ -710,6 +734,9 @@ namespace Elympics.Tests
 
         private class TickableElympicsServer : ElympicsServer
         {
+            // Frames pass in [UnityTest]s; a frame-driven tick before the test sets the players up would schedule the start.
+            protected override bool ShouldDoElympicsUpdate() => false;
+
             public void MarkInitialized()
             {
                 CreateScore(MaxPlayers);

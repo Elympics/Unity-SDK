@@ -232,7 +232,7 @@ namespace Elympics.Tests
         }
 
         [UnityTest]
-        public IEnumerator ReconnectAfterThePredictedStartKeepsTheGameStartedAndReportsTheMove()
+        public IEnumerator ReconnectAfterThePredictedStartKeepsThePredictionAndReportsTheMove()
         {
             yield return ReceiveStartDelay(3);
             _client.MarkReady();

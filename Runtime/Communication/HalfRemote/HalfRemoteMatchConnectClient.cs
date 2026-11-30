@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Net;
-using System.Net.Sockets;
 using System.Threading;
 using Elympics.Communication.Models;
 using Elympics.Communication.Models.Public;
@@ -11,7 +10,6 @@ using Elympics.GameEngine.Libraries.WebRtc;
 using MatchTcpClients.Synchronizer;
 using MatchTcpLibrary;
 using MatchTcpLibrary.TransportLayer.Interfaces;
-using Proto.ProtoClient.NetworkClient;
 using UnityConnectors.HalfRemote;
 using UnityEngine;
 using WebRtcWrapper;
@@ -22,7 +20,6 @@ namespace Elympics
     {
         private const int ConnectMaxRetries = 50;
         private const int WaitTimeToRetryConnectInSeconds = 1;
-        private static readonly TimeSpan ServerReachingTimeout = TimeSpan.FromSeconds(1);
         private static readonly TimeSpan ChannelsOpeningTimeout = TimeSpan.FromSeconds(10);
 
         public event Action<TimeSynchronizationData> ConnectedWithSynchronizationData;
@@ -43,15 +40,13 @@ namespace Elympics
         private readonly Guid _userId;
         private readonly MatchInitialData _halfRemoteMatchInitialData;
         private readonly List<PlayerInitialData> _players;
-        private readonly bool _useWeb;
         private readonly ClientConnectionSettings _connectionConfig;
         private readonly HttpSignalingClient _signalingClient;
 
-        private TcpClient _tcpClient;
         private IWebRtcClient _webRtcClient;
 
-        /// <param name="serverEndPoint">The server's TCP endpoint, or its signaling endpoint if <paramref name="useWeb"/>.</param>
-        public HalfRemoteMatchConnectClient(HalfRemoteMatchClientAdapter halfRemoteMatchClientAdapter, ElympicsGameConfig gameConfig, IPEndPoint serverEndPoint, bool useWeb,
+        /// <param name="serverEndPoint">The server's signaling endpoint.</param>
+        public HalfRemoteMatchConnectClient(HalfRemoteMatchClientAdapter halfRemoteMatchClientAdapter, ElympicsGameConfig gameConfig, IPEndPoint serverEndPoint,
             Guid userId, MatchInitialData halfRemoteMatchInitialData)
         {
             _halfRemoteMatchClientAdapter = halfRemoteMatchClientAdapter;
@@ -59,13 +54,9 @@ namespace Elympics
             _port = serverEndPoint.Port;
             _userId = userId;
             _halfRemoteMatchInitialData = halfRemoteMatchInitialData;
-            _useWeb = useWeb;
             _connectionConfig = gameConfig.ConnectionConfig;
-            if (_useWeb)
-            {
-                var baseUri = new Uri($"http://{_ip}:{_port}");
-                _signalingClient = new HttpSignalingClient(new Uri(baseUri, "/v2"), Guid.Empty, _connectionConfig.GameServerClientConfig);
-            }
+            var baseUri = new Uri($"http://{_ip}:{_port}");
+            _signalingClient = new HttpSignalingClient(new Uri(baseUri, "/v2"), Guid.Empty, _connectionConfig.GameServerClientConfig);
 
             halfRemoteMatchClientAdapter.MatchEnded += OnMatchEnded;
             halfRemoteMatchClientAdapter.Disconnected += OnDisconnected;
@@ -85,12 +76,7 @@ namespace Elympics
 
         public async UniTask ConnectAndJoinAsPlayerAsync(CancellationToken ct)
         {
-#if UNITY_WEBGL && !UNITY_EDITOR
-            // WebGL players can't open sockets, so they don't link the TCP path.
             var client = await ConnectWebAsync(ct);
-#else
-            var client = _useWeb ? await ConnectWebAsync(ct) : await ConnectTcpAsync(ct);
-#endif
 
             _halfRemoteMatchClientAdapter.SetupClientCallbacks(_userId.ToString(), client);
 
@@ -100,44 +86,6 @@ namespace Elympics
             MatchJoinedWithMatchInitData?.Invoke(_halfRemoteMatchInitialData);
 
             _halfRemoteMatchClientAdapter.StartSynchronization(ct).Forget();
-        }
-
-        private async UniTask<HalfRemoteMatchClient> ConnectTcpAsync(CancellationToken ct)
-        {
-            Exception lastError = null;
-            for (var i = 0; i < ConnectMaxRetries; i++)
-            {
-                if (!Application.isPlaying || ct.IsCancellationRequested)
-                    throw new OperationCanceledException(ct);
-
-                if (i > 0)
-                {
-                    await UniTask.Delay(TimeSpan.FromSeconds(WaitTimeToRetryConnectInSeconds), DelayType.Realtime, cancellationToken: ct);
-                    ElympicsLogger.LogInfo($"Retrying...\nConnecting to TCP server {_ip}:{_port}...");
-                }
-
-                var tcpClient = new TcpClient();
-                try
-                {
-                    await tcpClient.ConnectAsync(_ip, _port).AsUniTask().WithTimeout(ServerReachingTimeout, ct);
-                    ElympicsLogger.LogInfo($"TCP client successfully connected to {_ip}:{_port}");
-                    _tcpClient = tcpClient;
-                    return new HalfRemoteMatchClient(_userId.ToString(), new ProtoNetworkStreamClient(tcpClient.GetStream()));
-                }
-                catch (OperationCanceledException)
-                {
-                    tcpClient.Dispose();
-                    throw;
-                }
-                catch (Exception e)
-                {
-                    lastError = e;
-                    ElympicsLogger.LogWarning($"TCP attempt {i + 1}/{ConnectMaxRetries} to {_ip}:{_port} failed: {e.GetType().Name}: {e.Message}");
-                }
-                tcpClient.Dispose();
-            }
-
-            throw new ElympicsException($"Failed to connect to TCP server {_ip}:{_port} after {ConnectMaxRetries} retries.", lastError);
         }
 
         private async UniTask<HalfRemoteMatchClient> ConnectWebAsync(CancellationToken ct)
@@ -230,7 +178,6 @@ namespace Elympics
         public void Disconnect()
         {
             _halfRemoteMatchClientAdapter.PlayerDisconnected();
-            _tcpClient?.Dispose();
             _webRtcClient?.Dispose();
             ElympicsLogger.LogInfo("Disconnected by client!");
             DisconnectedByClient?.Invoke();

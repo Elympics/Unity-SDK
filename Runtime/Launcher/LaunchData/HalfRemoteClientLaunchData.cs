@@ -15,8 +15,6 @@ namespace Elympics
     {
         /// <summary><c>ip:port</c> of the server. Null means <see cref="ElympicsGameConfig.IpForHalfRemoteMode"/> and <see cref="ElympicsGameConfig.PortForHalfRemoteMode"/>.</summary>
         public string? ServerAddress { get; }
-        /// <summary>Null means <see cref="ElympicsGameConfig.UseWeb"/> decides.</summary>
-        public bool? UseTcpUdpInsteadOfWebRtc { get; }
         /// <summary>Index into <see cref="ElympicsGameConfig.TestPlayers"/>. Null means <see cref="ElympicsGameConfig.PlayerIndexForHalfRemoteMode"/>.</summary>
         public int? PlayerIndex { get; }
         /// <summary>Null means the region of <see cref="ElympicsGameConfig.TestMatchData"/>.</summary>
@@ -33,12 +31,11 @@ namespace Elympics
         /// </summary>
         public IReadOnlyDictionary<string, string>? CustomMatchmakingData { get; }
 
-        public HalfRemoteClientLaunchData(string? serverAddress = null, bool? useTcpUdpInsteadOfWebRtc = null, int? playerIndex = null,
+        public HalfRemoteClientLaunchData(string? serverAddress = null, int? playerIndex = null,
             string? regionName = null, string? queueName = null, IEnumerable<byte>? gameEngineData = null, IEnumerable<float>? matchmakerData = null,
             IReadOnlyDictionary<string, string>? customMatchmakingData = null)
         {
             ServerAddress = serverAddress;
-            UseTcpUdpInsteadOfWebRtc = useTcpUdpInsteadOfWebRtc;
             PlayerIndex = playerIndex;
             RegionName = regionName;
             QueueName = queueName;
@@ -53,8 +50,6 @@ namespace Elympics
         {
             if (!platform.HasHalfRemoteClient)
                 return Fail(ElympicsLaunchErrorCode.UnsupportedMode, $"{ModeName} is not supported: {ElympicsLaunchPlatform.NoHalfRemoteClientMessage}.", out failure);
-            if (UseTcpUdpInsteadOfWebRtc == true && !platform.CanUseTcpUdp)
-                return Fail(ElympicsLaunchErrorCode.UnsupportedMode, ElympicsLaunchPlatform.NoTcpUdpMessage, out failure);
             if (ServerAddress != null && !LaunchDataParsing.TryParseEndPoint(ServerAddress, out _))
                 return Fail(ElympicsLaunchErrorCode.InvalidPayload, $"{nameof(ServerAddress)} must be ip:port, got \"{ServerAddress}\".", out failure);
             if (PlayerIndex is < 0)

@@ -93,10 +93,7 @@ namespace Elympics
             var gameId = Guid.TryParse(gameConfig.GameId, out var parsedId) ? parsedId : Guid.NewGuid();
             ElympicsLogger.State.SetGame(gameId, gameConfig.GameVersion);
             ElympicsLogger.State.SetGameName(gameConfig.GameName);
-            if (gameConfig.UseWeb)
-                ElympicsLogger.State.SetWebRtc();
-            else
-                ElympicsLogger.State.SetTcpUdp();
+            ElympicsLogger.State.SetWebRtc();
         }
     }
 }

@@ -49,27 +49,20 @@ namespace UnityConnectors.HalfRemote
         /// <summary>Set once the server disconnects its clients, which then aren't reported as leaving.</summary>
         private volatile bool _stopped;
 
-        /// <param name="tcpListenEndpoint">Where to listen for TCP/UDP clients, or null not to.</param>
-        /// <param name="webListenEndpoint">Where to listen for WebRTC clients, or null not to.</param>
-        public HalfRemoteGameEngineProtoConnector(IGameEngine gameEngineAdapter, IPEndPoint tcpListenEndpoint, IPEndPoint webListenEndpoint, Action onAfterGameEnded = null)
+        /// <param name="webListenEndpoint">Where to listen for WebRTC signaling.</param>
+        public HalfRemoteGameEngineProtoConnector(IGameEngine gameEngineAdapter, IPEndPoint webListenEndpoint, Action onAfterGameEnded = null)
         {
-            if (tcpListenEndpoint == null && webListenEndpoint == null)
-                throw new ArgumentException("At least one listen endpoint is required.");
+            if (webListenEndpoint == null)
+                throw new ArgumentNullException(nameof(webListenEndpoint));
 
             _reliableClients = new Dictionary<Guid, GameEngineProtoClient>();
             _unreliableClients = new Dictionary<Guid, GameEngineProtoClient>();
 
             var serverNtpReceiver = new ServerNtpReceiver();
 
-            _listeners = new List<IHalfRemoteGameEngineServer>();
-            if (tcpListenEndpoint != null)
-                _listeners.Add(new TcpHalfRemoteGameEngineServer(tcpListenEndpoint, this, serverNtpReceiver));
-            if (webListenEndpoint != null)
-            {
-                var webHalfRemoteGameEngineServer = new WebHalfRemoteGameEngineServer(webListenEndpoint, this, serverNtpReceiver);
-                _webClientInitializer = webHalfRemoteGameEngineServer;
-                _listeners.Add(webHalfRemoteGameEngineServer);
-            }
+            var webHalfRemoteGameEngineServer = new WebHalfRemoteGameEngineServer(webListenEndpoint, this, serverNtpReceiver);
+            _webClientInitializer = webHalfRemoteGameEngineServer;
+            _listeners = new List<IHalfRemoteGameEngineServer> { webHalfRemoteGameEngineServer };
 
             foreach (var listener in _listeners)
             {
@@ -242,7 +235,7 @@ namespace UnityConnectors.HalfRemote
 
         public Task<string> InitClientAndCreateAnswer(OfferWithCandidates offer)
         {
-            return (_webClientInitializer ?? throw new InvalidOperationException("The half-remote server does not listen on WebRTC.")).InitClientAndCreateAnswer(offer);
+            return _webClientInitializer.InitClientAndCreateAnswer(offer);
         }
     }
 }

@@ -61,7 +61,7 @@ All of this is in `Runtime/ElympicsSystems/`.
 
 ## Transport
 Under `Runtime/GameEngine/Libraries/`:
-- `Match/MatchTcpLibrary` provides TCP/UDP/WebRTC data channels, with the interfaces in `Elympics.MatchConnection`.
+- `Match/MatchTcpLibrary` provides WebRTC data channels, with the interfaces in `Elympics.MatchConnection`.
 - `MatchTcpClients` holds the game-server clients.
 - `UnityConnectors/HalfRemote` covers editor half-remote play.
 - WebRTC `Other` (non-WebGL, uses `com.unity.webrtc`) and `WebGL` (browser, through `webrtc.jslib`) define classes with the **same names**. That lets `WebRtcFactory` stay free of `#if`, so keep the two implementations API-identical.

@@ -19,18 +19,9 @@ namespace Elympics
             var serializer = new GameServerJsonSerializer();
             var config = elympicsGameConfig.ConnectionConfig.GameServerClientConfig;
             ElympicsLogger.State.SetGameMode("online");
-            GameServerClient gameServerClient;
-            // WebGL players can't open sockets (the launch validation rejects TCP/UDP there), so they don't link that code.
-#if !UNITY_WEBGL || UNITY_EDITOR
-            if (data.UsesTcpUdp(elympicsGameConfig))
-                gameServerClient = new TcpUdpGameServerClient(serializer, config, IPEndPointExtensions.Parse(data.ServerAddress));
-            else
-#endif
-            {
-                var gsEndpoint = ElympicsEndpoints.GameServers;
-                var webSignalingEndpoint = WebGameServerClient.GetSignalingServerBaseAddress(gsEndpoint, data.ServerAddress, data.RegionName);
-                gameServerClient = new WebGameServerClient(serializer, config, new HttpSignalingClient(webSignalingEndpoint, data.MatchId, config, data.IceServers));
-            }
+            var gsEndpoint = ElympicsEndpoints.GameServers;
+            var webSignalingEndpoint = WebGameServerClient.GetSignalingServerBaseAddress(gsEndpoint, data.ServerAddress, data.RegionName);
+            var gameServerClient = new WebGameServerClient(serializer, config, new HttpSignalingClient(webSignalingEndpoint, data.MatchId, config, data.IceServers));
             var matchConnectClient = new RemoteMatchConnectClient(gameServerClient, data.UserSecret, data.JoinToken);
             var matchClient = new RemoteMatchClient(gameServerClient, elympicsGameConfig);
             client.InitializeInternal(elympicsGameConfig,

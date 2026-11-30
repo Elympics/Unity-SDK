@@ -35,11 +35,6 @@ namespace Elympics
         public readonly Parameter<Uri> LobbyEndpoint = new("ELYMPICS_LOBBY", "elympicsLobby", "elympics-lobby",
             parse: ParseUri, checkValue: CreateEndpointCheck("elympicsLobby", EndpointHostPolicy.ElympicsDomains));
 
-        public readonly ValueParameter<bool> ShouldUseWebRtc = new("ELYMPICS_USE_WEBRTC", "elympicsUseWebrtc", "elympics-use-webrtc",
-            parse: ParseBoolFlag);
-        public readonly ValueParameter<bool> ShouldUseTcpUdp = new("ELYMPICS_USE_TCP_UDP", "elympicsUseTcpUdp", "elympics-use-tcp-udp",
-            parse: ParseBoolFlag);
-
         public readonly Parameter<string> HostBridge = new("ELYMPICS_HOST_BRIDGE", "elympicsHostBridge", "elympics-host-bridge",
             validate: HostBridgeValues.Contains)
         { ExpectedFormat = $"one of: {string.Join(", ", HostBridgeValues)}" };

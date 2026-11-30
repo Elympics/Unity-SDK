@@ -82,13 +82,8 @@ namespace Elympics.Core.Logger
         public void SetMatchId(string? matchId) => _match.MatchId = matchId;
         public void ClearRoom() => _match = new MatchState();
 
-        public void SetTcpUdp() => _gameServer.ConnectionType = "TCP+UDP";
         public void SetWebRtc() => _gameServer.ConnectionType = "WebRTC";
-        public void SetGameServerAddress(string? tcpUdpAddress, string? webRtcAddress)
-        {
-            _gameServer.TcpUdpServerAddress = tcpUdpAddress;
-            _gameServer.WebServerAddress = webRtcAddress;
-        }
+        public void SetGameServerAddress(string? webRtcAddress) => _gameServer.WebServerAddress = webRtcAddress;
 
         public void SetUsesTurn(bool? usesTurn = true) => _gameServer.UsesTurn = usesTurn;
         public void ClearGameServer() => _gameServer = new GameServerState();

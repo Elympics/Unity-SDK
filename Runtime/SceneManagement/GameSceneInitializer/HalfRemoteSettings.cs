@@ -37,7 +37,6 @@ namespace Elympics
     internal sealed class HalfRemoteClientSettings
     {
         public IPEndPoint ServerEndPoint { get; }
-        public bool UseWeb { get; }
         public int PlayerIndex { get; }
         public string QueueName { get; }
         public string RegionName { get; }
@@ -47,11 +46,10 @@ namespace Elympics
         public float[]? MatchmakerData { get; }
         public IReadOnlyDictionary<string, string> CustomMatchmakingData { get; }
 
-        private HalfRemoteClientSettings(IPEndPoint serverEndPoint, bool useWeb, int playerIndex, string queueName, string regionName, byte[]? gameEngineData, float[]? matchmakerData,
+        private HalfRemoteClientSettings(IPEndPoint serverEndPoint, int playerIndex, string queueName, string regionName, byte[]? gameEngineData, float[]? matchmakerData,
             IReadOnlyDictionary<string, string> customMatchmakingData)
         {
             ServerEndPoint = serverEndPoint;
-            UseWeb = useWeb;
             PlayerIndex = playerIndex;
             QueueName = queueName;
             RegionName = regionName;
@@ -62,18 +60,14 @@ namespace Elympics
 
         public static HalfRemoteClientSettings Resolve(HalfRemoteClientLaunchData? data, ElympicsGameConfig config)
         {
-            var useWeb = data?.UseTcpUdpInsteadOfWebRtc is { } useTcpUdp ? !useTcpUdp : config.UseWeb;
             IPEndPoint endPoint;
             if (data?.ServerAddress != null)
                 endPoint = LaunchDataParsing.TryParseEndPoint(data.ServerAddress, out var parsed)
                     ? parsed!
                     : throw new ElympicsException($"Half-remote server address must be ip:port, got \"{data.ServerAddress}\".");
             else
-            {
-                // The port follows the transport in effect, which the launch data may have overridden.
-                endPoint = new IPEndPoint(IPAddress.Parse(config.IpForHalfRemoteMode), config.GetPortForHalfRemoteMode(useWeb));
-            }
-            return new HalfRemoteClientSettings(endPoint, useWeb,
+                endPoint = new IPEndPoint(IPAddress.Parse(config.IpForHalfRemoteMode), config.PortForHalfRemoteMode);
+            return new HalfRemoteClientSettings(endPoint,
                 data?.PlayerIndex ?? config.PlayerIndexForHalfRemoteMode,
                 data?.QueueName ?? config.TestMatchData.queueName,
                 data?.RegionName ?? config.TestMatchData.regionName,
@@ -89,44 +83,25 @@ namespace Elympics
     /// </summary>
     internal sealed class HalfRemoteServerSettings
     {
-        public IPEndPoint? TcpUdpEndPoint { get; }
-        /// <summary>The signaling endpoint. Null if WebRTC is not listened on.</summary>
-        public IPEndPoint? WebEndPoint { get; }
+        /// <summary>The WebRTC signaling endpoint.</summary>
+        public IPEndPoint WebEndPoint { get; }
         /// <summary>How many <see cref="ElympicsGameConfig.TestPlayers"/> entries the match uses.</summary>
         public int PlayerCount { get; }
-        /// <summary>Settings given for a protocol that is not listened on, and so ignored.</summary>
-        public IReadOnlyList<string> Warnings { get; }
         public IReadOnlyDictionary<string, string> CustomMatchmakingData { get; }
 
-        private HalfRemoteServerSettings(IPEndPoint? tcpUdpEndPoint, IPEndPoint? webEndPoint, int playerCount, IReadOnlyList<string> warnings,
-            IReadOnlyDictionary<string, string> customMatchmakingData)
+        private HalfRemoteServerSettings(IPEndPoint webEndPoint, int playerCount, IReadOnlyDictionary<string, string> customMatchmakingData)
         {
-            TcpUdpEndPoint = tcpUdpEndPoint;
             WebEndPoint = webEndPoint;
             PlayerCount = playerCount;
-            Warnings = warnings;
             CustomMatchmakingData = customMatchmakingData;
         }
 
         public static HalfRemoteServerSettings Resolve(HalfRemoteServerLaunchData? data, ElympicsGameConfig config)
         {
-            var protocols = data?.Protocols ?? ElympicsHalfRemoteProtocols.Both;
             var address = IPAddress.Parse(data?.ServerHostname ?? config.IpForHalfRemoteMode);
-            var listensTcpUdp = (protocols & ElympicsHalfRemoteProtocols.TcpUdp) != 0;
-            var listensWebRtc = (protocols & ElympicsHalfRemoteProtocols.WebRtc) != 0;
-            if (!listensTcpUdp && !listensWebRtc)
-                throw new ElympicsException("A half-remote server must listen on at least one protocol.");
-
-            var warnings = new List<string>();
-            if (!listensTcpUdp && data?.TcpUdpPort != null)
-                warnings.Add($"{nameof(HalfRemoteServerLaunchData.TcpUdpPort)} {data.TcpUdpPort} is ignored, as the server does not listen on TCP/UDP.");
-            if (!listensWebRtc && data?.SignalingPort != null)
-                warnings.Add($"{nameof(HalfRemoteServerLaunchData.SignalingPort)} {data.SignalingPort} is ignored, as the server does not listen on WebRTC.");
-
-            var tcpUdp = listensTcpUdp ? new IPEndPoint(address, data?.TcpUdpPort ?? config.TcpPortForHalfRemoteMode) : null;
-            var web = listensWebRtc ? new IPEndPoint(address, data?.SignalingPort ?? config.WebPortForHalfRemoteMode) : null;
+            var web = new IPEndPoint(address, data?.SignalingPort ?? config.WebPortForHalfRemoteMode);
             var playerCount = Math.Min(data?.MaxPlayers ?? int.MaxValue, config.TestPlayers.Count);
-            return new HalfRemoteServerSettings(tcpUdp, web, playerCount, warnings, HalfRemoteCustomData.Resolve(data?.CustomMatchmakingData, config));
+            return new HalfRemoteServerSettings(web, playerCount, HalfRemoteCustomData.Resolve(data?.CustomMatchmakingData, config));
         }
     }
 

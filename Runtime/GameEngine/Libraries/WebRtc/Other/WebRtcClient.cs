@@ -2,7 +2,6 @@
 
 using System;
 using System.Linq;
-using System.Net;
 using System.Threading;
 using Elympics.Core.Logger;
 using Elympics.Cysharp.Threading.Tasks;
@@ -143,8 +142,6 @@ namespace Elympics.GameEngine.Libraries.WebRtc
             // There is no per-channel connect step.
             public void CreateAndBind()
             { }
-
-            public UniTask ConnectAsync(IPEndPoint remoteEndPoint, CancellationToken ct = default) => UniTask.CompletedTask;
 
             public void Send(byte[] payload)
             {

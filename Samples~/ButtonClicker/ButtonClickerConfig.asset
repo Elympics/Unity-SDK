@@ -20,7 +20,6 @@ MonoBehaviour:
   gameplaySceneAsset: {fileID: 102900000, guid: a71fcde6e6c243d42a383e88eb2eb75f,
     type: 3}
   botsInServer: 1
-  useWeb: 0
   enableReconnect: 0
   connectionConfig:
     sessionConnectTimeout: 15
@@ -44,7 +43,6 @@ MonoBehaviour:
   predictionLimitInTicks: 15
   detailedNetworkLog: 0
   ipForHalfRemoteMode: 127.0.0.1
-  tcpPortForHalfRemoteMode: 9101
   webPortForHalfRemoteMode: 9102
   recordSnapshots: 0
   snapshotFilePath: 

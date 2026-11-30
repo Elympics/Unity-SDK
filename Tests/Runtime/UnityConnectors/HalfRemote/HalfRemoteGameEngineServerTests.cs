@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using System.Net;
-using System.Net.Sockets;
 using System.Threading;
 using Elympics.Communication.Models;
 using Elympics.Cysharp.Threading.Tasks;
@@ -9,7 +8,6 @@ using Elympics.GameEngine.Libraries.WebRtc;
 using MatchTcpLibrary.TransportLayer.Interfaces;
 using NUnit.Framework;
 using Plugins.Elympics.Runtime.Communication.HalfRemote;
-using Proto.ProtoClient.NetworkClient;
 using UnityConnectors.HalfRemote;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -22,28 +20,8 @@ namespace Elympics.Tests.UnityConnectors.HalfRemote
         private const string UserId = "p0";
 
         [UnityTest]
-        public IEnumerator TcpClientTest() => UniTask.ToCoroutine(async () =>
-        {
-            const int tcpPort = 7890;
-            const int webPort = 7891;
-
-            var tcpClient = new TcpClient();
-
-            UniTask<HalfRemoteMatchClient> ConnectTcpClient()
-            {
-                tcpClient.Connect(IPAddress.Loopback, tcpPort);
-                return UniTask.FromResult(new HalfRemoteMatchClient(UserId, new ProtoNetworkStreamClient(tcpClient.GetStream())));
-            }
-
-            void CloseTcpClient() => tcpClient.Close();
-
-            await ConnectionTest(ConnectTcpClient, CloseTcpClient, new IPEndPoint(IPAddress.Loopback, tcpPort), new IPEndPoint(IPAddress.Loopback, webPort));
-        });
-
-        [UnityTest]
         public IEnumerator WebRtcTest() => UniTask.ToCoroutine(async () =>
         {
-            const int tcpPort = 7894;
             const int webPort = 7895;
 
             var httpClient = new SimpleHttpSignalingClient(new Uri($"http://{IPAddress.Loopback}:{webPort}/v2/doSignaling/{Guid.Empty}"));
@@ -75,7 +53,7 @@ namespace Elympics.Tests.UnityConnectors.HalfRemote
 
             try
             {
-                await ConnectionTest(ConnectWebRtc, CloseWebSocket, new IPEndPoint(IPAddress.Loopback, tcpPort), new IPEndPoint(IPAddress.Loopback, webPort));
+                await ConnectionTest(ConnectWebRtc, CloseWebSocket, new IPEndPoint(IPAddress.Loopback, webPort));
             }
             finally
             {
@@ -84,7 +62,7 @@ namespace Elympics.Tests.UnityConnectors.HalfRemote
             }
         });
 
-        private async UniTask ConnectionTest(Func<UniTask<HalfRemoteMatchClient>> clientConnect, Action clientClose, IPEndPoint tcpListenEndpoint, IPEndPoint webListenEndpoint, CancellationToken ct = default)
+        private async UniTask ConnectionTest(Func<UniTask<HalfRemoteMatchClient>> clientConnect, Action clientClose, IPEndPoint webListenEndpoint, CancellationToken ct = default)
         {
             // Arrange
             var playerConnected = false;
@@ -112,7 +90,7 @@ namespace Elympics.Tests.UnityConnectors.HalfRemote
                 Debug.Log($"Unreliable server data from player {userId}, {data.Length}");
             };
 
-            var connector = new HalfRemoteGameEngineProtoConnector(gameEngine, tcpListenEndpoint, webListenEndpoint, () => { });
+            var connector = new HalfRemoteGameEngineProtoConnector(gameEngine, webListenEndpoint, () => { });
             var signalingServerCts = new CancellationTokenSource();
             var signalingServer = new SimpleHttpSignalingServer(connector, webListenEndpoint);
             signalingServer.RunAsync(signalingServerCts.Token).Forget();
@@ -212,7 +190,7 @@ namespace Elympics.Tests.UnityConnectors.HalfRemote
             var disconnectedUserIds = new System.Collections.Concurrent.ConcurrentQueue<string>();
             gameEngine.PlayerConnected += connectedUserIds.Enqueue;
             gameEngine.PlayerDisconnected += disconnectedUserIds.Enqueue;
-            var connector = new HalfRemoteGameEngineProtoConnector(gameEngine, null, webEndPoint, () => { });
+            var connector = new HalfRemoteGameEngineProtoConnector(gameEngine, webEndPoint, () => { });
             using var signalingServerCts = new CancellationTokenSource();
             var signalingServer = new SimpleHttpSignalingServer(connector, webEndPoint);
             signalingServer.RunAsync(signalingServerCts.Token).Forget();
@@ -222,7 +200,7 @@ namespace Elympics.Tests.UnityConnectors.HalfRemote
             var userId = Guid.NewGuid();
             using var clientCts = new CancellationTokenSource();
             var adapter = new HalfRemoteMatchClientAdapter(gameConfig);
-            var client = new HalfRemoteMatchConnectClient(adapter, gameConfig, webEndPoint, true, userId, default);
+            var client = new HalfRemoteMatchConnectClient(adapter, gameConfig, webEndPoint, userId, default);
             try
             {
                 // Joining sends PlayerConnectedMsg right away, so the data channels must already be open.
@@ -246,93 +224,168 @@ namespace Elympics.Tests.UnityConnectors.HalfRemote
         });
 
         [UnityTest]
-        public IEnumerator TcpClientClosedWithoutLeaving_IsReportedAsDisconnected() => UniTask.ToCoroutine(async () =>
+        public IEnumerator WebRtcClientClosedWithoutLeaving_IsReportedAsDisconnected() => UniTask.ToCoroutine(async () =>
         {
-            var (gameEngine, connector, tcpClient, _) = await ConnectTcpPlayer(7896);
+            using var player = await ConnectWebRtcPlayer(7896);
             var disconnectedUserIds = new System.Collections.Concurrent.ConcurrentQueue<string>();
-            gameEngine.PlayerDisconnected += disconnectedUserIds.Enqueue;
+            player.GameEngine.PlayerDisconnected += disconnectedUserIds.Enqueue;
 
-            tcpClient.Close();
-            await WaitUntilOrTimeout(() => !disconnectedUserIds.IsEmpty);
-            connector.Dispose();
+            player.Close();
+            await WaitUntilOrTimeout(() => !disconnectedUserIds.IsEmpty, 300);
 
             CollectionAssert.AreEqual(new[] { UserId }, disconnectedUserIds);
         });
 
         [UnityTest]
-        public IEnumerator TcpClientLeavingBeforeClosing_IsReportedOnce() => UniTask.ToCoroutine(async () =>
+        public IEnumerator WebRtcClientLeavingBeforeClosing_IsReportedOnce() => UniTask.ToCoroutine(async () =>
         {
-            var (gameEngine, connector, tcpClient, client) = await ConnectTcpPlayer(7897);
+            using var player = await ConnectWebRtcPlayer(7897);
             var disconnected = 0;
-            gameEngine.PlayerDisconnected += _ => disconnected++;
+            player.GameEngine.PlayerDisconnected += _ => disconnected++;
 
-            client.PlayerDisconnected();
+            player.Client.PlayerDisconnected();
             await WaitUntilOrTimeout(() => disconnected > 0);
-            tcpClient.Close();
-            await UniTask.Delay(500, DelayType.Realtime);
-            connector.Dispose();
+            player.Close();
+            await player.WaitUntilServerNoticesCloseAsync();
 
             Assert.AreEqual(1, disconnected);
         });
 
         [UnityTest]
-        public IEnumerator TcpClientClosedAfterPlayerRejoined_IsNotReportedAsDisconnected() => UniTask.ToCoroutine(async () =>
+        public IEnumerator WebRtcClientClosedAfterPlayerRejoined_IsNotReportedAsDisconnected() => UniTask.ToCoroutine(async () =>
         {
-            const int tcpPort = 7899;
-            var (gameEngine, connector, oldTcpClient, _) = await ConnectTcpPlayer(tcpPort);
+            using var player = await ConnectWebRtcPlayer(7899);
             var connections = 0;
-            gameEngine.PlayerConnected += _ => connections++;
+            player.GameEngine.PlayerConnected += _ => connections++;
             var disconnected = 0;
-            gameEngine.PlayerDisconnected += _ => disconnected++;
+            player.GameEngine.PlayerDisconnected += _ => disconnected++;
 
-            var newTcpClient = new TcpClient();
-            await newTcpClient.ConnectAsync(IPAddress.Loopback, tcpPort);
-            new HalfRemoteMatchClient(UserId, new ProtoNetworkStreamClient(newTcpClient.GetStream())).PlayerConnected();
+            var newClient = await player.ConnectAnotherClientAsync();
+            newClient.PlayerConnected();
             await WaitUntilOrTimeout(() => connections > 0);
-            oldTcpClient.Close();
-            await UniTask.Delay(500, DelayType.Realtime);
-            connector.Dispose();
-            newTcpClient.Close();
+            player.Close();
+            await player.WaitUntilServerNoticesCloseAsync();
 
             Assert.AreEqual(1, connections);
             Assert.AreEqual(0, disconnected);
         });
 
         [UnityTest]
-        public IEnumerator TcpClientClosedAfterGameEnded_IsNotReportedAsDisconnected() => UniTask.ToCoroutine(async () =>
+        public IEnumerator WebRtcClientClosedAfterGameEnded_IsNotReportedAsDisconnected() => UniTask.ToCoroutine(async () =>
         {
-            var (gameEngine, connector, tcpClient, _) = await ConnectTcpPlayer(7898);
+            using var player = await ConnectWebRtcPlayer(7898);
             var disconnected = 0;
-            gameEngine.PlayerDisconnected += _ => disconnected++;
+            player.GameEngine.PlayerDisconnected += _ => disconnected++;
 
-            gameEngine.EndGame(null);
-            tcpClient.Close();
+            player.GameEngine.EndGame(null);
+            player.Close();
+            // The server stops listening when the game ends, so it never reports the close.
             await UniTask.Delay(500, DelayType.Realtime);
-            connector.Dispose();
 
             Assert.AreEqual(0, disconnected);
         });
 
-        private static async UniTask<(GameEngineStub, HalfRemoteGameEngineProtoConnector, TcpClient, HalfRemoteMatchClient)> ConnectTcpPlayer(int tcpPort)
+        private static async UniTask<WebRtcPlayer> ConnectWebRtcPlayer(int webPort)
         {
-            var gameEngine = new GameEngineStub();
-            var connected = false;
-            gameEngine.PlayerConnected += _ => connected = true;
-            var connector = new HalfRemoteGameEngineProtoConnector(gameEngine, new IPEndPoint(IPAddress.Loopback, tcpPort), null, () => { });
-            connector.Listen();
+            var player = new WebRtcPlayer(webPort);
+            try
+            {
+                var connected = false;
+                player.GameEngine.PlayerConnected += _ => connected = true;
+                await player.StartAsync();
 
-            var tcpClient = new TcpClient();
-            await tcpClient.ConnectAsync(IPAddress.Loopback, tcpPort);
-            var client = new HalfRemoteMatchClient(UserId, new ProtoNetworkStreamClient(tcpClient.GetStream()));
-            client.PlayerConnected();
-            await WaitUntilOrTimeout(() => connected);
-            Assert.IsTrue(connected);
-            return (gameEngine, connector, tcpClient, client);
+                player.Client = await player.ConnectAnotherClientAsync();
+                player.Client.PlayerConnected();
+                await WaitUntilOrTimeout(() => connected);
+                Assert.IsTrue(connected);
+                return player;
+            }
+            catch
+            {
+                player.Dispose();
+                throw;
+            }
         }
 
-        private static async UniTask WaitUntilOrTimeout(Func<bool> condition)
+        private sealed class WebRtcPlayer : IDisposable
         {
-            for (var i = 0; i < 50 && !condition(); i++)
+            public GameEngineStub GameEngine { get; } = new();
+            public HalfRemoteMatchClient Client { get; set; } = null!;
+
+            private readonly IPEndPoint _endPoint;
+            private readonly HalfRemoteGameEngineProtoConnector _connector;
+            private readonly CancellationTokenSource _signalingServerCts = new();
+            private readonly SimpleHttpSignalingServer _signalingServer;
+            private readonly System.Collections.Generic.List<Action> _closeActions = new();
+            private int _endedClients;
+
+            public WebRtcPlayer(int webPort)
+            {
+                _endPoint = new IPEndPoint(IPAddress.Loopback, webPort);
+                _connector = new HalfRemoteGameEngineProtoConnector(GameEngine, _endPoint, () => { });
+                _signalingServer = new SimpleHttpSignalingServer(_connector, _endPoint);
+                _connector.ReliableClientReceivingEnded += _ => Interlocked.Increment(ref _endedClients);
+            }
+
+            public async UniTask StartAsync()
+            {
+                _signalingServer.RunAsync(_signalingServerCts.Token).Forget();
+                _connector.Listen();
+                await UniTask.Delay(500, DelayType.Realtime);
+            }
+
+            public async UniTask<HalfRemoteMatchClient> ConnectAnotherClientAsync()
+            {
+                var httpClient = new SimpleHttpSignalingClient(new Uri($"http://{IPAddress.Loopback}:{_endPoint.Port}/v2/doSignaling/{Guid.Empty}"));
+                var webRtcClient = WebRtcFactory.CreateClient(WebRtcConfig.Default);
+                var reliableChannel = webRtcClient.CreateDataChannel(INetworkClient.ReliableLabel, true);
+                var unreliableChannel = webRtcClient.CreateDataChannel(INetworkClient.UnreliableLabel, false);
+
+                var offer = await webRtcClient.CreateOffer(false);
+                var answer = await httpClient.PostOfferAsync(new OfferWithCandidates
+                {
+                    offer = offer,
+                    candidates = Array.Empty<string>(),
+                });
+                await webRtcClient.OnAnswer(answer.answer);
+
+                _closeActions.Add(webRtcClient.Close);
+                // PlayerConnected is lost until the data channels are open.
+                await WaitUntilOrTimeout(() => reliableChannel.IsConnected && unreliableChannel.IsConnected);
+                Assert.IsTrue(reliableChannel.IsConnected && unreliableChannel.IsConnected, "The data channels didn't open.");
+                return new HalfRemoteMatchClient(UserId, reliableChannel, unreliableChannel);
+            }
+
+            public async UniTask WaitUntilServerNoticesCloseAsync()
+            {
+                await WaitUntilOrTimeout(() => Volatile.Read(ref _endedClients) > 0, 300);
+                Assert.Greater(Volatile.Read(ref _endedClients), 0, "The server didn't notice the closed client.");
+                // The disconnect decision follows the event on the same thread.
+                await UniTask.Delay(100, DelayType.Realtime);
+            }
+
+            public void Close()
+            {
+                if (_closeActions.Count > 0)
+                    _closeActions[0]();
+            }
+
+            public void Dispose()
+            {
+                foreach (var close in _closeActions)
+                    close();
+                _connector.Dispose();
+                _signalingServerCts.Cancel();
+                _signalingServer.Dispose();
+                _signalingServerCts.Dispose();
+                // With ELYMPICS_LAZY_WEBRTC_CONTEXT, stops the native context now instead of on quit, where it crashed Unity in CI.
+                EditorWebRtcContext.Dispose();
+            }
+        }
+
+        private static async UniTask WaitUntilOrTimeout(Func<bool> condition, int attempts = 50)
+        {
+            for (var i = 0; i < attempts && !condition(); i++)
                 await UniTask.Delay(100, DelayType.Realtime);
         }
     }

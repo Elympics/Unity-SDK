@@ -5,7 +5,7 @@ using System;
 namespace Elympics
 {
     /// <summary>Elympics cluster that the Editor and builds point at.</summary>
-    public enum ElympicsEnvironment
+    internal enum ElympicsEnvironment
     {
         Production = 0,
         Staging = 1,
@@ -54,7 +54,7 @@ namespace Elympics
         }
 
         /// <returns>The endpoints of a preset environment, or null for <see cref="ElympicsEnvironment.Custom"/>.</returns>
-        public static ElympicsEndpoints? GetPreset(ElympicsEnvironment environment) => environment switch
+        internal static ElympicsEndpoints? GetPreset(ElympicsEnvironment environment) => environment switch
         {
             ElympicsEnvironment.Production => Production,
             ElympicsEnvironment.Staging => Staging,

@@ -22,8 +22,13 @@ namespace Elympics.Editor.Config
             keywords = new HashSet<string>(new[] { "Elympics", "Environment", "Endpoint", "Staging", "Production", "API", "Lobby", "Platform" }),
         };
 
-        internal static void SaveEnvironment(ElympicsEnvironment environment) =>
+        internal static event Action? Changed;
+
+        internal static void SaveEnvironment(ElympicsEnvironment environment)
+        {
             EditorPrefs.SetString(ElympicsEndpoints.EnvironmentPreferenceKey, environment.ToString());
+            Changed?.Invoke();
+        }
 
         /// <returns>The saved custom URL if there is one, else the previous preset's URL as a starting point.</returns>
         internal static string GetPrefilledValue(string savedCustomValue, string previousPresetValue) =>
@@ -83,8 +88,10 @@ namespace Elympics.Editor.Config
             var field = new TextField(label) { isDelayed = true };
             _ = field.RegisterValueChangedCallback(evt =>
             {
-                if (!field.isReadOnly)
-                    EditorPrefs.SetString(preferenceKey, evt.newValue.Trim());
+                if (field.isReadOnly)
+                    return;
+                EditorPrefs.SetString(preferenceKey, evt.newValue.Trim());
+                Changed?.Invoke();
             });
             return new UrlField(field, preferenceKey, getPresetValue);
         }

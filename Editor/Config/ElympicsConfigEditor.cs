@@ -54,7 +54,12 @@ namespace Elympics.Editor.Config
             // Deferred: the change reaches the ElympicsConfig asset only after the binding applies it.
             _ = bootScenePath.RegisterValueChangedCallback(_ => inspectorTree.schedule.Execute(UpdateLauncherBuildProblems));
             EditorBuildSettings.sceneListChanged += UpdateLauncherBuildProblems;
-            inspectorTree.RegisterCallback<DetachFromPanelEvent>(_ => EditorBuildSettings.sceneListChanged -= UpdateLauncherBuildProblems);
+            ElympicsPreferences.Changed += UpdateEndpoints;
+            inspectorTree.RegisterCallback<DetachFromPanelEvent>(_ =>
+            {
+                EditorBuildSettings.sceneListChanged -= UpdateLauncherBuildProblems;
+                ElympicsPreferences.Changed -= UpdateEndpoints;
+            });
 
             availableGames.RegisterCallback<ChangeEvent<Object>>(_ =>
             {

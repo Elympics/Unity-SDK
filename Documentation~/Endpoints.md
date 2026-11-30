@@ -39,7 +39,7 @@ The game list and game configs are edited in Project Settings > Elympics (Tools 
 ## Launch parameters
 
 Every parameter can be given as an environment variable, a command-line argument or a URL query key (WebGL).
-Endpoint values from a URL query must be https Elympics hosts (`*.elympics.ai`), while environment variables and command-line arguments may point anywhere.
+Endpoint values from a URL query must be https Elympics hosts (`*.elympics.ai`; the platform endpoint also accepts `*.joyflick.com`), while environment variables and command-line arguments may point anywhere.
 
 | Parameter | Command line | URL query | Sets |
 | --- | --- | --- | --- |

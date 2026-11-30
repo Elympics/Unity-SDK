@@ -92,6 +92,26 @@ namespace Elympics.Tests.Parameters
             Assert.IsFalse(ApplicationParameters.Parameters.Initialize(new Dictionary<string, string>(), Array.Empty<string>(), new NameValueCollection(), elympicsUrlQuery));
         }
 
+        [Test]
+        public void PlatformEndpointFromUrlQueryIsAcceptedForJoyflickHosts()
+        {
+            var urlQuery = new NameValueCollection { { "elympicsPlatform", "https://api-eu-stg.joyflick.com/v2/platform" } };
+
+            Assert.IsTrue(ApplicationParameters.Parameters.Initialize(new Dictionary<string, string>(), Array.Empty<string>(), urlQuery, new NameValueCollection()));
+
+            Assert.That(ApplicationParameters.Parameters.PlatformEndpoint.GetValue(), Is.EqualTo(new Uri("https://api-eu-stg.joyflick.com/v2/platform")));
+        }
+
+        [Test]
+        public void ApiEndpointFromUrlQueryIsRejectedForJoyflickHosts()
+        {
+            var urlQuery = new NameValueCollection { { "elympicsApi", "https://api-eu-stg.joyflick.com" } };
+
+            LogAssert.Expect(LogType.Exception, new Regex("Error parsing the value of application parameter"));
+
+            Assert.IsFalse(ApplicationParameters.Parameters.Initialize(new Dictionary<string, string>(), Array.Empty<string>(), urlQuery, new NameValueCollection()));
+        }
+
         [TestCase("https://evil.example")]
         [TestCase("http://localhost:8080")]
         public void EndpointFromEnvironmentVariableOrCommandLineIsNotRestricted(string value)

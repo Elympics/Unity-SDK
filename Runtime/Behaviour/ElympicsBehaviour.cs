@@ -529,6 +529,19 @@ namespace Elympics
                 }
         }
 
+        internal void OnGameStartMoved(long predictedStartTick, long actualStartTick)
+        {
+            foreach (var handler in _componentsContainer.GameStartHandlers)
+                try
+                {
+                    handler.OnGameStartMoved(predictedStartTick, actualStartTick);
+                }
+                catch (Exception e)
+                {
+                    ElympicsLogger.LogException(new ElympicsException($"{handler.GetType().Name}.{nameof(IGameStartHandler.OnGameStartMoved)} failed", e));
+                }
+        }
+
         #endregion
 
         #region BotCallbacks

@@ -35,8 +35,8 @@ namespace Elympics
         internal event Action<(InitialMatchPlayerDatasGuid Data, Action OnInitialized)>? ReceivedInitialMatchPlayerDatas;
 
         public event Action<ElympicsRpcMessageList>? RpcMessageListReceived;
-        /// <summary>Raised on the network thread.</summary>
-        internal event Action<ElympicsPlayer>? PlayerReadyReceived;
+        /// <summary>Raised on the network thread, with the client's tick from <see cref="ElympicsReadyMessage.Tick"/>.</summary>
+        internal event Action<ElympicsPlayer, long?>? PlayerReadyReceived;
 
         private InitialMatchData _initialMatchData = null!;
         private int UserCount => _initialMatchData.UserData.Count;
@@ -107,8 +107,8 @@ namespace Elympics
                 if (rpcMessageList.Count > 0)
                     RpcMessageListReceived?.Invoke(rpcMessageList);
             }
-            else if (deserializedData is ElympicsReadyMessage)
-                PlayerReadyReceived?.Invoke(player);
+            else if (deserializedData is ElympicsReadyMessage readyMessage)
+                PlayerReadyReceived?.Invoke(player, readyMessage.Tick);
         }
 
         private void ProcessReceivedInputList(ElympicsInputList inputList, ElympicsPlayer player)
@@ -189,11 +189,22 @@ namespace Elympics
                 SendDataToPlayer(snapshot, player, false);
         }
 
-        private void SendDataToPlayer(IFromServer data, ElympicsPlayer player, bool reliable)
+        internal void SendGameStartToPlayers(ElympicsGameStartMessage gameStart, List<ElympicsPlayer> players)
+        {
+            var serializedData = MessagePackSerializer.Serialize<IFromServer>(gameStart);
+            foreach (var player in players)
+                SendSerializedDataToPlayer(serializedData, player, true);
+        }
+
+        internal void SendStartDelayToPlayer(ElympicsStartDelayMessage startDelay, ElympicsPlayer player) => SendDataToPlayer(startDelay, player, true);
+
+        private void SendDataToPlayer(IFromServer data, ElympicsPlayer player, bool reliable) =>
+            SendSerializedDataToPlayer(MessagePackSerializer.Serialize(data), player, reliable);
+
+        private void SendSerializedDataToPlayer(byte[] serializedData, ElympicsPlayer player, bool reliable)
         {
             var sendData = reliable ? InGameDataForPlayerOnReliableChannelGenerated : InGameDataForPlayerOnUnreliableChannelGenerated;
             var userId = _initialMatchData.UserData[(int)player].UserId;
-            var serializedData = MessagePackSerializer.Serialize(data);
             sendData?.Invoke(serializedData, userId.ToString());
         }
 

@@ -40,8 +40,31 @@ Before the start:
 | `Any` (one) or `All` players leave after the start (`terminateWhenPlayersLeave`) and don't rejoin within `rejoinTimeoutSeconds` (default 0, ending at once) | as `EndGame()` |
 | Players leave with `terminateWhenPlayersLeave` set to `None` | nothing: the game must call `EndGame()` |
 
-`gameStartDelaySeconds` sets how far ahead the start is scheduled once everyone is ready. It's at least the total
-prediction limit plus 2 ticks. `ElympicsGameConfig.GameStartDelaySeconds` returns the effective value.
+## Start delay
+
+The game starts `startDelayAfterReadySeconds` (game config "Start delay after ready", default 0) after the tick in
+which the last player called `MarkReady()`. If that player's client knows that it's the only one not ready, it
+predicts the start itself, so with the default delay a single-player game starts in the tick of the "Play" click.
+
+- The delay is at least the total prediction limit plus 2 ticks, so that clients learn about the start before they
+  predict it, if:
+  - there's more than one human player,
+  - `reconciliationFrequency` is `Never` on the server or on the last client to get ready, because nothing would
+    correct a mispredicted start,
+  - or the last client to get ready uses an older SDK version, which doesn't predict the start.
+- If the last ready message reaches the server too late for that tick, the server starts the game the delay after its
+  current tick instead. The server sends the start to every player in a reliable message, and the client then corrects its prediction like any other: `IGameStartHandler.OnGameStarted` may
+  have run a few ticks early, and the server ignores player-to-server RPCs sent before the actual start. If the game
+  sends such RPCs right at the start, set a delay of a few ticks: the client then learns about the moved start before
+  it reaches the predicted one. To react to the move, implement `IGameStartHandler.OnGameStartMoved(long
+  predictedStartTick, long actualStartTick)`. It's optional and runs once on the client, after
+  `IElympics.GameStartTick` has become the server's value.
+- Player-to-server RPCs sent from the predicted start on can reach the server before the ready message is processed.
+  The server holds them until it schedules the start.
+- In local modes, the game starts the delay after `MarkReady()`, without the minimum.
+
+The setting replaced `gameStartDelaySeconds`. A value other than its default (1 s) is carried over when the game
+config loads; the default becomes 0.
 
 ## Migrating from `DefaultServerHandler`
 

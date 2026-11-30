@@ -11,7 +11,7 @@ using UnityEditor;
 namespace Elympics
 {
     [CreateAssetMenu(fileName = "ElympicsGameConfig", menuName = "Elympics/GameConfig")]
-    public class ElympicsGameConfig : ScriptableObject
+    public class ElympicsGameConfig : ScriptableObject, ISerializationCallbackReceiver
     {
         private const int InputsToSendBufferSizeDefault = 3;
 
@@ -47,9 +47,14 @@ namespace Elympics
         [Tooltip("The server ends the match with no result if no player connects within this time from the server init.")]
         [Min(30)]
         [SerializeField] private float noPlayerTimeoutSeconds = 180;
-        [Tooltip("How far ahead the server schedules the game start once all players are ready. It's at least the total prediction limit plus 2 ticks.")]
+        [Tooltip("How long after the tick of the last IElympics.MarkReady() call the game starts. "
+            + "With more than one human player or without reconciliation, it's at least the total prediction limit plus 2 ticks (not in local modes).")]
         [Min(0)]
-        [SerializeField] private float gameStartDelaySeconds = 1;
+        [SerializeField] private float startDelayAfterReadySeconds;
+        /// <summary>Replaced by <see cref="startDelayAfterReadySeconds"/>. A value other than its old default is migrated on load.</summary>
+        [SerializeField, HideInInspector] private float gameStartDelaySeconds = NoLegacyStartDelay;
+        private const float NoLegacyStartDelay = -1;
+        private const float LegacyDefaultStartDelaySeconds = 1;
         [Tooltip("After the game start, the server ends the match if any or all (human) players leave.")]
         [SerializeField] private TerminationOption terminateWhenPlayersLeave = TerminationOption.All;
         [Tooltip("How long the server waits for players to rejoin before ending the match because they left. 0 ends it at once.")]
@@ -117,11 +122,19 @@ namespace Elympics
         public int TotalPredictionLimitInTicks => inputLagTicks + snapshotSendingPeriodInTicks + predictionLimitInTicks;
         public float ReadyTimeoutSeconds => readyTimeoutSeconds;
         public float NoPlayerTimeoutSeconds => noPlayerTimeoutSeconds;
-        /// <summary>Added to the total prediction limit, so that no client has predicted past the start.</summary>
-        internal const int GameStartDelayMarginTicks = 2;
-        internal long GameStartDelayTicks => Math.Max((long)Math.Ceiling(gameStartDelaySeconds * ticksPerSecond), TotalPredictionLimitInTicks + GameStartDelayMarginTicks);
-        /// <summary>The effective start delay: the configured one, rounded up to whole ticks and at least the total prediction limit plus <see cref="GameStartDelayMarginTicks"/>.</summary>
-        public float GameStartDelaySeconds => GameStartDelayTicks * TickDuration;
+        private const int PredictionHorizonMarginTicks = 2;
+        /// <summary>How far past the server's tick a client may have predicted: the total prediction limit plus a margin.</summary>
+        internal long PredictionHorizonTicks => TotalPredictionLimitInTicks + PredictionHorizonMarginTicks;
+        /// <summary>The configured start delay, without the minimum of <see cref="GetStartDelayTicks"/>.</summary>
+        internal long GameStartDelayTicks => (long)Math.Ceiling(startDelayAfterReadySeconds * ticksPerSecond);
+        /// <summary>A mispredicted start is corrected only by reconciliation, so without it no client predicts the start.</summary>
+        internal bool IsGameStartPredictable => ReconciliationFrequency != ReconciliationFrequencyEnum.Never;
+        /// <summary>
+        /// Unless the only human player predicts the start from its ready tick, the delay is at least <see cref="PredictionHorizonTicks"/>,
+        /// so that every client learns about the start before predicting it.
+        /// </summary>
+        internal long GetStartDelayTicks(int humanCount, bool isReadyTickKnown) =>
+            humanCount == 1 && isReadyTickKnown && IsGameStartPredictable ? GameStartDelayTicks : Math.Max(GameStartDelayTicks, PredictionHorizonTicks);
         public TerminationOption TerminateWhenPlayersLeave => terminateWhenPlayersLeave;
         public float RejoinTimeoutSeconds => rejoinTimeoutSeconds;
         internal long RejoinTimeoutTicks => (long)Math.Ceiling(rejoinTimeoutSeconds * ticksPerSecond);
@@ -170,6 +183,17 @@ namespace Elympics
 #else
             return false;
 #endif
+        }
+
+        void ISerializationCallbackReceiver.OnBeforeSerialize() { }
+
+        void ISerializationCallbackReceiver.OnAfterDeserialize() => MigrateLegacyStartDelay();
+
+        private void MigrateLegacyStartDelay()
+        {
+            if (gameStartDelaySeconds is >= 0 and not LegacyDefaultStartDelaySeconds)
+                startDelayAfterReadySeconds = gameStartDelaySeconds;
+            gameStartDelaySeconds = NoLegacyStartDelay;
         }
 
 #if UNITY_EDITOR

@@ -219,7 +219,6 @@ namespace Elympics
             var snapshot = new ElympicsSnapshot(factory.GetState(), new Dictionary<int, byte[]>(_elympicsBehaviours.Behaviours.Count))
             {
                 TickStartUtc = _elympics.TickStartUtc,
-                GameStartTick = _elympics.GameStartTick,
             };
 
             //Behaviours should always be added to snapshot in that order, so they remain ordered by ID and other code can use that for optimization
@@ -421,6 +420,12 @@ namespace Elympics
         {
             foreach (var (_, elympicsBehaviour) in _elympicsBehaviours.Behaviours)
                 elympicsBehaviour.OnGameStarted(startTick);
+        }
+
+        internal void OnGameStartMoved(long predictedStartTick, long actualStartTick)
+        {
+            foreach (var (_, elympicsBehaviour) in _elympicsBehaviours.Behaviours)
+                elympicsBehaviour.OnGameStartMoved(predictedStartTick, actualStartTick);
         }
 
         internal void OnAuthenticatedFailed(string errorMessage)

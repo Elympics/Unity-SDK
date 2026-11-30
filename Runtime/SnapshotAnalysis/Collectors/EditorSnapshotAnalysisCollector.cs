@@ -79,7 +79,8 @@ namespace Elympics.SnapshotAnalysis
 
             // The buffer is reused once the other one fills up, so write a copy.
             var snapshots = (ElympicsSnapshotWithMetadata[])buffer.Clone();
-            EnqueueWrite(stream => SerializeSnapshots(stream, snapshots));
+            var gameStartTick = GameStartTick;
+            EnqueueWrite(stream => SerializeSnapshots(stream, snapshots, gameStartTick));
             return default;
         }
 
@@ -87,7 +88,8 @@ namespace Elympics.SnapshotAnalysis
         {
             if (_stream == null)
                 return;
-            EnqueueWrite(stream => SerializeSnapshots(stream, snapshots));
+            var gameStartTick = GameStartTick;
+            EnqueueWrite(stream => SerializeSnapshots(stream, snapshots, gameStartTick));
             try
             {
                 // Also on an aborted match: in-flight writes must finish before the stream is closed.
@@ -100,8 +102,8 @@ namespace Elympics.SnapshotAnalysis
             _stream.Dispose();
         }
 
-        private Task SerializeSnapshots(Stream stream, ElympicsSnapshotWithMetadata[] snapshots) =>
-            SnapshotSerializer.SerializeToStream(stream, new SnapshotSerializationPackage { Snapshots = snapshots });
+        private Task SerializeSnapshots(Stream stream, ElympicsSnapshotWithMetadata[] snapshots, long? gameStartTick) =>
+            SnapshotSerializer.SerializeToStream(stream, new SnapshotSerializationPackage { Snapshots = snapshots, GameStartTick = gameStartTick });
 
         private void EnqueueWrite(Func<Stream, Task> write)
         {

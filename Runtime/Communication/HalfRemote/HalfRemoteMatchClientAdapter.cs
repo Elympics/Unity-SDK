@@ -18,6 +18,8 @@ namespace Elympics
         public event Action<TimeSynchronizationData> Synchronized;
         public event Action<ElympicsSnapshot> SnapshotReceived;
         public event Action<ElympicsRpcMessageList> RpcMessageListReceived;
+        public event Action<ElympicsGameStartMessage> GameStartReceived;
+        public event Action<ElympicsStartDelayMessage> StartDelayReceived;
         public event Action<Guid> MatchEnded;
         public event Action Disconnected;
 
@@ -119,8 +121,8 @@ namespace Elympics
         public void SendRpcMessageList(ElympicsRpcMessageList rpcMessageList, bool reliable) =>
             SendRawDataToServer(MessagePackSerializer.Serialize<IToServer>(rpcMessageList), reliable);
 
-        public void SendReady() =>
-            SendRawDataToServer(MessagePackSerializer.Serialize<IToServer>(new ElympicsReadyMessage()), true);
+        public void SendReady(long? tick) =>
+            SendRawDataToServer(MessagePackSerializer.Serialize<IToServer>(new ElympicsReadyMessage { Tick = tick }), true);
 
         public void SendRawDataToServer(byte[] rawData, bool reliable)
         {
@@ -156,6 +158,12 @@ namespace Elympics
                 }
                 case ElympicsRpcMessageList rpcMessageList:
                     RpcMessageListReceived?.Invoke(rpcMessageList);
+                    break;
+                case ElympicsGameStartMessage gameStart:
+                    GameStartReceived?.Invoke(gameStart);
+                    break;
+                case ElympicsStartDelayMessage startDelay:
+                    StartDelayReceived?.Invoke(startDelay);
                     break;
                 // ReSharper disable once RedundantEmptySwitchSection
                 default:

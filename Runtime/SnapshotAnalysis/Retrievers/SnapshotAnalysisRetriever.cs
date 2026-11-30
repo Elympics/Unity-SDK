@@ -9,6 +9,7 @@ namespace Elympics.SnapshotAnalysis.Retrievers
         protected SnapshotReplayData Replay;
         public virtual SnapshotSaverInitData RetrieveInitData() => Replay.InitData;
         public virtual Dictionary<long, ElympicsSnapshotWithMetadata> RetrieveSnapshots() => Replay.Snapshots;
+        public virtual long? RetrieveGameStartTick() => Replay.GameStartTick;
 
         /// <summary>Feeds every snapshot's metadata to <paramref name="behaviourManager"/>, then restores the first snapshot.</summary>
         public void AddStateMetaData(ElympicsBehavioursManager behaviourManager)

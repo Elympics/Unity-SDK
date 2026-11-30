@@ -21,6 +21,8 @@ namespace Elympics.SnapshotAnalysis
         private int _index;
         private int _currentBuffer = 1;
         private bool _disposed;
+        /// <summary>Set by the server when it schedules the game start. Written into every chunk saved after that.</summary>
+        internal long? GameStartTick { get; set; }
         public void Initialize(ElympicsGameConfig gameConfig, InitialMatchPlayerDatasGuid initialMatchPlayerData, SnapshotSerializer serializer)
         {
             var initData = new SnapshotSaverInitData(

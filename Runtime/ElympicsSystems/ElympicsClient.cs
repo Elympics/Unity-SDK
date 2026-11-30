@@ -80,6 +80,9 @@ namespace Elympics
 
         private ReadyState _readyState;
         private long? _predictedGameStartTick;
+        /// <summary>Set on the main thread from the server's messages. Fixed per match, so kept across <see cref="ResetForReconnect"/>.</summary>
+        private long? _serverGameStartTick;
+        private long? _startDelayTicks;
 
         private DateTime? _lastClientPrintNetworkConditions;
         private uint _currentTicksWithoutPrediction;
@@ -158,6 +161,8 @@ namespace Elympics
             _matchClient.SnapshotReceived += OnSnapshotReceived;
             _matchClient.Synchronized += OnMatchClientSynchronized;
             _matchClient.RpcMessageListReceived += QueueRpcMessagesFromServerToInvoke;
+            _matchClient.GameStartReceived += OnGameStartReceived;
+            _matchClient.StartDelayReceived += OnStartDelayReceived;
             _matchConnectClient.DisconnectedByServer += OnDisconnectedByServerHandler;
             _matchConnectClient.DisconnectedByClient += OnDisconnectedByClientHandler;
             _matchConnectClient.ConnectedWithSynchronizationData += OnConnectedWithSynchronizationData;
@@ -218,6 +223,8 @@ namespace Elympics
                 _matchClient.SnapshotReceived -= OnSnapshotReceived;
                 _matchClient.Synchronized -= OnMatchClientSynchronized;
                 _matchClient.RpcMessageListReceived -= QueueRpcMessagesFromServerToInvoke;
+                _matchClient.GameStartReceived -= OnGameStartReceived;
+                _matchClient.StartDelayReceived -= OnStartDelayReceived;
                 _matchClient.Dispose();
             }
 
@@ -254,6 +261,11 @@ namespace Elympics
                     StartClient();
             }
         }
+
+        /// <remarks>Raised on the network thread. Handled on the main thread, in order, even before the client starts.</remarks>
+        private void OnGameStartReceived(ElympicsGameStartMessage message) => Enqueue(() => _serverGameStartTick = message.StartTick);
+
+        private void OnStartDelayReceived(ElympicsStartDelayMessage message) => Enqueue(() => _startDelayTicks = message.DelayTicks);
 
         private void StartClient()
         {
@@ -456,7 +468,7 @@ namespace Elympics
             input.Player = Player;
         }
 
-        public override long? GameStartTick => _serverWorldState.GameStartTick ?? _predictedGameStartTick;
+        public override long? GameStartTick => _serverGameStartTick ?? _predictedGameStartTick;
 
         /// <remarks>Sent reliably on the next predicted tick, and again after each reconnect.</remarks>
         public override void MarkReady()
@@ -465,15 +477,21 @@ namespace Elympics
                 _readyState = ReadyState.Pending;
         }
 
-        /// <summary>Sends the ready message with <paramref name="tick"/>, the tick being predicted, or with no tick if this client's reconciliation is set to Never.</summary>
+        /// <summary>
+        /// Sends the ready message with <paramref name="tick"/>, the tick being predicted, and predicts the start from it.
+        /// With no tick if this client's reconciliation is set to Never or it hasn't received the start delay from the server yet.
+        /// </summary>
         internal void SendReadyIfPending(long tick)
         {
             if (_readyState != ReadyState.Pending)
                 return;
-            var isGameStartPredictable = Config.IsGameStartPredictable;
-            _matchClient.SendReady(isGameStartPredictable ? tick : null);
-            if (isGameStartPredictable && _serverWorldState.LastReadyStartDelayTicks is { } startDelay)
+            if (Config.IsGameStartPredictable && _startDelayTicks is { } startDelay)
+            {
+                _matchClient.SendReady(tick);
                 _predictedGameStartTick = tick + startDelay;
+            }
+            else
+                _matchClient.SendReady(null);
             _readyState = ReadyState.Sent;
         }
 

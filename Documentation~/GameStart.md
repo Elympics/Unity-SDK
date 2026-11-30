@@ -53,7 +53,7 @@ predicts the start itself, so with the default delay a single-player game starts
     correct a mispredicted start,
   - or the last client to get ready uses an older SDK version, which doesn't predict the start.
 - If the last ready message reaches the server too late for that tick, the server starts the game the delay after its
-  current tick instead. The client then corrects its prediction like any other: `IGameStartHandler.OnGameStarted` may
+  current tick instead. The server sends the start to every player in a reliable message, and the client then corrects its prediction like any other: `IGameStartHandler.OnGameStarted` may
   have run a few ticks early, and the server ignores player-to-server RPCs sent before the actual start. If the game
   sends such RPCs right at the start, set a delay of a few ticks: the client then learns about the moved start before
   it reaches the predicted one.

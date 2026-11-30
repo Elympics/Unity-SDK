@@ -372,10 +372,6 @@ namespace Elympics
 
         public virtual long? GameStartTick => null;
 
-        internal virtual long? LastReadyStartDelayTicks => null;
-
-        internal virtual ElympicsPlayer? LastNotReadyPlayer => null;
-
         public bool IsGameStarted => IsGameStartedAt(Tick);
 
         internal bool IsGameStartedAt(long tick) => GameStartTick is { } startTick && tick >= startTick;

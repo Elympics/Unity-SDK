@@ -12,6 +12,8 @@ namespace Elympics
         public event Action<TimeSynchronizationData> Synchronized;
         public event Action<ElympicsSnapshot> SnapshotReceived;
         public event Action<ElympicsRpcMessageList> RpcMessageListReceived;
+        public event Action<ElympicsGameStartMessage> GameStartReceived;
+        public event Action<ElympicsStartDelayMessage> StartDelayReceived;
 
         private readonly IGameServerClient _gameServerClient;
         private readonly RingBufferElympicsDataWithTick<ElympicsInput> _input;
@@ -47,6 +49,12 @@ namespace Elympics
                 }
                 case ElympicsRpcMessageList rpcMessageList:
                     RpcMessageListReceived?.Invoke(rpcMessageList);
+                    break;
+                case ElympicsGameStartMessage gameStart:
+                    GameStartReceived?.Invoke(gameStart);
+                    break;
+                case ElympicsStartDelayMessage startDelay:
+                    StartDelayReceived?.Invoke(startDelay);
                     break;
                 // ReSharper disable once RedundantEmptySwitchSection
                 default:

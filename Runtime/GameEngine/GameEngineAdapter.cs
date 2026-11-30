@@ -189,7 +189,7 @@ namespace Elympics
                 SendDataToPlayer(snapshot, player, false);
         }
 
-        private void SendDataToPlayer(IFromServer data, ElympicsPlayer player, bool reliable)
+        internal void SendDataToPlayer(IFromServer data, ElympicsPlayer player, bool reliable)
         {
             var sendData = reliable ? InGameDataForPlayerOnReliableChannelGenerated : InGameDataForPlayerOnUnreliableChannelGenerated;
             var userId = _initialMatchData.UserData[(int)player].UserId;

@@ -51,7 +51,7 @@ namespace Elympics
         /// The game starts (<see cref="GameStartTick"/>) the configured start delay after the tick of the last player's call (<see cref="ElympicsGameConfig"/>, "Start delay after ready"),
         /// or after the server's current tick if the call reaches it too late for that.
         /// With more than one human player or without reconciliation, the delay is at least the total prediction limit plus 2 ticks (not in local modes).
-        /// A client whose snapshot shows it as the only player not ready predicts the start when it sends its ready message, without waiting for the server.
+        /// A client that the server told it is the only player not ready predicts the start when it sends its ready message, without waiting for the server.
         /// If not all players are ready within <see cref="ElympicsGameConfig.ReadyTimeoutSeconds"/> from the first player connection,
         /// or no player connects within <see cref="ElympicsGameConfig.NoPlayerTimeoutSeconds"/>, the server ends the match with no result.
         /// Inputs for ticks before <see cref="GameStartTick"/>, and player-to-server RPCs sent before it, are ignored.

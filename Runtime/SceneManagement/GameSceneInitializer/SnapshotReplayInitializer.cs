@@ -40,7 +40,8 @@ namespace Elympics
                 behavioursManager,
                 new NullServerPlayerHandler(),
                 new NullSnapshotAnalysisCollector(),
-                updateLoop);
+                updateLoop,
+                replayGameStartTick: snapshotRetriever.RetrieveGameStartTick());
 
             // @formatter:off
             gameEngineAdapter.Initialize(new InitialMatchData

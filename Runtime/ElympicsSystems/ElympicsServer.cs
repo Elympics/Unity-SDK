@@ -54,6 +54,9 @@ namespace Elympics
         /// <summary>The start that the last ready player's ready message asked for, if the server moved it later because the message arrived late.</summary>
         private long? _movedRequestedStartTick;
         private bool _movedStartRpcIgnored;
+        /// <summary>Players that got the start (delay) message since they last connected.</summary>
+        private readonly HashSet<ElympicsPlayer> _gameStartSentTo = new();
+        private readonly HashSet<ElympicsPlayer> _startDelaySentTo = new();
         private long? _rejoinDeadlineTick;
         private bool _preStartRpcIgnored;
 
@@ -70,12 +73,15 @@ namespace Elympics
             IServerPlayerHandler playerHandler,
             SnapshotAnalysisCollector snapshotAnalysisCollector,
             IServerElympicsUpdateLoop serverElympicsUpdate,
-            bool handlingClientsOverride = false)
+            bool handlingClientsOverride = false,
+            long? replayGameStartTick = null)
         {
             _serverPlayerHandler = playerHandler;
             _snapshotCollector = snapshotAnalysisCollector;
             _serverElympicsUpdate = serverElympicsUpdate;
             _isReplay = _serverElympicsUpdate is SnapshotReplayElympicsUpdateLoop;
+            if (_isReplay)
+                _gameStartTick = replayGameStartTick;
             InitializeInternal(elympicsGameConfig, elympicsBehavioursManager);
             SwitchBehaviourToServer();
             HandlingClientsInServer = handlingClientsOverride;
@@ -123,12 +129,13 @@ namespace Elympics
                 _serverPlayerHandler.RetrieveInput(Tick);
 
             if (!_isReplay)
+            {
                 UpdateGameStart();
+                SendStartMessages();
+            }
 
             var snapshot = _serverElympicsUpdate.GenerateSnapshot();
-            if (_isReplay)
-                _gameStartTick = snapshot.GameStartTick;
-            else
+            if (!_isReplay)
                 TerminateIfPlayersLeft();
             _currentSnapshot = ElympicsBehavioursManager.AddMetadataToSnapshot(snapshot);
         }
@@ -178,7 +185,7 @@ namespace Elympics
         }
 
         /// <summary>
-        /// Counts from the tick of the last ready message, so that its sender can predict the start (see <see cref="LastReadyStartDelayTicks"/>).
+        /// Counts from the tick of the last ready message, so that its sender can predict the start (see <see cref="ElympicsStartDelayMessage"/>).
         /// Never earlier than the delay from the current tick, so that a late message doesn't start the game in the past.
         /// Never later than that plus <see cref="ElympicsGameConfig.PredictionHorizonTicks"/>, which bounds a far-future tick.
         /// </summary>
@@ -198,24 +205,40 @@ namespace Elympics
             return Math.Min(requested, earliest + Config.PredictionHorizonTicks);
         }
 
-        internal override long? LastReadyStartDelayTicks => LastNotReadyPlayer.HasValue ? Config.GetStartDelayTicks(HumanPlayers.Count, true) : null;
-
-        internal override ElympicsPlayer? LastNotReadyPlayer
+        /// <summary>The one human player who isn't ready, while its client can still predict the start; null otherwise.</summary>
+        private ElympicsPlayer? FindLastNotReadyPlayer()
         {
-            get
-            {
-                if (_gameStartTick.HasValue || IsLocalMode || !Config.IsGameStartPredictable || HumanPlayers.Count - ReadyPlayers.Count != 1)
-                    return null;
-                foreach (var player in HumanPlayers)
-                    if (!ReadyPlayers.Contains(player))
-                        return player;
+            if (_gameStartTick.HasValue || IsLocalMode || !Config.IsGameStartPredictable || HumanPlayers.Count - ReadyPlayers.Count != 1)
                 return null;
+            foreach (var player in HumanPlayers)
+                if (!ReadyPlayers.Contains(player))
+                    return player;
+            return null;
+        }
+
+        /// <remarks>Local modes have no remote clients: their clients read <see cref="GameStartTick"/> from this instance.</remarks>
+        private void SendStartMessages()
+        {
+            if (_gameEngineAdapter is null || HandlingClientsInServer)
+                return;
+            if (_gameStartTick is { } startTick)
+            {
+                foreach (var player in ConnectedHumans)
+                    if (_gameStartSentTo.Add(player))
+                        _gameEngineAdapter.SendDataToPlayer(new ElympicsGameStartMessage { StartTick = startTick }, player, true);
+            }
+            else if (FindLastNotReadyPlayer() is { } lastNotReadyPlayer && ConnectedHumans.Contains(lastNotReadyPlayer) && _startDelaySentTo.Add(lastNotReadyPlayer))
+            {
+                var delayTicks = Config.GetStartDelayTicks(HumanPlayers.Count, true);
+                _gameEngineAdapter.SendDataToPlayer(new ElympicsStartDelayMessage { DelayTicks = delayTicks }, lastNotReadyPlayer, true);
             }
         }
 
         private void ScheduleGameStart(long startTick)
         {
             _gameStartTick = startTick;
+            if (_snapshotCollector != null)
+                _snapshotCollector.GameStartTick = startTick;
             _logger.LogInfo($"All players are ready. The game starts at tick {_gameStartTick} (current tick: {Tick}).");
         }
 
@@ -311,7 +334,7 @@ namespace Elympics
             _lastReadyTick = tick;
             _logger.LogInfo(tick.HasValue
                 ? $"Player {player} is ready (tick {tick})."
-                : $"Player {player} is ready (no tick: its client doesn't predict the game start).");
+                : $"Player {player} is ready (no tick: its client doesn't predict the game start, or hadn't received the start delay yet).");
         }
 
         private void OnPlayerConnected(ElympicsPlayer player) => Enqueue(() =>
@@ -327,6 +350,8 @@ namespace Elympics
         {
             ElympicsBehavioursManager.OnPlayerDisconnected(player);
             _ = ConnectedHumans.Remove(player);
+            _ = _gameStartSentTo.Remove(player);
+            _ = _startDelaySentTo.Remove(player);
         });
 
         /// <summary>Ends the match once players have left (see <see cref="ElympicsGameConfig.TerminateWhenPlayersLeave"/>) and haven't rejoined in time.</summary>

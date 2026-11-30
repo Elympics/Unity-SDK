@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Reflection;
 using System.Threading;
 using Elympics.Communication.Models.Public;
@@ -8,6 +9,7 @@ using MatchTcpClients.Synchronizer;
 using MessagePack;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 
 namespace Elympics.Tests
@@ -85,23 +87,24 @@ namespace Elympics.Tests
             Assert.That(_matchClient.SendReadyCalls, Is.EqualTo(2));
         }
 
-        [Test]
-        public void StartIsPredictedWhenThisPlayerIsTheLastOneNotReady()
+        [UnityTest]
+        public IEnumerator StartIsPredictedWhenTheServerSentTheStartDelay()
         {
-            SetServerWorldState(startDelay: 3);
+            yield return ReceiveStartDelay(3);
             _client.MarkReady();
 
             _client.SendReadyIfPending(Tick);
 
+            Assert.That(_matchClient.LastReadyTick, Is.EqualTo(Tick));
             Assert.That(_client.GameStartTick, Is.EqualTo(Tick + 3));
         }
 
-        [Test]
-        public void ClientWithoutReconciliationDoesNotPredictAndSendsNoTick()
+        [UnityTest]
+        public IEnumerator ClientWithoutReconciliationDoesNotPredictAndSendsNoTick()
         {
             typeof(ElympicsGameConfig).GetField("reconciliationFrequency", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .SetValue(_client.Config, ElympicsGameConfig.ReconciliationFrequencyEnum.Never);
-            SetServerWorldState(startDelay: 3);
+            yield return ReceiveStartDelay(3);
             _client.MarkReady();
 
             _client.SendReadyIfPending(Tick);
@@ -112,69 +115,83 @@ namespace Elympics.Tests
         }
 
         [Test]
-        public void StartIsNotPredictedWithoutTheDelayInTheSnapshot()
+        public void ReadyBeforeTheStartDelayArrivesSendsNoTickAndDoesNotPredict()
         {
             _client.MarkReady();
 
             _client.SendReadyIfPending(Tick);
 
+            Assert.That(_matchClient.SendReadyCalls, Is.EqualTo(1));
+            Assert.That(_matchClient.LastReadyTick, Is.Null);
             Assert.That(_client.GameStartTick, Is.Null);
         }
 
-        [Test]
-        public void ServerStartTickOverridesThePrediction()
+        [UnityTest]
+        public IEnumerator ServerStartTickOverridesThePrediction()
         {
-            SetServerWorldState(startDelay: 3);
+            yield return ReceiveStartDelay(3);
             _client.MarkReady();
             _client.SendReadyIfPending(Tick);
 
-            SetServerWorldState(startDelay: null, startTick: Tick + 5);
+            yield return ReceiveGameStart(Tick + 5);
+
+            Assert.That(_client.GameStartTick, Is.EqualTo(Tick + 5));
+        }
+
+        [UnityTest]
+        public IEnumerator ReconnectClearsThePredictionButKeepsTheStartDelayForTheResend()
+        {
+            yield return ReceiveStartDelay(3);
+            _client.MarkReady();
+            _client.SendReadyIfPending(Tick);
+
+            ResetClientForReconnect();
+            Assert.That(_client.GameStartTick, Is.Null);
+
+            _client.SendReadyIfPending(Tick + 20);
+
+            Assert.That(_matchClient.SendReadyCalls, Is.EqualTo(2));
+            Assert.That(_matchClient.LastReadyTick, Is.EqualTo(Tick + 20));
+            Assert.That(_client.GameStartTick, Is.EqualTo(Tick + 23));
+        }
+
+        [UnityTest]
+        public IEnumerator ReconnectKeepsTheStartTickFromTheServer()
+        {
+            yield return ReceiveGameStart(Tick + 5);
+
+            ResetClientForReconnect();
 
             Assert.That(_client.GameStartTick, Is.EqualTo(Tick + 5));
         }
 
         [Test]
-        public void ReconnectClearsThePredictionAndTheResendPredictsFromItsSnapshot()
-        {
-            SetServerWorldState(startDelay: 3);
-            _client.MarkReady();
-            _client.SendReadyIfPending(Tick);
-
-            ResetClientForReconnect();
-            Assert.That(_client.GameStartTick, Is.Null);
-
-            SetServerWorldState(startDelay: 3);
-            _client.SendReadyIfPending(Tick + 20);
-
-            Assert.That(_matchClient.SendReadyCalls, Is.EqualTo(2));
-            Assert.That(_client.GameStartTick, Is.EqualTo(Tick + 23));
-        }
-
-        [Test]
-        public void ResendAfterReconnectDoesNotPredictWithoutTheDelayInItsSnapshot()
-        {
-            SetServerWorldState(startDelay: 3);
-            _client.MarkReady();
-            _client.SendReadyIfPending(Tick);
-
-            ResetClientForReconnect();
-            _client.SendReadyIfPending(Tick + 20);
-
-            Assert.That(_matchClient.SendReadyCalls, Is.EqualTo(2));
-            Assert.That(_client.GameStartTick, Is.Null);
-        }
-
-        [Test]
         public void GameStartUtcIsServerOnly() => _ = Assert.Throws<SupportedOnlyByServerException>(() => _ = _client.GameStartUtc);
+
+        [Test]
+        public void StartMessagesKeepTheirValuesThroughIFromServer()
+        {
+            var gameStart = MessagePackSerializer.Deserialize<IFromServer>(MessagePackSerializer.Serialize<IFromServer>(new ElympicsGameStartMessage { StartTick = 77 }));
+            var startDelay = MessagePackSerializer.Deserialize<IFromServer>(MessagePackSerializer.Serialize<IFromServer>(new ElympicsStartDelayMessage { DelayTicks = 9 }));
+
+            Assert.That(((ElympicsGameStartMessage)gameStart).StartTick, Is.EqualTo(77));
+            Assert.That(((ElympicsStartDelayMessage)startDelay).DelayTicks, Is.EqualTo(9));
+        }
 
         private void ResetClientForReconnect() =>
             _ = typeof(ElympicsClient).GetMethod("ResetForReconnect", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(_client, null);
 
-        private void SetServerWorldState(long? startDelay, long? startTick = null)
+        /// <summary>Messages are handed to the main thread through UniTask's loop, so they land a frame later.</summary>
+        private IEnumerator ReceiveStartDelay(long delayTicks)
         {
-            var state = (ElympicsSnapshot)typeof(ElympicsClient).GetField("_serverWorldState", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(_client);
-            state.LastReadyStartDelayTicks = startDelay;
-            state.GameStartTick = startTick;
+            _matchClient.RaiseStartDelay(new ElympicsStartDelayMessage { DelayTicks = delayTicks });
+            yield return null;
+        }
+
+        private IEnumerator ReceiveGameStart(long startTick)
+        {
+            _matchClient.RaiseGameStart(new ElympicsGameStartMessage { StartTick = startTick });
+            yield return null;
         }
 
         private class FakeMatchClient : IMatchClient
@@ -187,7 +204,12 @@ namespace Elympics.Tests
             public event Action<TimeSynchronizationData> Synchronized;
             public event Action<ElympicsSnapshot> SnapshotReceived;
             public event Action<ElympicsRpcMessageList> RpcMessageListReceived;
+            public event Action<ElympicsGameStartMessage> GameStartReceived;
+            public event Action<ElympicsStartDelayMessage> StartDelayReceived;
 #pragma warning restore CS0067
+
+            public void RaiseGameStart(ElympicsGameStartMessage message) => GameStartReceived?.Invoke(message);
+            public void RaiseStartDelay(ElympicsStartDelayMessage message) => StartDelayReceived?.Invoke(message);
 
             public void SendReady(long? tick)
             {

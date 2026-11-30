@@ -1,9 +1,12 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using Elympics.ElympicsSystems;
 using Elympics.Replication;
+using GameEngineCore;
+using MessagePack;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -26,6 +29,7 @@ namespace Elympics.Tests
         public void SetUp()
         {
             ElympicsWorld.Current = new ElympicsWorld(MaxPlayers);
+            _sentMessages.Clear();
             _serverObject = new GameObject("Elympics Server", typeof(TickableElympicsServer), typeof(ElympicsBehavioursManager), typeof(ElympicsFactory));
             _server = _serverObject.GetComponent<TickableElympicsServer>();
             var behavioursManager = _serverObject.GetComponent<ElympicsBehavioursManager>();
@@ -204,29 +208,67 @@ namespace Elympics.Tests
         }
 
         [Test]
-        public void LastReadyStartDelayIsSentOnlyWhileExactlyOneHumanIsNotReady()
+        public void StartDelayIsSentOnlyToTheLastNotReadyPlayerAndOnlyOnce()
         {
             SetHumanPlayers(0, 1);
-            Assert.That(_server.LastReadyStartDelayTicks, Is.Null, "Two players aren't ready.");
-            Assert.That(_server.LastNotReadyPlayer, Is.Null, "Two players aren't ready.");
+            Connect(0, 1);
+            AttachRecordingAdapter();
+            RunTicks(2);
+            Assert.That(_sentMessages, Is.Empty, "Two players aren't ready.");
 
             MarkPlayerReady(0);
-            Assert.That(_server.LastReadyStartDelayTicks, Is.EqualTo(_server.Config.GetStartDelayTicks(2, true)));
-            Assert.That(_server.LastNotReadyPlayer, Is.EqualTo(ElympicsPlayer.FromIndex(1)));
+            RunTicks(3);
 
-            MarkPlayerReady(1);
+            Assert.That(_sentMessages, Has.Count.EqualTo(1));
+            Assert.That(_sentMessages[0].Player, Is.EqualTo(1));
+            Assert.That(((ElympicsStartDelayMessage)_sentMessages[0].Message).DelayTicks, Is.EqualTo(_server.Config.GetStartDelayTicks(2, true)));
+        }
+
+        [UnityTest]
+        public IEnumerator StartDelayIsSentAgainWhenTheLastNotReadyPlayerReconnects()
+        {
+            SetHumanPlayers(0, 1);
+            Connect(0, 1);
+            AttachRecordingAdapter();
+            MarkPlayerReady(0);
             _server.RunTick();
-            Assert.That(_server.LastReadyStartDelayTicks, Is.Null, "The start is scheduled.");
-            Assert.That(_server.LastNotReadyPlayer, Is.Null, "The start is scheduled.");
+
+            yield return DisconnectThroughTheCallback(1);
+            Connect(1);
+            _server.RunTick();
+
+            Assert.That(_sentMessages, Has.Count.EqualTo(2));
+            Assert.That(_sentMessages.TrueForAll(sent => sent.Player == 1 && sent.Message is ElympicsStartDelayMessage));
+        }
+
+        [Test]
+        public void StartDelayIsNotSentToADisconnectedPlayerUntilItConnects()
+        {
+            SetHumanPlayers(0, 1);
+            Connect(0);
+            AttachRecordingAdapter();
+            MarkPlayerReady(0);
+
+            RunTicks(2);
+            Assert.That(_sentMessages, Is.Empty);
+
+            Connect(1);
+            _server.RunTick();
+
+            Assert.That(_sentMessages, Has.Count.EqualTo(1));
+            Assert.That(_sentMessages[0].Player, Is.EqualTo(1));
         }
 
         [TestCase(0f)]
         [TestCase(0.5f)]
-        public void LastReadyStartDelayOfASingleHumanIsTheConfiguredDelayTheStartIsScheduledWith(float delaySeconds)
+        public void StartDelayOfASingleHumanIsTheConfiguredDelayTheStartIsScheduledWith(float delaySeconds)
         {
             SetConfigField("startDelayAfterReadySeconds", delaySeconds);
             SetHumanPlayers(0);
-            var advertisedDelay = _server.LastReadyStartDelayTicks;
+            Connect(0);
+            AttachRecordingAdapter();
+            _server.RunTick();
+            var advertisedDelay = ((ElympicsStartDelayMessage)_sentMessages[0].Message).DelayTicks;
 
             var readyTick = _server.Tick + 2;
             MarkPlayerReady(0, readyTick);
@@ -237,19 +279,94 @@ namespace Elympics.Tests
         }
 
         [Test]
+        public void StartIsSentToEveryConnectedHumanOnceWhenScheduled()
+        {
+            SetHumanPlayers(0, 1);
+            Connect(0, 1);
+            AttachRecordingAdapter();
+            MarkPlayerReady(0);
+            RunTicks(2);
+            _sentMessages.Clear();
+
+            MarkPlayerReady(1);
+            RunTicks(3);
+
+            Assert.That(_sentMessages, Has.Count.EqualTo(2));
+            Assert.That(_sentMessages.ConvertAll(sent => sent.Player), Is.EquivalentTo(new[] { 0, 1 }));
+            Assert.That(_sentMessages.TrueForAll(sent => ((ElympicsGameStartMessage)sent.Message).StartTick == _server.GameStartTick));
+        }
+
+        [Test]
+        public void StartIsSentToAPlayerConnectingAfterItWasScheduled()
+        {
+            SetHumanPlayers(0, 1);
+            Connect(0);
+            AttachRecordingAdapter();
+            MarkPlayerReady(0);
+            MarkPlayerReady(1);
+            RunTicks(2);
+            Assert.That(_sentMessages.ConvertAll(sent => sent.Player), Is.EqualTo(new[] { 0 }));
+
+            Connect(1);
+            _server.RunTick();
+
+            Assert.That(_sentMessages.ConvertAll(sent => sent.Player), Is.EqualTo(new[] { 0, 1 }));
+            Assert.That(_sentMessages[1].Message, Is.TypeOf<ElympicsGameStartMessage>());
+        }
+
+        [UnityTest]
+        public IEnumerator StartIsSentAgainToAPlayerThatReconnects()
+        {
+            SetHumanPlayers(0, 1);
+            Connect(0, 1);
+            AttachRecordingAdapter();
+            MarkPlayerReady(0);
+            MarkPlayerReady(1);
+            RunTicks(2);
+            _sentMessages.Clear();
+
+            yield return DisconnectThroughTheCallback(1);
+            Connect(1);
+            _server.RunTick();
+
+            Assert.That(_sentMessages, Has.Count.EqualTo(1));
+            Assert.That(_sentMessages[0].Player, Is.EqualTo(1));
+            Assert.That(((ElympicsGameStartMessage)_sentMessages[0].Message).StartTick, Is.EqualTo(_server.GameStartTick));
+        }
+
+        [Test]
+        public void StartMessagesAreNotSentInLocalMode()
+        {
+            typeof(ElympicsServer).GetProperty("HandlingClientsInServer", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(_server, true);
+            SetHumanPlayers(0, 1);
+            Connect(0, 1);
+            AttachRecordingAdapter();
+            _server.MarkReady();
+
+            RunTicks(5);
+
+            Assert.That(_server.GameStartTick, Is.Not.Null);
+            Assert.That(_sentMessages, Is.Empty);
+        }
+
+        [Test]
         public void WithoutReconciliationTheStartIsNotPredictedAndHasTheFloor()
         {
             SetConfigField("reconciliationFrequency", ElympicsGameConfig.ReconciliationFrequencyEnum.Never);
             SetConfigField("startDelayAfterReadySeconds", 0f);
             SetHumanPlayers(0);
-            Assert.That(_server.LastReadyStartDelayTicks, Is.Null);
-            Assert.That(_server.LastNotReadyPlayer, Is.Null);
+            Connect(0);
+            AttachRecordingAdapter();
+            _server.RunTick();
+            Assert.That(_sentMessages, Is.Empty, "No start delay is sent when the client doesn't predict.");
 
             var readyTick = _server.Tick;
             MarkPlayerReady(0, readyTick);
             _server.RunTick();
 
             Assert.That(_server.GameStartTick, Is.EqualTo(readyTick + _server.Config.PredictionHorizonTicks));
+            Assert.That(_sentMessages, Has.Count.EqualTo(1));
+            Assert.That(_sentMessages[0].Message, Is.TypeOf<ElympicsGameStartMessage>());
         }
 
         [Test]
@@ -512,6 +629,28 @@ namespace Elympics.Tests
         }
 
         private static ElympicsRpcMessage CreateRpc(int sender, long sentOnTick) => new() { Sender = sender, SentOnTick = sentOnTick };
+
+        private readonly List<(int Player, IFromServer Message)> _sentMessages = new();
+
+        /// <summary>Gives the server a real adapter whose reliable sends are recorded instead of going to a network.</summary>
+        private void AttachRecordingAdapter()
+        {
+            var config = ScriptableObject.CreateInstance<ElympicsGameConfig>();
+            config.maxPlayers = MaxPlayers;
+            var adapter = new GameEngineAdapter(config);
+            var userIds = new[] { Guid.Parse("00000000-046c-0000-0000-000012345678"), Guid.Parse("00000000-046c-0000-0001-000012345678") };
+            adapter.Initialize(new InitialMatchData { UserData = new[] { new InitialMatchUserData { UserId = userIds[0] }, new InitialMatchUserData { UserId = userIds[1] } } });
+            adapter.InGameDataForPlayerOnReliableChannelGenerated += (data, userId) =>
+                _sentMessages.Add((Array.IndexOf(userIds, Guid.Parse(userId)), MessagePackSerializer.Deserialize<IFromServer>(data)));
+            typeof(ElympicsServer).GetField("_gameEngineAdapter", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(_server, adapter);
+        }
+
+        /// <summary>The callback hands its work to the main thread, so it lands a frame later.</summary>
+        private IEnumerator DisconnectThroughTheCallback(int playerIndex)
+        {
+            _ = typeof(ElympicsServer).GetMethod("OnPlayerDisconnected", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(_server, new object[] { ElympicsPlayer.FromIndex(playerIndex) });
+            yield return null;
+        }
 
         private void SetHumanPlayers(params int[] playerIndices)
         {

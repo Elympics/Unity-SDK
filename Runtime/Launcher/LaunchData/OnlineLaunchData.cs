@@ -37,7 +37,7 @@ namespace Elympics
         public IReadOnlyList<float> MatchmakerData { get; }
         /// <summary>
         /// Per-match ICE (TURN/STUN) servers minted by the backend. Set from the launch JSON (<c>iceServers</c>) or by PlayPad.
-        /// When null or empty, the client asks the game server for them, as before.
+        /// When null or empty, the client asks the game server for them.
         /// </summary>
         internal IReadOnlyList<IceServer>? IceServers { get; init; }
 

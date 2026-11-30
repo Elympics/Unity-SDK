@@ -26,7 +26,7 @@ namespace Elympics.SnapshotAnalysis.Serialization
 
                     var deserializedSnapshots = MessagePackSerializer.Deserialize<SnapshotSerializationPackage>(stream, _options);
                     Debug.Log($"Found snapshots {deserializedSnapshots.Snapshots.Length}");
-                    gameStartTick = deserializedSnapshots.GameStartTick ?? gameStartTick;
+                    gameStartTick = GetGameStartTick(deserializedSnapshots) ?? gameStartTick;
                     foreach (var deserialized in deserializedSnapshots.Snapshots)
                     {
                         // A null state is unchanged since the last snapshot that had one. Filled in after enumerating,
@@ -51,6 +51,8 @@ namespace Elympics.SnapshotAnalysis.Serialization
 
                 return new SnapshotReplayData { InitData = initData, Snapshots = snapshots, GameStartTick = gameStartTick };
             }
+
+            protected virtual long? GetGameStartTick(SnapshotSerializationPackage package) => package.GameStartTick;
 
             protected virtual MessagePackSerializerOptions CreateOptions() =>
                 MessagePackSerializer.DefaultOptions.WithCompression(MessagePackCompression.Lz4BlockArray);

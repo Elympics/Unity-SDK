@@ -16,15 +16,48 @@ namespace Elympics.SnapshotAnalysis.Serialization
             internal const string Version = "0.1.0";
 
             private readonly PrefabRegistryLookup _prefabLookup;
+            private SnapshotWithGameStartTickFormatter? _snapshotFormatter;
 
             public ResourcesPathMessagePackDeserializer(PrefabRegistryLookup prefabLookup) => _prefabLookup = prefabLookup;
+
+            protected override long? GetGameStartTick(SnapshotSerializationPackage package) => _snapshotFormatter!.LastGameStartTick;
 
             protected override MessagePackSerializerOptions CreateOptions()
             {
                 var latestOptions = base.CreateOptions();
+                _snapshotFormatter = new SnapshotWithGameStartTickFormatter(latestOptions.Resolver.GetFormatterWithVerify<ElympicsSnapshotWithMetadata>());
                 return latestOptions.WithResolver(CompositeResolver.Create(
-                    new IMessagePackFormatter[] { new InstanceDataWithResourcesPathFormatter(_prefabLookup) },
+                    new IMessagePackFormatter[] { new InstanceDataWithResourcesPathFormatter(_prefabLookup), _snapshotFormatter },
                     new[] { latestOptions.Resolver }));
+            }
+        }
+
+        /// <summary>Reads the start tick that version 0.1.0 stored in every snapshot (key 7) instead of in the package.</summary>
+        private sealed class SnapshotWithGameStartTickFormatter : IMessagePackFormatter<ElympicsSnapshotWithMetadata>
+        {
+            private const int GameStartTickKey = 7;
+
+            private readonly IMessagePackFormatter<ElympicsSnapshotWithMetadata> _latestFormatter;
+
+            public long? LastGameStartTick { get; private set; }
+
+            public SnapshotWithGameStartTickFormatter(IMessagePackFormatter<ElympicsSnapshotWithMetadata> latestFormatter) =>
+                _latestFormatter = latestFormatter;
+
+            public void Serialize(ref MessagePackWriter writer, ElympicsSnapshotWithMetadata value, MessagePackSerializerOptions options) =>
+                throw new NotSupportedException($"Snapshot files are only written in version {SerializationUtil.LatestVersion}.");
+
+            public ElympicsSnapshotWithMetadata Deserialize(ref MessagePackReader reader, MessagePackSerializerOptions options)
+            {
+                var peekReader = reader.CreatePeekReader();
+                if (!peekReader.TryReadNil() && peekReader.ReadArrayHeader() > GameStartTickKey)
+                {
+                    for (var i = 0; i < GameStartTickKey; i++)
+                        peekReader.Skip();
+                    if (!peekReader.TryReadNil())
+                        LastGameStartTick = peekReader.ReadInt64();
+                }
+                return _latestFormatter.Deserialize(ref reader, options);
             }
         }
 

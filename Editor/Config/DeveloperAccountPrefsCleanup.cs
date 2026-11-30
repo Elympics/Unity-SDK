@@ -1,5 +1,4 @@
-using System.Collections.Generic;
-using System.Linq;
+using System;
 using UnityEditor;
 
 namespace Elympics.Editor
@@ -7,46 +6,55 @@ namespace Elympics.Editor
     /// <summary>Deletes what earlier SDK versions stored in EditorPrefs for the developer account, which no longer exists.</summary>
     internal static class DeveloperAccountPrefsCleanup
     {
-        internal static readonly string[] Keys =
+        internal const string TrustedHostKey = "Elympics/TrustedCustomApiHost";
+
+        // Username, Password and the like are generic names other tools may own, so they go only when an Elympics login left every marker.
+        internal static readonly string[] GenericKeys =
         {
             "Username",
             "Password",
             "RefreshToken",
             "AuthToken",
-            "AuthTokenExp",
-            "IsLogin",
-            "Elympics/TrustedCustomApiHost",
         };
 
         internal static readonly string[] Markers = { "IsLogin", "AuthTokenExp" };
 
         // Runs once per user: EditorPrefs are shared with projects on older SDKs, whose login a later run would wipe.
-        private const string CleanupDoneKey = "Elympics/DeveloperAccountPrefsCleanupDone";
+        internal const string CleanupDoneKey = "Elympics/DeveloperAccountPrefsCleanupDone";
+
+        internal static Func<string, bool> HasKey = static key => EditorPrefs.HasKey(key);
+        internal static Action<string> DeleteKey = static key => EditorPrefs.DeleteKey(key);
+        internal static Func<string, bool> GetBool = static key => EditorPrefs.GetBool(key);
+        internal static Action<string, bool> SetBool = static (key, value) => EditorPrefs.SetBool(key, value);
 
         [InitializeOnLoadMethod]
-        private static void DeleteStoredLogin()
+        internal static void DeleteStoredLogin()
         {
-            if (EditorPrefs.GetBool(CleanupDoneKey))
+            if (GetBool(CleanupDoneKey))
                 return;
-            _ = DeleteKeysIfMarked(Markers, Keys);
-            EditorPrefs.SetBool(CleanupDoneKey, true);
+            DeleteKeyIfPresent(TrustedHostKey);
+            if (AreAllMarkersPresent())
+            {
+                foreach (var key in GenericKeys)
+                    DeleteKeyIfPresent(key);
+                foreach (var marker in Markers)
+                    DeleteKeyIfPresent(marker);
+            }
+            SetBool(CleanupDoneKey, true);
         }
 
-        // Username, Password and the like are generic names other tools may own, so touch them only when an Elympics login left a marker.
-        internal static bool DeleteKeysIfMarked(string[] markers, string[] keys)
+        private static bool AreAllMarkersPresent()
         {
-            if (!markers.Any(EditorPrefs.HasKey))
-                return false;
-            DeleteKeys(keys);
-            DeleteKeys(markers);
+            foreach (var marker in Markers)
+                if (!HasKey(marker))
+                    return false;
             return true;
         }
 
-        internal static void DeleteKeys(IEnumerable<string> keys)
+        private static void DeleteKeyIfPresent(string key)
         {
-            foreach (var key in keys)
-                if (EditorPrefs.HasKey(key))
-                    EditorPrefs.DeleteKey(key);
+            if (HasKey(key))
+                DeleteKey(key);
         }
     }
 }

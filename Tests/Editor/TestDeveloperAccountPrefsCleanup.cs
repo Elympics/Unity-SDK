@@ -1,78 +1,101 @@
+using System;
+using System.Collections.Generic;
 using NUnit.Framework;
-using UnityEditor;
 
 namespace Elympics.Editor.Tests
 {
     public class TestDeveloperAccountPrefsCleanup
     {
-        private static readonly string[] TestKeys = { "Elympics.Tests.Cleanup.A", "Elympics.Tests.Cleanup.B" };
+        private readonly Dictionary<string, bool> _prefs = new();
+        private Func<string, bool> _originalHasKey;
+        private Action<string> _originalDeleteKey;
+        private Func<string, bool> _originalGetBool;
+        private Action<string, bool> _originalSetBool;
 
-        private static readonly string[] TestMarkers = { "Elympics.Tests.Cleanup.MarkerA", "Elympics.Tests.Cleanup.MarkerB" };
+        [SetUp]
+        public void SetUp()
+        {
+            _prefs.Clear();
+            _originalHasKey = DeveloperAccountPrefsCleanup.HasKey;
+            _originalDeleteKey = DeveloperAccountPrefsCleanup.DeleteKey;
+            _originalGetBool = DeveloperAccountPrefsCleanup.GetBool;
+            _originalSetBool = DeveloperAccountPrefsCleanup.SetBool;
+            DeveloperAccountPrefsCleanup.HasKey = key => _prefs.ContainsKey(key);
+            DeveloperAccountPrefsCleanup.DeleteKey = key => _prefs.Remove(key);
+            DeveloperAccountPrefsCleanup.GetBool = key => _prefs.TryGetValue(key, out var value) && value;
+            DeveloperAccountPrefsCleanup.SetBool = (key, value) => _prefs[key] = value;
+        }
 
         [TearDown]
         public void TearDown()
         {
-            DeveloperAccountPrefsCleanup.DeleteKeys(TestKeys);
-            DeveloperAccountPrefsCleanup.DeleteKeys(TestMarkers);
+            DeveloperAccountPrefsCleanup.HasKey = _originalHasKey;
+            DeveloperAccountPrefsCleanup.DeleteKey = _originalDeleteKey;
+            DeveloperAccountPrefsCleanup.GetBool = _originalGetBool;
+            DeveloperAccountPrefsCleanup.SetBool = _originalSetBool;
         }
 
         [Test]
-        public void StoredKeysAreDeletedAndOthersAreKept()
+        public void SecondRunIsANoOp()
         {
-            EditorPrefs.SetString(TestKeys[0], "secret");
-            EditorPrefs.SetBool(TestKeys[1], true);
-            const string keptKey = "Elympics.Tests.Cleanup.Kept";
-            EditorPrefs.SetString(keptKey, "kept");
-            try
-            {
-                DeveloperAccountPrefsCleanup.DeleteKeys(TestKeys);
+            DeveloperAccountPrefsCleanup.DeleteStoredLogin();
+            _prefs["Username"] = true;
+            _prefs["IsLogin"] = true;
+            _prefs["AuthTokenExp"] = true;
 
-                Assert.That(EditorPrefs.HasKey(TestKeys[0]), Is.False);
-                Assert.That(EditorPrefs.HasKey(TestKeys[1]), Is.False);
-                Assert.That(EditorPrefs.GetString(keptKey), Is.EqualTo("kept"));
-            }
-            finally
-            {
-                EditorPrefs.DeleteKey(keptKey);
-            }
+            DeveloperAccountPrefsCleanup.DeleteStoredLogin();
+
+            Assert.That(_prefs.ContainsKey("Username"), Is.True);
+            Assert.That(_prefs.ContainsKey("IsLogin"), Is.True);
         }
 
         [Test]
-        public void GenericKeysSurviveWithoutAMarker()
+        public void TrustedHostIsDeletedWithoutMarkers()
         {
-            EditorPrefs.SetString(TestKeys[0], "other tool");
+            _prefs[DeveloperAccountPrefsCleanup.TrustedHostKey] = true;
+            _prefs["Username"] = true;
 
-            var wasDeleted = DeveloperAccountPrefsCleanup.DeleteKeysIfMarked(TestMarkers, TestKeys);
+            DeveloperAccountPrefsCleanup.DeleteStoredLogin();
 
-            Assert.That(wasDeleted, Is.False);
-            Assert.That(EditorPrefs.GetString(TestKeys[0]), Is.EqualTo("other tool"));
+            Assert.That(_prefs.ContainsKey(DeveloperAccountPrefsCleanup.TrustedHostKey), Is.False);
+            Assert.That(_prefs.ContainsKey("Username"), Is.True);
         }
 
-        [Test]
-        public void KeysAndMarkersAreDeletedWhenAMarkerIsPresent()
+        [TestCase("IsLogin")]
+        [TestCase("AuthTokenExp")]
+        public void OneMarkerAloneDeletesNothing(string marker)
         {
-            EditorPrefs.SetString(TestKeys[0], "secret");
-            EditorPrefs.SetBool(TestMarkers[1], true);
+            _prefs[marker] = true;
+            _prefs["Username"] = true;
+            _prefs["AuthToken"] = true;
 
-            var wasDeleted = DeveloperAccountPrefsCleanup.DeleteKeysIfMarked(TestMarkers, TestKeys);
+            DeveloperAccountPrefsCleanup.DeleteStoredLogin();
 
-            Assert.That(wasDeleted, Is.True);
-            Assert.That(EditorPrefs.HasKey(TestKeys[0]), Is.False);
-            Assert.That(EditorPrefs.HasKey(TestMarkers[1]), Is.False);
+            Assert.That(_prefs.ContainsKey(marker), Is.True);
+            Assert.That(_prefs.ContainsKey("Username"), Is.True);
+            Assert.That(_prefs.ContainsKey("AuthToken"), Is.True);
         }
 
         [Test]
-        public void TheLoginMarkersAreIsLoginAndAuthTokenExp() =>
-            Assert.That(DeveloperAccountPrefsCleanup.Markers, Is.EquivalentTo(new[] { "IsLogin", "AuthTokenExp" }));
+        public void AllMarkersDeleteTheKeysAndTheMarkers()
+        {
+            foreach (var key in DeveloperAccountPrefsCleanup.GenericKeys)
+                _prefs[key] = true;
+            foreach (var marker in DeveloperAccountPrefsCleanup.Markers)
+                _prefs[marker] = true;
+            _prefs["Unrelated"] = true;
+
+            DeveloperAccountPrefsCleanup.DeleteStoredLogin();
+
+            Assert.That(_prefs.Keys, Is.EquivalentTo(new[] { "Unrelated", DeveloperAccountPrefsCleanup.CleanupDoneKey }));
+        }
 
         [Test]
-        public void DeletingMissingKeysIsHarmless() => Assert.DoesNotThrow(() => DeveloperAccountPrefsCleanup.DeleteKeys(TestKeys));
+        public void DoneFlagIsSetEvenWhenNothingWasDeleted()
+        {
+            DeveloperAccountPrefsCleanup.DeleteStoredLogin();
 
-        [Test]
-        public void TheLoginAndTrustedHostKeysAreCovered() =>
-            Assert.That(DeveloperAccountPrefsCleanup.Keys, Is.SupersetOf(new[]
-            {
-                "Username", "Password", "RefreshToken", "AuthToken", "AuthTokenExp", "IsLogin", "Elympics/TrustedCustomApiHost",
-            }));
+            Assert.That(_prefs[DeveloperAccountPrefsCleanup.CleanupDoneKey], Is.True);
+        }
     }
 }

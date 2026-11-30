@@ -29,13 +29,13 @@ namespace Elympics
             api: "https://api.elympics.ai",
             lobby: "https://lobby.elympics.ai",
             gameServers: "https://gs.elympics.ai",
-            platform: "https://api-demo.joyflick.com/api");
+            platform: "https://api-us.joyflick.com/v2/platform");
 
         public static readonly ElympicsEndpoints Staging = new(
             api: "https://api-server.stg.elympics.ai",
             lobby: "https://lobby.stg.elympics.ai",
             gameServers: "https://gs.stg.elympics.ai",
-            platform: "https://joyflick-demo-backend.stg.elympics.ai/api");
+            platform: "https://api-eu-stg.joyflick.com/v2/platform");
 
         public string ApiUrl { get; }
         public string LobbyUrl { get; }

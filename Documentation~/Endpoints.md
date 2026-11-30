@@ -14,15 +14,15 @@ A build never reads the Editor preference, so it uses Production unless it is la
   "This build connects to Production; your Editor uses Staging." It prints the launch parameters that point the build at the
   same cluster.
 - A player (not the Editor or a dedicated server) logs the addresses it resolved at startup, for example
-  `Elympics endpoints: api https://api.elympics.ai, lobby https://lobby.elympics.ai, game servers https://gs.elympics.ai/, platform https://api-demo.joyflick.com/api.`
+  `Elympics endpoints: api https://api.elympics.ai, lobby https://lobby.elympics.ai, game servers https://gs.elympics.ai/, platform https://api-us.joyflick.com/v2/platform.`
   Check this line first when a build talks to the wrong cluster.
 
 ## Presets
 
 | Environment | API | Lobby | Game servers | Platform |
 | --- | --- | --- | --- | --- |
-| Production (default) | `https://api.elympics.ai` | `https://lobby.elympics.ai` | `https://gs.elympics.ai` | `https://api-demo.joyflick.com/api` |
-| Staging (company VPN only) | `https://api-server.stg.elympics.ai` | `https://lobby.stg.elympics.ai` | `https://gs.stg.elympics.ai` | `https://joyflick-demo-backend.stg.elympics.ai/api` |
+| Production (default) | `https://api.elympics.ai` | `https://lobby.elympics.ai` | `https://gs.elympics.ai` | `https://api-us.joyflick.com/v2/platform` |
+| Staging (company VPN only) | `https://api-server.stg.elympics.ai` | `https://lobby.stg.elympics.ai` | `https://gs.stg.elympics.ai` | `https://api-eu-stg.joyflick.com/v2/platform` |
 | Custom | your own URLs | | | |
 
 Staging works only on the company VPN. Without it, requests to Staging fail.

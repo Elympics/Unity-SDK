@@ -41,7 +41,7 @@ namespace Elympics.Editor.Tests
             Assert.That(ElympicsEndpoints.Production.ApiUrl, Is.EqualTo("https://api.elympics.ai"));
             Assert.That(ElympicsEndpoints.Production.LobbyUrl, Is.EqualTo("https://lobby.elympics.ai"));
             Assert.That(ElympicsEndpoints.Production.GameServersUrl, Is.EqualTo("https://gs.elympics.ai"));
-            Assert.That(ElympicsEndpoints.Production.PlatformUrl, Is.EqualTo("https://api-demo.joyflick.com/api"));
+            Assert.That(ElympicsEndpoints.Production.PlatformUrl, Is.EqualTo("https://api-us.joyflick.com/v2/platform"));
         }
 
         [Test]
@@ -50,7 +50,7 @@ namespace Elympics.Editor.Tests
             Assert.That(ElympicsEndpoints.Staging.ApiUrl, Is.EqualTo("https://api-server.stg.elympics.ai"));
             Assert.That(ElympicsEndpoints.Staging.LobbyUrl, Is.EqualTo("https://lobby.stg.elympics.ai"));
             Assert.That(ElympicsEndpoints.Staging.GameServersUrl, Is.EqualTo("https://gs.stg.elympics.ai"));
-            Assert.That(ElympicsEndpoints.Staging.PlatformUrl, Is.EqualTo("https://joyflick-demo-backend.stg.elympics.ai/api"));
+            Assert.That(ElympicsEndpoints.Staging.PlatformUrl, Is.EqualTo("https://api-eu-stg.joyflick.com/v2/platform"));
         }
 
         [Test]
@@ -60,7 +60,7 @@ namespace Elympics.Editor.Tests
             Assert.That(ElympicsEndpoints.Api, Is.EqualTo("https://api.elympics.ai"));
             Assert.That(ElympicsEndpoints.Lobby, Is.EqualTo("https://lobby.elympics.ai"));
             Assert.That(ElympicsEndpoints.GameServers, Is.EqualTo("https://gs.elympics.ai/"));
-            Assert.That(ElympicsEndpoints.Platform, Is.EqualTo("https://api-demo.joyflick.com/api"));
+            Assert.That(ElympicsEndpoints.Platform, Is.EqualTo("https://api-us.joyflick.com/v2/platform"));
         }
 
         [Test]
@@ -72,7 +72,7 @@ namespace Elympics.Editor.Tests
             Assert.That(ElympicsEndpoints.Api, Is.EqualTo("https://api-server.stg.elympics.ai"));
             Assert.That(ElympicsEndpoints.Lobby, Is.EqualTo("https://lobby.stg.elympics.ai"));
             Assert.That(ElympicsEndpoints.GameServers, Is.EqualTo("https://gs.stg.elympics.ai/"));
-            Assert.That(ElympicsEndpoints.Platform, Is.EqualTo("https://joyflick-demo-backend.stg.elympics.ai/api"));
+            Assert.That(ElympicsEndpoints.Platform, Is.EqualTo("https://api-eu-stg.joyflick.com/v2/platform"));
         }
 
         [Test]
@@ -109,7 +109,7 @@ namespace Elympics.Editor.Tests
             Assert.That(ElympicsEndpoints.Api, Is.EqualTo("http://localhost:5000/api"));
             Assert.That(ElympicsEndpoints.Lobby, Is.EqualTo("https://lobby.elympics.ai"));
             Assert.That(ElympicsEndpoints.GameServers, Is.EqualTo("https://gs.elympics.ai/"));
-            Assert.That(ElympicsEndpoints.Platform, Is.EqualTo("https://api-demo.joyflick.com/api"));
+            Assert.That(ElympicsEndpoints.Platform, Is.EqualTo("https://api-us.joyflick.com/v2/platform"));
         }
 
         [Test]
@@ -201,7 +201,7 @@ namespace Elympics.Editor.Tests
 
             Assert.That(warning, Does.StartWith("This build connects to Production; your Editor uses Staging. Fix: launch it with "));
             Assert.That(warning, Does.Contain("--elympics-api=https://api-server.stg.elympics.ai --elympics-lobby=https://lobby.stg.elympics.ai --elympics-gs=https://gs.stg.elympics.ai/ "));
-            Assert.That(warning, Does.Contain("--elympics-platform=https://joyflick-demo-backend.stg.elympics.ai/api (WebGL: the elympicsApi, "));
+            Assert.That(warning, Does.Contain("--elympics-platform=https://api-eu-stg.joyflick.com/v2/platform (WebGL: the elympicsApi, "));
             Assert.That(warning, Does.EndWith(", or switch Preferences → Elympics to Production."));
         }
     }

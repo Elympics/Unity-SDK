@@ -27,7 +27,7 @@ namespace Elympics.Editor.Tests
         {
             ElympicsEndpoints.ClearTestOverride();
             ElympicsEndpoints.ReadEditorPreference = _originalReader;
-            InitializeParameters(new Dictionary<string, string>());
+            _ = ApplicationParameters.InitializeParameters();
         }
 
         private static void InitializeParameters(Dictionary<string, string> envVariables) =>

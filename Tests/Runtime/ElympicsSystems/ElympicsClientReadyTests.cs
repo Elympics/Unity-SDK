@@ -232,6 +232,26 @@ namespace Elympics.Tests
         }
 
         [UnityTest]
+        public IEnumerator ReconnectAfterThePredictedStartKeepsTheGameStartedAndReportsTheMove()
+        {
+            yield return ReceiveStartDelay(3);
+            _client.MarkReady();
+            _client.SendReadyIfPending(Tick);
+            SetClientTick(Tick + 3);
+            _client.NotifyGameStartedIfReached();
+
+            ResetClientForReconnect();
+            SetClientTick(Tick + 4);
+
+            Assert.That(_client.IsGameStarted, Is.True);
+
+            yield return ReceiveGameStart(Tick + 5);
+
+            Assert.That(_handler.Moves, Is.EqualTo(new[] { (Tick + 3, Tick + 5) }));
+            Assert.That(_client.GameStartTick, Is.EqualTo(Tick + 5));
+        }
+
+        [UnityTest]
         public IEnumerator ReconnectKeepsTheStartTickFromTheServer()
         {
             yield return ReceiveGameStart(Tick + 5);
@@ -253,6 +273,9 @@ namespace Elympics.Tests
             Assert.That(((ElympicsGameStartMessage)gameStart).StartTick, Is.EqualTo(77));
             Assert.That(((ElympicsStartDelayMessage)startDelay).DelayTicks, Is.EqualTo(9));
         }
+
+        private void SetClientTick(long tick) =>
+            typeof(ElympicsClient).GetField("_tick", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(_client, tick);
 
         private void ResetClientForReconnect() =>
             _ = typeof(ElympicsClient).GetMethod("ResetForReconnect", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(_client, null);

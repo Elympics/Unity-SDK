@@ -318,7 +318,9 @@ namespace Elympics
             _serverWorldState.ResetToEmpty();
             if (_readyState == ReadyState.Sent)
                 _readyState = ReadyState.Resend;
-            _predictedGameStartTick = null;
+            // Once the predicted start has run, the game stays started, and a different start from the server is reported as moved.
+            if (!GameStartReached)
+                _predictedGameStartTick = null;
             _currentTicksWithoutPrediction = 0;
             _previousTick = 0;
             _lastDelayedInputTick = 0;

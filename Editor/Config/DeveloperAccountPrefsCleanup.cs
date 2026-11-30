@@ -20,8 +20,17 @@ namespace Elympics.Editor
 
         internal static readonly string[] Markers = { "IsLogin", "AuthTokenExp" };
 
+        // Runs once per user: EditorPrefs are shared with projects on older SDKs, whose login a later run would wipe.
+        private const string CleanupDoneKey = "Elympics/DeveloperAccountPrefsCleanupDone";
+
         [InitializeOnLoadMethod]
-        private static void DeleteStoredLogin() => DeleteKeysIfMarked(Markers, Keys);
+        private static void DeleteStoredLogin()
+        {
+            if (EditorPrefs.GetBool(CleanupDoneKey))
+                return;
+            _ = DeleteKeysIfMarked(Markers, Keys);
+            EditorPrefs.SetBool(CleanupDoneKey, true);
+        }
 
         // Username, Password and the like are generic names other tools may own, so touch them only when an Elympics login left a marker.
         internal static bool DeleteKeysIfMarked(string[] markers, string[] keys)

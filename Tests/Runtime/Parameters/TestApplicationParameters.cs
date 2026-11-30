@@ -73,6 +73,11 @@ namespace Elympics.Tests.Parameters
         [TestCase("https://elympics.ai.evil.com")]
         [TestCase("https://x@evil.com")]
         [TestCase("https://elympics.ai")]
+        [TestCase("https://x.elympics.ai:443@evil.com")]
+        [TestCase("https://x.elympics.ai%5C@evil.com")]
+        [TestCase("https://evil.com#@x.elympics.ai")]
+        [TestCase("https://evil.com?@x.elympics.ai")]
+        [TestCase("https://evil.com/\\@x.elympics.ai")]
         public void EndpointFromUrlQueryIsRejectedForOtherHosts(string value)
         {
             var urlQuery = new NameValueCollection { { "elympicsLobby", value } };

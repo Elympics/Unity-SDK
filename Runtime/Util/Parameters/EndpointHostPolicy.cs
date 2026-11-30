@@ -12,10 +12,9 @@ namespace Elympics
         {
             if (uri.Scheme != Uri.UriSchemeHttps)
                 return false;
-            var host = uri.Host;
+            // Subdomains only: the game-server host gets a "<region>-" prefix, which would turn a bare domain into a foreign one.
             foreach (var domain in TrustedDomains)
-                if (string.Equals(host, domain, StringComparison.OrdinalIgnoreCase)
-                    || host.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase))
+                if (uri.Host.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase))
                     return true;
             return false;
         }

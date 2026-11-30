@@ -75,7 +75,7 @@ Under `Runtime/GameEngine/Libraries/`:
 
 ## Tests
 - **`Tests/Editor/BuildOnly`** (category `BuildOnly`): calls `BuildOnlyStripper.Process` on Cecil copies of the fixture assemblies in `Fixtures/` (the Editor never strips them), with golden-IL, byte-level, runtime-behaviour and post-build-scan tests.
-- **`Tests/Editor`:** RPC weaving validation, endpoint and file checks, the Editor API, and `UnityCli/` (the CLI commands). `EditorApiFakes` (`FakeTransport`, `EditorApiScope`) fakes the backend.
+- **`Tests/Editor`:** RPC weaving validation, endpoint resolution, the Editor API, and `UnityCli/` (the CLI commands). `EditorApiFakes` (`FakeTransport`, `EditorApiScope`) fakes the backend.
 - **`Tests/Runtime`:** runs in the editor only (all player platforms excluded).
   - Uses NUnit and NSubstitute. Runtime internals are visible to `DynamicProxyGenAssembly2` so they can be mocked.
   - Shared mocks and asserts are in `Tests/Runtime/Common/` and `Tests/Runtime/Util/`.

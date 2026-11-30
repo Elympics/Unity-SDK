@@ -3,7 +3,7 @@ using MatchTcpClients.Synchronizer;
 
 namespace Elympics
 {
-    public interface IMatchClient : IDisposable
+    internal interface IMatchClient : IDisposable
     {
         event Action<TimeSynchronizationData> Synchronized;
         event Action<ElympicsSnapshot> SnapshotReceived;

@@ -30,7 +30,7 @@ namespace Elympics
         private const string PrefabExtension = ".prefab";
         internal const string PendingPathsKey = "Elympics.PrefabRegistry.PendingPaths";
         internal const string ScannedVersionKey = "Elympics.PrefabRegistry.ScannedVersion";
-        private const string MovedOutOfResourcesKey = "Elympics.PrefabRegistry.MovedOutOfResources";
+        internal const string MovedOutOfResourcesKey = "Elympics.PrefabRegistry.MovedOutOfResources";
 
         private static bool isUpdateScheduled;
         private static string? elympicsBehaviourScriptPath;

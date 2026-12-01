@@ -189,20 +189,28 @@ namespace Elympics.Editor.Tests
         [TestCase(false)]
         public void RemovingTheRegistryAssetForcesAFullRescan(bool deleted)
         {
+            const string movedPrefabPath = "Assets/Units/Tank.prefab";
             var registryPaths = new[] { PrefabRegistryCollector.RegistryAssetPath };
+            var movedAssets = deleted ? new[] { movedPrefabPath } : new[] { "Assets/Registry.asset", movedPrefabPath };
+            var movedFromAssetPaths = deleted
+                ? new[] { "Assets/Resources/Units/Tank.prefab" }
+                : new[] { PrefabRegistryCollector.RegistryAssetPath, "Assets/Resources/Units/Tank.prefab" };
             var none = System.Array.Empty<string>();
             var scannedVersion = SessionState.GetInt(PrefabRegistryCollector.ScannedVersionKey, 0);
+            var movedOutOfResources = SessionState.GetString(PrefabRegistryCollector.MovedOutOfResourcesKey, string.Empty);
             try
             {
                 SessionState.SetInt(PrefabRegistryCollector.ScannedVersionKey, PrefabRegistryCollector.CollectorVersion);
 
-                PrefabRegistryPostprocessor.OnAssetsChanged(none, deleted ? registryPaths : none, none, deleted ? none : registryPaths);
+                PrefabRegistryPostprocessor.OnAssetsChanged(none, deleted ? registryPaths : none, movedAssets, movedFromAssetPaths);
 
                 Assert.That(SessionState.GetInt(PrefabRegistryCollector.ScannedVersionKey, 0), Is.Zero);
+                Assert.That(SessionState.GetString(PrefabRegistryCollector.MovedOutOfResourcesKey, string.Empty).Split('\n'), Does.Contain(movedPrefabPath));
             }
             finally
             {
                 SessionState.SetInt(PrefabRegistryCollector.ScannedVersionKey, scannedVersion);
+                SessionState.SetString(PrefabRegistryCollector.MovedOutOfResourcesKey, movedOutOfResources);
             }
         }
 

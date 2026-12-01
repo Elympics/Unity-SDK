@@ -19,6 +19,7 @@ namespace Elympics
 
         internal static void OnAssetsChanged(string[] importedAssets, string[] deletedAssets, string[] movedAssets, string[] movedFromAssetPaths)
         {
+            PrefabRegistryCollector.AddMovedOutOfResourcesPaths(FindPathsMovedOutOfResources(movedAssets, movedFromAssetPaths));
             // Rebuilding a deleted registry from the changed prefabs alone would drop every other prefab.
             if (deletedAssets.Contains(PrefabRegistryCollector.RegistryAssetPath, StringComparer.OrdinalIgnoreCase)
                 || movedFromAssetPaths.Contains(PrefabRegistryCollector.RegistryAssetPath, StringComparer.OrdinalIgnoreCase))
@@ -28,7 +29,6 @@ namespace Elympics
                 PrefabRegistryCollector.ScheduleUpdate();
                 return;
             }
-            PrefabRegistryCollector.AddMovedOutOfResourcesPaths(FindPathsMovedOutOfResources(movedAssets, movedFromAssetPaths));
             PrefabRegistryCollector.AddPendingPaths(importedAssets.Concat(deletedAssets).Concat(movedAssets).Concat(movedFromAssetPaths));
         }
 

@@ -46,7 +46,6 @@ namespace Elympics.Editor.UnityCli
 
         public const string BuildFailed = "ELYMPICS_BUILD_FAILED";
         public const string MissingBuildModule = "ELYMPICS_MISSING_BUILD_MODULE";
-        public const string BuildDirNotFound = "ELYMPICS_BUILD_DIR_NOT_FOUND";
 
         public static string Format(string code, string message, string? fix) =>
             string.IsNullOrWhiteSpace(fix) ? $"{code}: {message}" : $"{code}: {message}{FixMarker}{fix}";

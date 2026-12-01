@@ -3,8 +3,11 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
+using System.Text.RegularExpressions;
 using Elympics.Editor.Config;
 using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace Elympics.Editor.Tests
 {
@@ -167,9 +170,26 @@ namespace Elympics.Editor.Tests
         [Test]
         public void PlatformAndGuestSlotParametersAreRead()
         {
-            InitializeParameters(new Dictionary<string, string> { { "ELYMPICS_GUEST_SLOT", "3" } });
+            InitializeParameters(new Dictionary<string, string>
+            {
+                { "ELYMPICS_PLATFORM", "https://platform.example/api" },
+                { "ELYMPICS_GUEST_SLOT", "3" },
+            });
 
+            Assert.That(ApplicationParameters.Parameters.PlatformEndpoint.GetValue()?.ToString(), Is.EqualTo("https://platform.example/api"));
             Assert.That(ApplicationParameters.Parameters.GuestSlot.GetValue(), Is.EqualTo("3"));
+        }
+
+        [Test]
+        public void RejectedUrlQueryEndpointFallsBackToThePreset()
+        {
+            SetPreference(ElympicsEnvironment.Production);
+            var urlQuery = new NameValueCollection { { "elympicsApi", "https://evil.example" } };
+            LogAssert.Expect(LogType.Exception, new Regex("Error parsing the value of application parameter"));
+
+            Assert.IsFalse(ApplicationParameters.Parameters.Initialize(new Dictionary<string, string>(), Array.Empty<string>(), urlQuery, new NameValueCollection()));
+
+            Assert.That(ElympicsEndpoints.Api, Is.EqualTo(ElympicsEndpoints.Production.ApiUrl));
         }
 
         [Test]

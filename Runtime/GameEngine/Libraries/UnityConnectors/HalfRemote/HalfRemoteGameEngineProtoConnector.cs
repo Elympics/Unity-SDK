@@ -22,8 +22,7 @@ namespace UnityConnectors.HalfRemote
 {
     internal class HalfRemoteGameEngineProtoConnector : IDisposable, IGameEngineProtoReceiver, IWebClientInitializer
     {
-        private readonly List<IHalfRemoteGameEngineServer> _listeners;
-        private readonly IWebClientInitializer _webClientInitializer;
+        private readonly WebHalfRemoteGameEngineServer _server;
         private readonly IGameEngine _gameEngineAdapter;
 
         private static readonly Guid MatchId = Guid.NewGuid();
@@ -60,22 +59,16 @@ namespace UnityConnectors.HalfRemote
 
             var serverNtpReceiver = new ServerNtpReceiver();
 
-            var webHalfRemoteGameEngineServer = new WebHalfRemoteGameEngineServer(webListenEndpoint, this, serverNtpReceiver);
-            _webClientInitializer = webHalfRemoteGameEngineServer;
-            _listeners = new List<IHalfRemoteGameEngineServer> { webHalfRemoteGameEngineServer };
-
-            foreach (var listener in _listeners)
-            {
-                listener.ClientConnectingError += OnClientConnectingError;
-                listener.ReliableClientConnected += OnReliableClientConnected;
-                listener.ReliableClientReceivingError += OnReliableClientReceivingError;
-                listener.ReliableClientReceivingEnded += OnReliableClientReceivingEnded;
-                listener.UnreliableClientConnected += OnUnreliableClientConnected;
-                listener.UnreliableClientReceivingError += OnUnreliableClientReceivingError;
-                listener.UnreliableClientReceivingEnded += OnUnreliableClientReceivingEnded;
-                listener.ListeningError += OnListeningError;
-                listener.ListeningEnded += OnListeningEnded;
-            }
+            _server = new WebHalfRemoteGameEngineServer(webListenEndpoint, this, serverNtpReceiver);
+            _server.ClientConnectingError += OnClientConnectingError;
+            _server.ReliableClientConnected += OnReliableClientConnected;
+            _server.ReliableClientReceivingError += OnReliableClientReceivingError;
+            _server.ReliableClientReceivingEnded += OnReliableClientReceivingEnded;
+            _server.UnreliableClientConnected += OnUnreliableClientConnected;
+            _server.UnreliableClientReceivingError += OnUnreliableClientReceivingError;
+            _server.UnreliableClientReceivingEnded += OnUnreliableClientReceivingEnded;
+            _server.ListeningError += OnListeningError;
+            _server.ListeningEnded += OnListeningEnded;
 
             _gameEngineAdapter = gameEngineAdapter;
             _gameEngineAdapter.InGameDataForPlayerOnReliableChannelGenerated += OnInGameDataForPlayerOnReliableChannelGenerated;
@@ -124,8 +117,7 @@ namespace UnityConnectors.HalfRemote
         private void DisconnectClients()
         {
             _stopped = true;
-            foreach (var listener in _listeners)
-                listener.Stop();
+            _server.Stop();
         }
 
         private void OnReliableClientConnected(Guid clientId, GameEngineProtoClient client)
@@ -187,8 +179,7 @@ namespace UnityConnectors.HalfRemote
 
         public void Listen()
         {
-            foreach (var listener in _listeners)
-                listener.Start();
+            _server.Start();
         }
 
         private void OnInGameDataForPlayerOnReliableChannelGenerated(byte[] data, string userId)
@@ -222,20 +213,17 @@ namespace UnityConnectors.HalfRemote
 
         public void Dispose()
         {
-            if (_listeners == null)
+            if (_server == null)
                 return;
 
             _stopped = true;
-            foreach (var listener in _listeners)
-            {
-                listener.Stop();
-                listener.Dispose();
-            }
+            _server.Stop();
+            _server.Dispose();
         }
 
         public Task<string> InitClientAndCreateAnswer(OfferWithCandidates offer)
         {
-            return _webClientInitializer.InitClientAndCreateAnswer(offer);
+            return _server.InitClientAndCreateAnswer(offer);
         }
     }
 }

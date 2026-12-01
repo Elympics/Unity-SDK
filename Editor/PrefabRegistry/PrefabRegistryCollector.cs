@@ -30,6 +30,7 @@ namespace Elympics
         private const string PrefabExtension = ".prefab";
         internal const string PendingPathsKey = "Elympics.PrefabRegistry.PendingPaths";
         internal const string ScannedVersionKey = "Elympics.PrefabRegistry.ScannedVersion";
+        private const string MovedOutOfResourcesKey = "Elympics.PrefabRegistry.MovedOutOfResources";
 
         private static bool isUpdateScheduled;
         private static string? elympicsBehaviourScriptPath;
@@ -48,6 +49,7 @@ namespace Elympics
         /// <returns>True if the registry asset was written.</returns>
         internal static bool RescanAll(out ElympicsPrefabRegistry? registry)
         {
+            KeepMovedPrefabsRegistered(TakeSessionPaths(MovedOutOfResourcesKey));
             SessionState.EraseString(PendingPathsKey);
             SessionState.SetInt(ScannedVersionKey, CollectorVersion);
             var entries = new List<ElympicsPrefabRegistry.Entry>();
@@ -61,6 +63,7 @@ namespace Elympics
         /// <returns>True if the registry asset was written.</returns>
         internal static bool Update(IEnumerable<string> changedPaths)
         {
+            KeepMovedPrefabsRegistered(TakeSessionPaths(MovedOutOfResourcesKey));
             var registry = LoadRegistry();
             var entriesByGuid = new Dictionary<string, ElympicsPrefabRegistry.Entry>(StringComparer.Ordinal);
             if (registry != null)
@@ -155,7 +158,7 @@ namespace Elympics
                 if (IsFullRescanNeeded())
                     _ = RescanAll(out _);
                 else
-                    _ = Update(TakePendingPaths());
+                    _ = Update(TakeSessionPaths(PendingPathsKey));
             }
             catch (Exception e)
             {
@@ -163,29 +166,60 @@ namespace Elympics
             }
         }
 
-        internal static void AddPendingPaths(IEnumerable<string> paths)
+        internal static void AddPendingPaths(IEnumerable<string> paths) => AddSessionPaths(PendingPathsKey, paths);
+
+        /// <summary>Queues prefabs moved out of Resources, so that the next update enables Instantiable on them before re-evaluating them.</summary>
+        internal static void AddMovedOutOfResourcesPaths(IEnumerable<string> paths) => AddSessionPaths(MovedOutOfResourcesKey, paths);
+
+        private static void AddSessionPaths(string key, IEnumerable<string> paths)
         {
-            var pending = new HashSet<string>(ReadPendingPaths(), StringComparer.Ordinal);
+            var queued = new HashSet<string>(ReadSessionPaths(key), StringComparer.Ordinal);
             var added = false;
             foreach (var path in paths)
                 if (IsPrefabPath(path))
-                    added |= pending.Add(path);
+                    added |= queued.Add(path);
             if (!added)
                 return;
             // SessionState survives the domain reload that may come before delayCall runs.
-            SessionState.SetString(PendingPathsKey, string.Join("\n", pending));
+            SessionState.SetString(key, string.Join("\n", queued));
             ScheduleUpdate();
         }
 
-        private static string[] TakePendingPaths()
+        private static string[] TakeSessionPaths(string key)
         {
-            var paths = ReadPendingPaths();
-            SessionState.EraseString(PendingPathsKey);
+            var paths = ReadSessionPaths(key);
+            SessionState.EraseString(key);
             return paths;
         }
 
-        private static string[] ReadPendingPaths() =>
-            SessionState.GetString(PendingPathsKey, string.Empty).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        private static string[] ReadSessionPaths(string key) =>
+            SessionState.GetString(key, string.Empty).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+
+        /// <summary>Enables Instantiable on the root of each prefab, so that moving it out of Resources doesn't unregister it.</summary>
+        private static void KeepMovedPrefabsRegistered(IEnumerable<string> prefabPaths)
+        {
+            foreach (var path in prefabPaths)
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                if (prefab == null || IsInPlayerResources(path))
+                    continue;
+                if (!prefab.TryGetComponent<ElympicsBehaviour>(out var rootBehaviour))
+                {
+                    if (prefab.GetComponentInChildren<ElympicsBehaviour>(true) != null)
+                        ElympicsLogger.LogWarning($"Prefab {path} was moved out of Resources and is no longer in the prefab registry, because only a child has an "
+                            + $"{nameof(ElympicsBehaviour)}. Fix: add an {nameof(ElympicsBehaviour)} to the root of the prefab and enable Instantiable.");
+                    continue;
+                }
+                var serializedBehaviour = new SerializedObject(rootBehaviour);
+                var instantiable = serializedBehaviour.FindProperty(nameof(ElympicsBehaviour.instantiable));
+                if (instantiable.boolValue)
+                    continue;
+                instantiable.boolValue = true;
+                _ = serializedBehaviour.ApplyModifiedPropertiesWithoutUndo();
+                AssetDatabase.SaveAssetIfDirty(prefab);
+                ElympicsLogger.LogInfo($"Prefab {path} was moved out of Resources, so Instantiable was enabled on it to keep it in the prefab registry.");
+            }
+        }
 
         internal static bool TryCreateEntry(string path, string guid, out ElympicsPrefabRegistry.Entry entry)
         {

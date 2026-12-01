@@ -80,7 +80,14 @@ namespace Elympics.Editor.Tests
         }
 
         [Test]
-        public void MovingAPrefabOutOfResourcesKeepsItRegistered()
+        public void MovingAPrefabOutOfResourcesKeepsItRegistered() =>
+            AssertMoveKeepsPrefabRegistered($"{TempFolder}/Resources/Units/Moved.prefab", $"{TempFolder}/Moved.prefab", $"{TempFolder}/Moved.prefab");
+
+        [Test]
+        public void RenamingAResourcesFolderKeepsItsPrefabsRegistered() =>
+            AssertMoveKeepsPrefabRegistered($"{TempFolder}/Resources", $"{TempFolder}/Content", $"{TempFolder}/Content/Units/Moved.prefab");
+
+        private static void AssertMoveKeepsPrefabRegistered(string moveFrom, string moveTo, string newPrefabPath)
         {
             var registryExisted = PrefabRegistryCollector.LoadRegistry() != null;
             try
@@ -89,15 +96,11 @@ namespace Elympics.Editor.Tests
                 var guid = AssetDatabase.AssetPathToGUID(oldPath);
                 _ = PrefabRegistryCollector.RescanAll(out var registry);
                 Assert.That(registry!.Entries.Select(entry => entry.guid), Does.Contain(guid));
-                var newPath = $"{TempFolder}/Moved.prefab";
-                Assert.That(AssetDatabase.MoveAsset(oldPath, newPath), Is.Empty);
-                Assert.That(PrefabRegistryPostprocessor.FindPrefabsMovedOutOfResources(new[] { newPath }, new[] { oldPath }), Is.EqualTo(new[] { newPath }));
-                Assert.That(TryCreateEntry(newPath, out _), Is.False);
 
-                PrefabRegistryPostprocessor.KeepMovedPrefabsRegistered(new[] { newPath });
-                _ = PrefabRegistryCollector.Update(new[] { oldPath, newPath });
+                Assert.That(AssetDatabase.MoveAsset(moveFrom, moveTo), Is.Empty);
+                _ = PrefabRegistryCollector.Update(new[] { oldPath, newPrefabPath });
 
-                Assert.That(TryCreateEntry(newPath, out _), Is.True);
+                Assert.That(TryCreateEntry(newPrefabPath, out _), Is.True);
                 Assert.That(PrefabRegistryCollector.LoadRegistry()!.Entries.Select(entry => entry.guid), Does.Contain(guid));
             }
             finally
@@ -120,7 +123,7 @@ namespace Elympics.Editor.Tests
                 Assert.That(AssetDatabase.MoveAsset(oldPath, newPath), Is.Empty);
                 LogAssert.Expect(LogType.Warning, new Regex("Nested.prefab was moved out of Resources.*Fix: add an ElympicsBehaviour to the root"));
 
-                PrefabRegistryPostprocessor.KeepMovedPrefabsRegistered(new[] { newPath });
+                _ = PrefabRegistryCollector.Update(new[] { oldPath, newPath });
 
                 Assert.That(TryCreateEntry(newPath, out _), Is.False);
             }

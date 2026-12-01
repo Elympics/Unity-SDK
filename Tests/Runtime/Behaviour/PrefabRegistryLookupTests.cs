@@ -11,11 +11,11 @@ namespace Elympics.Tests
         private const string InResourcesPath = "Units/InResources";
         private const string InResourcesGuid = "5b0c2a4e9f6d4c1e8a7b3d2f1e0c9b8a";
         private const int InResourcesId = 0x5b0c2a4e;
-        private const string SpawnableGuid = "f2a1b3c4d5e6f708192a3b4c5d6e7f80";
-        private const int SpawnableId = 0x72a1b3c4; // The top bit of the GUID's first 32 bits is dropped.
+        private const string InstantiableGuid = "f2a1b3c4d5e6f708192a3b4c5d6e7f80";
+        private const int InstantiableId = 0x72a1b3c4; // The top bit of the GUID's first 32 bits is dropped.
 
         private GameObject _inResources;
-        private GameObject _spawnable;
+        private GameObject _instantiable;
         private GameObject _unregistered;
         private PrefabRegistryLookup _lookup;
 
@@ -23,13 +23,13 @@ namespace Elympics.Tests
         public void SetUp()
         {
             _inResources = new GameObject("InResources");
-            _spawnable = new GameObject("Spawnable");
+            _instantiable = new GameObject("Instantiable");
             _unregistered = new GameObject("Unregistered");
             var registry = ScriptableObject.CreateInstance<ElympicsPrefabRegistry>();
             registry.SetContents(new[]
             {
                 new ElympicsPrefabRegistry.Entry(InResourcesGuid, _inResources),
-                new ElympicsPrefabRegistry.Entry(SpawnableGuid, _spawnable),
+                new ElympicsPrefabRegistry.Entry(InstantiableGuid, _instantiable),
             }, new Hash128(1, 2, 3, 4), 1);
             _lookup = new PrefabRegistryLookup(registry, LoadFromFakeResources);
         }
@@ -38,7 +38,7 @@ namespace Elympics.Tests
         public void TearDown()
         {
             Object.DestroyImmediate(_inResources);
-            Object.DestroyImmediate(_spawnable);
+            Object.DestroyImmediate(_instantiable);
             Object.DestroyImmediate(_unregistered);
         }
 
@@ -53,16 +53,14 @@ namespace Elympics.Tests
         public void PrefabsMapToIdsFromTheirGuids()
         {
             Assert.That(_lookup.GetId(_inResources), Is.EqualTo(InResourcesId));
-            Assert.That(_lookup.GetId(_spawnable), Is.EqualTo(SpawnableId));
-            Assert.That(_lookup.GetPrefab(SpawnableId), Is.SameAs(_spawnable));
+            Assert.That(_lookup.GetId(_instantiable), Is.EqualTo(InstantiableId));
+            Assert.That(_lookup.GetPrefab(InstantiableId), Is.SameAs(_instantiable));
         }
 
         [Test]
         public void ResourcesPathsMapToTheIdsOfTheirPrefabs()
         {
             Assert.That(_lookup.GetId(InResourcesPath), Is.EqualTo(InResourcesId));
-            Assert.That(_lookup.TryGetIdByResourcesPath(InResourcesPath, out var id), Is.True);
-            Assert.That(id, Is.EqualTo(InResourcesId));
         }
 
         [Test]
@@ -75,10 +73,10 @@ namespace Elympics.Tests
                 registry.SetContents(new[]
                 {
                     new ElympicsPrefabRegistry.Entry("00000000000000000000000000000001", extra),
-                    new ElympicsPrefabRegistry.Entry(SpawnableGuid, _spawnable),
+                    new ElympicsPrefabRegistry.Entry(InstantiableGuid, _instantiable),
                 }, default, 1);
 
-                Assert.That(new PrefabRegistryLookup(registry).GetPrefab(SpawnableId), Is.SameAs(_spawnable));
+                Assert.That(new PrefabRegistryLookup(registry).GetPrefab(InstantiableId), Is.SameAs(_instantiable));
             }
             finally
             {
@@ -93,12 +91,12 @@ namespace Elympics.Tests
             registry.SetContents(new[]
             {
                 new ElympicsPrefabRegistry.Entry("72a1b3c4000000000000000000000000", _inResources),
-                new ElympicsPrefabRegistry.Entry(SpawnableGuid, _spawnable),
+                new ElympicsPrefabRegistry.Entry(InstantiableGuid, _instantiable),
             }, default, 1);
 
             var exception = Assert.Throws<ElympicsException>(() => _ = new PrefabRegistryLookup(registry));
 
-            StringAssert.Contains($"same prefab ID {SpawnableId}", exception.Message);
+            StringAssert.Contains($"same prefab ID {InstantiableId}", exception.Message);
             StringAssert.Contains("Fix: duplicate one of them", exception.Message);
         }
 
@@ -119,12 +117,7 @@ namespace Elympics.Tests
             var exception = Assert.Throws<ElympicsException>(() => _lookup.GetId(path));
 
             StringAssert.Contains("There is no prefab at Resources path", exception.Message);
-            Assert.That(_lookup.TryGetIdByResourcesPath(path, out _), Is.False);
         }
-
-        [Test]
-        public void UnregisteredPrefabAtAResourcesPathIsNotFound() =>
-            Assert.That(_lookup.TryGetIdByResourcesPath("Units/Unregistered", out _), Is.False);
 
         [TestCase(-1)]
         [TestCase(1)]

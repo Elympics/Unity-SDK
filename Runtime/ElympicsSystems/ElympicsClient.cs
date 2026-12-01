@@ -539,7 +539,7 @@ namespace Elympics
         {
             if (serverHello.PrefabRegistryHash != _prefabRegistryHash)
                 _logger.WithMethodName().LogError($"The server's prefab registry (hash {serverHello.PrefabRegistryHash}) differs from this client's "
-                    + $"(hash {_prefabRegistryHash}), so objects spawned with ElympicsInstantiate may fail to appear. "
+                    + $"(hash {_prefabRegistryHash}), so spawning a prefab the server doesn't know throws an \"unknown prefab ID\" exception. "
                     + PrefabRegistryLookup.RebuildFix);
         }
 

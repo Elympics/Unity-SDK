@@ -13,22 +13,22 @@ namespace Elympics
 {
     /// <summary>Keeps <see cref="ElympicsPrefabRegistry"/> in sync with the project's networked prefabs.</summary>
     /// <remarks>
-    /// A prefab is registered if its root <see cref="ElympicsBehaviour"/> is spawnable, or if it is in a player Resources folder
+    /// A prefab is registered if its root <see cref="ElympicsBehaviour"/> is instantiable, or if it is in a player Resources folder
     /// and contains an <see cref="ElympicsBehaviour"/>.
     /// </remarks>
     [InitializeOnLoad]
     internal static class PrefabRegistryCollector
     {
         /// <summary>Bump whenever the entry rule or the hash recipe changes, so existing registries get rescanned.</summary>
-        internal const int CollectorVersion = 3;
-        /// <summary>The SDK's own Resources/Elympics.prefab, which games never spawn.</summary>
-        internal const string SdkPrefabGuid = "f96262bc694c229408688203398b88ed";
+        internal const int CollectorVersion = 1;
         internal const string RegistryAssetPath = ElympicsConfig.ElympicsResourcesPath + "/ElympicsPrefabRegistry.asset";
 
+        /// <summary>The SDK's own prefabs (such as Resources/Elympics.prefab) are never spawned by games.</summary>
+        private const string SdkPackagePath = "Packages/com.daftmobile.elympics/";
         private const string ResourcesFolder = "Resources";
         private const string EditorFolder = "Editor";
         private const string PrefabExtension = ".prefab";
-        private const string PendingPathsKey = "Elympics.PrefabRegistry.PendingPaths";
+        internal const string PendingPathsKey = "Elympics.PrefabRegistry.PendingPaths";
         internal const string ScannedVersionKey = "Elympics.PrefabRegistry.ScannedVersion";
 
         private static bool isUpdateScheduled;
@@ -44,8 +44,9 @@ namespace Elympics
         }
 
         /// <summary>Rescans every prefab in the project and saves the registry if it changed.</summary>
+        /// <param name="registry">The registry asset after the scan, or null if there is none.</param>
         /// <returns>True if the registry asset was written.</returns>
-        internal static bool RescanAll()
+        internal static bool RescanAll(out ElympicsPrefabRegistry? registry)
         {
             SessionState.EraseString(PendingPathsKey);
             SessionState.SetInt(ScannedVersionKey, CollectorVersion);
@@ -53,7 +54,7 @@ namespace Elympics
             foreach (var guid in AssetDatabase.FindAssets("t:Prefab"))
                 if (TryCreateEntry(AssetDatabase.GUIDToAssetPath(guid), guid, out var entry))
                     entries.Add(entry);
-            return SaveIfChanged(entries);
+            return SaveIfChanged(entries, out registry);
         }
 
         /// <summary>Re-evaluates the given prefab paths, drops entries whose prefabs are gone, and saves the registry if it changed.</summary>
@@ -79,11 +80,11 @@ namespace Elympics
                 else
                     _ = entriesByGuid.Remove(guid);
             }
-            return SaveIfChanged(entriesByGuid.Values);
+            return SaveIfChanged(entriesByGuid.Values, out _);
         }
 
         /// <summary>True if <paramref name="assetPath"/> is in a Resources folder that is included in player builds.</summary>
-        internal static bool IsInPlayerResources(string assetPath) => GetResourcesFolderIndex(SplitPath(assetPath)) >= 0;
+        internal static bool IsInPlayerResources(string assetPath) => GetResourcesFolderIndex(assetPath.Split('/')) >= 0;
 
         /// <summary>Finds the asset path of the prefab whose root is <paramref name="behaviour"/>, in the Project window or in Prefab Mode.</summary>
         internal static bool TryGetPrefabRootAssetPath(ElympicsBehaviour behaviour, out string prefabPath)
@@ -115,8 +116,7 @@ namespace Elympics
         [MenuItem(ElympicsEditorMenuPaths.RescanPrefabRegistry, priority = 7)]
         private static void RescanAllFromMenu()
         {
-            var changed = RescanAll();
-            var registry = LoadRegistry();
+            var changed = RescanAll(out var registry);
             ElympicsLogger.LogInfo($"Elympics prefab registry rescanned: {registry?.Entries.Count ?? 0} prefab(s), "
                 + (changed ? "registry updated." : "no changes."));
         }
@@ -130,7 +130,7 @@ namespace Elympics
             return SessionState.GetInt(ScannedVersionKey, 0) != CollectorVersion;
         }
 
-        private static void ScheduleUpdate()
+        internal static void ScheduleUpdate()
         {
             if (isUpdateScheduled)
                 return;
@@ -153,7 +153,7 @@ namespace Elympics
             try
             {
                 if (IsFullRescanNeeded())
-                    _ = RescanAll();
+                    _ = RescanAll(out _);
                 else
                     _ = Update(TakePendingPaths());
             }
@@ -163,7 +163,7 @@ namespace Elympics
             }
         }
 
-        private static void AddPendingPaths(IEnumerable<string> paths)
+        internal static void AddPendingPaths(IEnumerable<string> paths)
         {
             var pending = new HashSet<string>(ReadPendingPaths(), StringComparer.Ordinal);
             var added = false;
@@ -190,7 +190,7 @@ namespace Elympics
         internal static bool TryCreateEntry(string path, string guid, out ElympicsPrefabRegistry.Entry entry)
         {
             entry = default;
-            if (guid == SdkPrefabGuid || !IsPrefabPath(path) || !DependsOnElympicsBehaviour(path))
+            if (path.StartsWith(SdkPackagePath, StringComparison.Ordinal) || !IsPrefabPath(path) || !DependsOnElympicsBehaviour(path))
                 return false;
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
             if (prefab == null)
@@ -199,7 +199,7 @@ namespace Elympics
             var inResources = IsInPlayerResources(path);
             var isRegistered = inResources
                 ? prefab.GetComponentInChildren<ElympicsBehaviour>(true) != null
-                : prefab.TryGetComponent<ElympicsBehaviour>(out var rootBehaviour) && rootBehaviour.spawnable;
+                : prefab.TryGetComponent<ElympicsBehaviour>(out var rootBehaviour) && rootBehaviour.instantiable;
             if (!isRegistered)
                 return false;
             entry = new ElympicsPrefabRegistry.Entry(guid, prefab);
@@ -223,13 +223,13 @@ namespace Elympics
             return string.Empty;
         }
 
-        private static bool SaveIfChanged(IEnumerable<ElympicsPrefabRegistry.Entry> entries)
+        private static bool SaveIfChanged(IEnumerable<ElympicsPrefabRegistry.Entry> entries, out ElympicsPrefabRegistry? registry)
         {
             var sorted = entries.OrderBy(entry => entry.guid, StringComparer.Ordinal).ToArray();
             var hash = ComputeHash(sorted.Select(entry => entry.guid));
             if (FindIdCollision(sorted) is { } collision)
                 ElympicsLogger.LogError(collision);
-            var registry = LoadRegistry();
+            registry = LoadRegistry();
             if (registry == null)
             {
                 if (sorted.Length == 0)
@@ -240,7 +240,7 @@ namespace Elympics
                 AssetDatabase.CreateAsset(registry, RegistryAssetPath);
                 return true;
             }
-            if (registry.Hash == hash && registry.CollectorVersion == CollectorVersion && registry.Entries.SequenceEqual(sorted, EntryComparer.Instance))
+            if (registry.Hash == hash && registry.CollectorVersion == CollectorVersion && registry.Entries.SequenceEqual(sorted))
                 return false;
             registry.SetContents(sorted, hash, CollectorVersion);
             EditorUtility.SetDirty(registry);
@@ -265,9 +265,7 @@ namespace Elympics
 
         internal static ElympicsPrefabRegistry? LoadRegistry() => AssetDatabase.LoadAssetAtPath<ElympicsPrefabRegistry>(RegistryAssetPath);
 
-        private static bool IsPrefabPath(string path) => path.EndsWith(PrefabExtension, StringComparison.OrdinalIgnoreCase);
-
-        private static string[] SplitPath(string assetPath) => assetPath.Replace('\\', '/').Split('/');
+        internal static bool IsPrefabPath(string path) => path.EndsWith(PrefabExtension, StringComparison.OrdinalIgnoreCase);
 
         /// <returns>The index of the innermost Resources folder among <paramref name="segments"/>, or -1 if there is none, it is
         /// inside an Editor folder, or the path isn't under Assets or Packages.</returns>
@@ -280,40 +278,6 @@ namespace Elympics
                 return -1;
             var editorIndex = Array.IndexOf(segments, EditorFolder, 0, resourcesIndex);
             return editorIndex < 0 ? resourcesIndex : -1;
-        }
-
-        private sealed class EntryComparer : IEqualityComparer<ElympicsPrefabRegistry.Entry>
-        {
-            public static readonly EntryComparer Instance = new();
-
-            public bool Equals(ElympicsPrefabRegistry.Entry x, ElympicsPrefabRegistry.Entry y) =>
-                x.guid == y.guid && x.prefab == y.prefab;
-
-            public int GetHashCode(ElympicsPrefabRegistry.Entry entry) => entry.guid.GetHashCode();
-        }
-
-        internal sealed class Postprocessor : AssetPostprocessor
-        {
-            private static void OnPostprocessAllAssets(string[] importedAssets, string[] deletedAssets, string[] movedAssets, string[] movedFromAssetPaths)
-            {
-                if (PlayModeInstance.IsVirtualPlayer)
-                    return;
-                OnAssetsChanged(importedAssets, deletedAssets, movedAssets, movedFromAssetPaths);
-            }
-        }
-
-        internal static void OnAssetsChanged(string[] importedAssets, string[] deletedAssets, string[] movedAssets, string[] movedFromAssetPaths)
-        {
-            // Rebuilding a deleted registry from the changed prefabs alone would drop every other prefab.
-            if (deletedAssets.Contains(RegistryAssetPath, StringComparer.OrdinalIgnoreCase)
-                || movedFromAssetPaths.Contains(RegistryAssetPath, StringComparer.OrdinalIgnoreCase))
-            {
-                SessionState.EraseInt(ScannedVersionKey);
-                SessionState.EraseString(PendingPathsKey);
-                ScheduleUpdate();
-                return;
-            }
-            AddPendingPaths(importedAssets.Concat(deletedAssets).Concat(movedAssets).Concat(movedFromAssetPaths));
         }
     }
 }

@@ -72,7 +72,7 @@ namespace Elympics
         /// Synchronize a prefab instantiation and process all of its ElympicsBehaviour components.
         /// </summary>
         /// <param name="prefab">
-        /// The prefab to instantiate. It must have Spawnable enabled on its root <see cref="ElympicsBehaviour"/>,
+        /// The prefab to instantiate. It must have Instantiable enabled on its root <see cref="ElympicsBehaviour"/>,
         /// or reside in a Resources directory and contain an <see cref="ElympicsBehaviour"/>.
         /// </param>
         /// <param name="player">The player for whom the instantiated object will be predictable.</param>

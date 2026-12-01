@@ -29,7 +29,7 @@ namespace Elympics
         [SerializeField] internal ElympicsPlayer visibleFor = ElympicsPlayer.All;
         [SerializeField] internal ReplicationPriority replicationPriority = ReplicationPriority.Normal;
         [SerializeField] internal int netUpdateIntervalInTicks = 1;
-        [SerializeField] internal bool spawnable;
+        [SerializeField] internal bool instantiable;
 
         private ElympicsComponentsContainer _componentsContainer;
 

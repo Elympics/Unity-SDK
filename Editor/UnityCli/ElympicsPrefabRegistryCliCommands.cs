@@ -9,13 +9,12 @@ namespace Elympics.Editor.UnityCli
     public static class ElympicsPrefabRegistryCliCommands
     {
         [CliCommand("elympics_rescan_prefab_registry",
-            "Rescan the project for networked prefabs (Spawnable, or in Resources with an ElympicsBehaviour) and save the prefab registry "
+            "Rescan the project for networked prefabs (Instantiable, or in Resources with an ElympicsBehaviour) and save the prefab registry "
             + "if it changed. Builds do this too. Lists the registered prefabs and the registry hash.",
             Tags = new[] { "elympics/build" })]
         public static object RescanPrefabRegistry() => CliRun.Run(() =>
         {
-            var changed = PrefabRegistryCollector.RescanAll();
-            var registry = PrefabRegistryCollector.LoadRegistry();
+            var changed = PrefabRegistryCollector.RescanAll(out var registry);
             return new
             {
                 status = "ok",
@@ -23,7 +22,7 @@ namespace Elympics.Editor.UnityCli
                 assetPath = registry != null ? PrefabRegistryCollector.RegistryAssetPath : null,
                 hash = registry != null ? registry.Hash.ToString() : default(UnityEngine.Hash128).ToString(),
                 prefabs = registry == null
-                    ? new object[0]
+                    ? System.Array.Empty<object>()
                     : registry.Entries.Select(entry => (object)new
                     {
                         id = ElympicsPrefabRegistry.ComputeId(entry.guid),

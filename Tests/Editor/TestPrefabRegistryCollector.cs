@@ -1,8 +1,11 @@
 #nullable enable
 
+using System.Linq;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace Elympics.Editor.Tests
 {
@@ -10,6 +13,7 @@ namespace Elympics.Editor.Tests
     public class TestPrefabRegistryCollector
     {
         private const string TempFolder = "Assets/ElympicsPrefabRegistryTestTemp";
+        private const string SdkPrefabGuid = "f96262bc694c229408688203398b88ed";
 
         [TestCase("Assets/Resources/Units/Tank.prefab")]
         [TestCase("Assets/Game/Resources/Tank.prefab")]
@@ -41,21 +45,21 @@ namespace Elympics.Editor.Tests
         }
 
         [Test]
-        public void EntryRuleRegistersSpawnableAndNetworkedResourcesPrefabsOnly()
+        public void EntryRuleRegistersInstantiableAndNetworkedResourcesPrefabsOnly()
         {
             try
             {
-                var spawnable = CreatePrefab("Spawnable.prefab", true, false);
-                var notSpawnable = CreatePrefab("NotSpawnable.prefab", false, false);
+                var instantiable = CreatePrefab("Instantiable.prefab", true, false);
+                var notInstantiable = CreatePrefab("NotInstantiable.prefab", false, false);
                 var nestedInResources = CreatePrefab("Resources/Units/Nested.prefab", false, true);
                 var plainInResources = CreatePrefab("Resources/Plain.prefab", null, false);
                 var inEditorResources = CreatePrefab("Editor/Resources/InEditor.prefab", false, false);
 
-                Assert.That(TryCreateEntry(spawnable, out var spawnableEntry), Is.True);
-                Assert.That(spawnableEntry.guid, Is.EqualTo(AssetDatabase.AssetPathToGUID(spawnable)));
-                Assert.That(spawnableEntry.prefab, Is.SameAs(AssetDatabase.LoadAssetAtPath<GameObject>(spawnable)));
+                Assert.That(TryCreateEntry(instantiable, out var instantiableEntry), Is.True);
+                Assert.That(instantiableEntry.guid, Is.EqualTo(AssetDatabase.AssetPathToGUID(instantiable)));
+                Assert.That(instantiableEntry.prefab, Is.SameAs(AssetDatabase.LoadAssetAtPath<GameObject>(instantiable)));
                 Assert.That(TryCreateEntry(nestedInResources, out _), Is.True);
-                Assert.That(TryCreateEntry(notSpawnable, out _), Is.False);
+                Assert.That(TryCreateEntry(notInstantiable, out _), Is.False);
                 Assert.That(TryCreateEntry(plainInResources, out _), Is.False);
                 Assert.That(TryCreateEntry(inEditorResources, out _), Is.False);
             }
@@ -68,10 +72,62 @@ namespace Elympics.Editor.Tests
         [Test]
         public void SdkPrefabIsNotRegistered()
         {
-            var path = AssetDatabase.GUIDToAssetPath(PrefabRegistryCollector.SdkPrefabGuid);
+            var path = AssetDatabase.GUIDToAssetPath(SdkPrefabGuid);
+            Assume.That(path, Does.StartWith("Packages/com.daftmobile.elympics/"));
             Assume.That(AssetDatabase.LoadAssetAtPath<GameObject>(path).GetComponentInChildren<ElympicsBehaviour>(true), Is.Not.Null);
 
             Assert.That(TryCreateEntry(path, out _), Is.False);
+        }
+
+        [Test]
+        public void MovingAPrefabOutOfResourcesKeepsItRegistered()
+        {
+            var registryExisted = PrefabRegistryCollector.LoadRegistry() != null;
+            try
+            {
+                var oldPath = CreatePrefab("Resources/Units/Moved.prefab", false, false);
+                var guid = AssetDatabase.AssetPathToGUID(oldPath);
+                _ = PrefabRegistryCollector.RescanAll(out var registry);
+                Assert.That(registry!.Entries.Select(entry => entry.guid), Does.Contain(guid));
+                var newPath = $"{TempFolder}/Moved.prefab";
+                Assert.That(AssetDatabase.MoveAsset(oldPath, newPath), Is.Empty);
+                Assert.That(PrefabRegistryPostprocessor.FindPrefabsMovedOutOfResources(new[] { newPath }, new[] { oldPath }), Is.EqualTo(new[] { newPath }));
+                Assert.That(TryCreateEntry(newPath, out _), Is.False);
+
+                PrefabRegistryPostprocessor.KeepMovedPrefabsRegistered(new[] { newPath });
+                _ = PrefabRegistryCollector.Update(new[] { oldPath, newPath });
+
+                Assert.That(TryCreateEntry(newPath, out _), Is.True);
+                Assert.That(PrefabRegistryCollector.LoadRegistry()!.Entries.Select(entry => entry.guid), Does.Contain(guid));
+            }
+            finally
+            {
+                _ = AssetDatabase.DeleteAsset(TempFolder);
+                if (registryExisted)
+                    _ = PrefabRegistryCollector.RescanAll(out _);
+                else
+                    _ = AssetDatabase.DeleteAsset(PrefabRegistryCollector.RegistryAssetPath);
+            }
+        }
+
+        [Test]
+        public void MovingAPrefabWithOnlyAChildBehaviourOutOfResourcesWarns()
+        {
+            try
+            {
+                var oldPath = CreatePrefab("Resources/Nested.prefab", null, true);
+                var newPath = $"{TempFolder}/Nested.prefab";
+                Assert.That(AssetDatabase.MoveAsset(oldPath, newPath), Is.Empty);
+                LogAssert.Expect(LogType.Warning, new Regex("Nested.prefab was moved out of Resources.*Fix: add an ElympicsBehaviour to the root"));
+
+                PrefabRegistryPostprocessor.KeepMovedPrefabsRegistered(new[] { newPath });
+
+                Assert.That(TryCreateEntry(newPath, out _), Is.False);
+            }
+            finally
+            {
+                _ = AssetDatabase.DeleteAsset(TempFolder);
+            }
         }
 
         [Test]
@@ -80,17 +136,17 @@ namespace Elympics.Editor.Tests
             var registryExisted = PrefabRegistryCollector.LoadRegistry() != null;
             try
             {
-                _ = PrefabRegistryCollector.RescanAll();
-                _ = CreatePrefab("Spawnable.prefab", true, false);
+                _ = PrefabRegistryCollector.RescanAll(out _);
+                _ = CreatePrefab("Instantiable.prefab", true, false);
 
-                Assert.That(PrefabRegistryCollector.RescanAll(), Is.True);
-                Assert.That(PrefabRegistryCollector.RescanAll(), Is.False);
+                Assert.That(PrefabRegistryCollector.RescanAll(out _), Is.True);
+                Assert.That(PrefabRegistryCollector.RescanAll(out _), Is.False);
             }
             finally
             {
                 _ = AssetDatabase.DeleteAsset(TempFolder);
                 if (registryExisted)
-                    _ = PrefabRegistryCollector.RescanAll();
+                    _ = PrefabRegistryCollector.RescanAll(out _);
                 else
                     _ = AssetDatabase.DeleteAsset(PrefabRegistryCollector.RegistryAssetPath);
             }
@@ -108,16 +164,16 @@ namespace Elympics.Editor.Tests
         }
 
         [Test]
-        public void UnregisteredPrefabAssetThrowsWithTheSpawnableFix()
+        public void UnregisteredPrefabAssetThrowsWithTheInstantiableFix()
         {
             var registry = ScriptableObject.CreateInstance<ElympicsPrefabRegistry>();
             try
             {
-                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(CreatePrefab("NotSpawnable.prefab", false, false));
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(CreatePrefab("NotInstantiable.prefab", false, false));
 
                 var exception = Assert.Throws<ElympicsException>(() => new PrefabRegistryLookup(registry).GetId(prefab));
 
-                StringAssert.Contains("Fix: enable Spawnable", exception.Message);
+                StringAssert.Contains("Fix: enable Instantiable", exception.Message);
             }
             finally
             {
@@ -137,7 +193,7 @@ namespace Elympics.Editor.Tests
             {
                 SessionState.SetInt(PrefabRegistryCollector.ScannedVersionKey, PrefabRegistryCollector.CollectorVersion);
 
-                PrefabRegistryCollector.OnAssetsChanged(none, deleted ? registryPaths : none, none, deleted ? none : registryPaths);
+                PrefabRegistryPostprocessor.OnAssetsChanged(none, deleted ? registryPaths : none, none, deleted ? none : registryPaths);
 
                 Assert.That(SessionState.GetInt(PrefabRegistryCollector.ScannedVersionKey, 0), Is.Zero);
             }
@@ -150,17 +206,17 @@ namespace Elympics.Editor.Tests
         private static bool TryCreateEntry(string path, out ElympicsPrefabRegistry.Entry entry) =>
             PrefabRegistryCollector.TryCreateEntry(path, AssetDatabase.AssetPathToGUID(path), out entry);
 
-        /// <param name="rootSpawnable">Spawnable of the root's ElympicsBehaviour, or null for a root without one.</param>
+        /// <param name="rootInstantiable">Instantiable of the root's ElympicsBehaviour, or null for a root without one.</param>
         /// <param name="childBehaviour">Whether a child gets an ElympicsBehaviour.</param>
-        private static string CreatePrefab(string relativePath, bool? rootSpawnable, bool childBehaviour)
+        private static string CreatePrefab(string relativePath, bool? rootInstantiable, bool childBehaviour)
         {
             var path = $"{TempFolder}/{relativePath}";
             _ = System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
             var root = new GameObject(System.IO.Path.GetFileNameWithoutExtension(path));
             try
             {
-                if (rootSpawnable.HasValue)
-                    root.AddComponent<ElympicsBehaviour>().spawnable = rootSpawnable.Value;
+                if (rootInstantiable.HasValue)
+                    root.AddComponent<ElympicsBehaviour>().instantiable = rootInstantiable.Value;
                 if (childBehaviour)
                 {
                     var child = new GameObject("Child");

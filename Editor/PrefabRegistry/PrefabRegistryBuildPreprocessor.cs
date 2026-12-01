@@ -10,8 +10,7 @@ namespace Elympics
 
         public void OnPreprocessBuild(BuildReport report)
         {
-            _ = PrefabRegistryCollector.RescanAll();
-            var registry = PrefabRegistryCollector.LoadRegistry();
+            _ = PrefabRegistryCollector.RescanAll(out var registry);
             if (registry != null && PrefabRegistryCollector.FindIdCollision(registry.Entries) is { } collision)
                 throw new BuildFailedException(collision);
         }

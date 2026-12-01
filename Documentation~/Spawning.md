@@ -8,7 +8,7 @@
 The prefab registry (`Assets/Resources/Elympics/ElympicsPrefabRegistry.asset`) lists the prefabs that can be spawned.
 Snapshots identify a spawned prefab by an ID taken from its asset GUID. A prefab is registered if:
 
-- **Spawnable** is enabled on the `ElympicsBehaviour` at its root. The toggle is shown only for a prefab root, in the
+- **Instantiable** is enabled on the `ElympicsBehaviour` at its root. The toggle is shown only for a prefab root, in the
   Project window or in Prefab Mode.
 - Or it's in a `Resources` folder outside `Editor` folders and contains an `ElympicsBehaviour`. Such prefabs can also
   be spawned with the obsolete overloads that take a path in Resources.
@@ -40,9 +40,8 @@ prefab, they are now loaded when a match starts, not on their first spawn. A pre
 To stop depending on Resources:
 
 1. Reference the prefab in a serialized field and pass it to `ElympicsInstantiate`.
-2. Move the prefab out of `Resources` if nothing else loads it from there. While it's in Resources, **Spawnable** is
-   shown enabled and can't be changed.
-3. Enable **Spawnable** on the prefab's root `ElympicsBehaviour`, adding one to the root if it has none.
-
-Snapshot-analysis files and replays recorded before this change name spawned prefabs by their path in Resources. They
-can still be read while those prefabs stay at the same path in Resources and contain an `ElympicsBehaviour`.
+2. Move the prefab out of `Resources` if nothing else loads it from there. While it's in Resources, **Instantiable** is
+   shown enabled and can't be changed. When you move a prefab out in the Editor, the Editor enables **Instantiable** on
+   its root `ElympicsBehaviour` so it stays registered. If only a child has an `ElympicsBehaviour`, it logs a warning
+   instead: add one to the root and enable **Instantiable**. Moves made outside the Editor aren't detected.
+3. Check that **Instantiable** is enabled on the prefab's root `ElympicsBehaviour`, adding one to the root if it has none.

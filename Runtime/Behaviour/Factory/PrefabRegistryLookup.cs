@@ -45,7 +45,7 @@ namespace Elympics
                 throw new ElympicsException($"{prefab.name} can't be instantiated by Elympics, because it is an object in a scene, not a prefab. "
                     + "Fix: pass the prefab asset.");
             throw new ElympicsException($"Prefab {prefab.name} can't be instantiated by Elympics, because it isn't in the prefab registry. "
-                + $"Fix: enable Spawnable on the {nameof(ElympicsBehaviour)} at the root of the prefab (add one if the root has none).");
+                + $"Fix: enable Instantiable on the {nameof(ElympicsBehaviour)} at the root of the prefab (add one if the root has none).");
         }
 
         internal int GetId(string pathInResources)
@@ -55,13 +55,6 @@ namespace Elympics
                 ? GetId(prefab!)
                 : throw new ElympicsException($"There is no prefab at Resources path {pathInResources}. "
                     + "Fix: make sure the path is relative to a Resources folder.");
-        }
-
-        internal bool TryGetIdByResourcesPath(string pathInResources, out int id)
-        {
-            id = -1;
-            var prefab = LoadFromResources(pathInResources);
-            return prefab != null && _idsByPrefab.TryGetValue(prefab, out id);
         }
 
         internal GameObject GetPrefab(int id) =>

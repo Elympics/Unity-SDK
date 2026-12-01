@@ -187,7 +187,7 @@ namespace Elympics.Editor.Tests
 
         [TestCase(true)]
         [TestCase(false)]
-        public void RemovingTheRegistryAssetForcesAFullRescan(bool deleted)
+        public void RemovingTheRegistryAssetForcesAFullRescanAndKeepsMovedPrefabsQueued(bool deleted)
         {
             const string movedPrefabPath = "Assets/Units/Tank.prefab";
             var registryPaths = new[] { PrefabRegistryCollector.RegistryAssetPath };
@@ -198,6 +198,7 @@ namespace Elympics.Editor.Tests
             var none = System.Array.Empty<string>();
             var scannedVersion = SessionState.GetInt(PrefabRegistryCollector.ScannedVersionKey, 0);
             var movedOutOfResources = SessionState.GetString(PrefabRegistryCollector.MovedOutOfResourcesKey, string.Empty);
+            var pendingPaths = SessionState.GetString(PrefabRegistryCollector.PendingPathsKey, string.Empty);
             try
             {
                 SessionState.SetInt(PrefabRegistryCollector.ScannedVersionKey, PrefabRegistryCollector.CollectorVersion);
@@ -211,6 +212,7 @@ namespace Elympics.Editor.Tests
             {
                 SessionState.SetInt(PrefabRegistryCollector.ScannedVersionKey, scannedVersion);
                 SessionState.SetString(PrefabRegistryCollector.MovedOutOfResourcesKey, movedOutOfResources);
+                SessionState.SetString(PrefabRegistryCollector.PendingPathsKey, pendingPaths);
             }
         }
 

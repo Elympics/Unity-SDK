@@ -52,7 +52,7 @@ The code is split across many asmdefs. The main ones:
 - `Elympics` (Runtime)
 - `Elympics.Core`
 - `Elympics.Editor`, `Elympics.Editor.Weaving`, `Unity.Elympics.Editor.CodeGen`
-- `Elympics.Editor.UnityCli` (`[CliCommand]`s for com.unity.pipeline, a package dependency with 1.0 as the floor; the attributes live in `Unity.Pipeline.Attributes`)
+- `Elympics.Editor.UnityCli` (`[CliCommand]`s for com.unity.pipeline, an optional package: the assembly compiles only with pipeline 1.0 or newer (`ELYMPICS_UNITY_PIPELINE`); the attributes live in `Unity.Pipeline.Attributes`)
 - `GameEngineCore`, `Elympics.Proto`, `Elympics.MatchConnection`, `UnityConnectors`
 - WebRtc: `Elympics.WebRtc`, `Elympics.WebRtc.Common`, `Elympics.WebRtc.Other`, `Elympics.WebRtc.WebGl`
 - Opt-in components: `Elympics.Physics2D` (Rigidbody2D synchronizer, 2D physics simulator) and `Elympics.Animation` (Animator synchronizer). Runtime code in the other assemblies must never reference them (only Editor code may), or every WebGL player links the 2D physics and Animation modules again.

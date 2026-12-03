@@ -35,6 +35,11 @@
             "name": "com.unity.multiplayer.playmode",
             "expression": "",
             "define": "ELYMPICS_MPPM"
+        },
+        {
+            "name": "com.unity.pipeline",
+            "expression": "1.0.0",
+            "define": "ELYMPICS_UNITY_PIPELINE"
         }
     ],
     "noEngineReferences": false

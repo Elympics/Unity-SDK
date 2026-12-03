@@ -15,7 +15,7 @@ Generated from `MEMORY.md`; don't edit by hand. Details, reasons, examples and t
 - **Method names start with a verb:** `CreatePlayer(...)`, not `Player(...)`, test helpers included.
 
 ## API and compatibility
-- **com.unity.pipeline 1.0 is the floor:** keep it as the minimum; 1.0 grouped names; verify commands by listing, never by running.
+- **com.unity.pipeline is optional, 1.0+:** never in `package.json`; CLI asms gated by `ELYMPICS_UNITY_PIPELINE`; verify by listing.
 
 ## Verification
 - **dotnet format --include:** file paths, `folder/` or a glob; nothing outside the host dir (use the csproj); no match exits 0.

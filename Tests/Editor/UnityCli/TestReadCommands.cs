@@ -1,3 +1,4 @@
+#if ELYMPICS_UNITY_PIPELINE
 #nullable enable
 
 using System;
@@ -104,3 +105,4 @@ namespace Elympics.Editor.Tests.UnityCli
             CliAssert.Throws(() => ElympicsSceneCliCommands.ValidateScene("Assets/NoSuchScene.unity"), ElympicsCliErrors.SceneNotOpen);
     }
 }
+#endif

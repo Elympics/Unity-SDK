@@ -48,5 +48,6 @@ Generated from `MEMORY.md`; don't edit by hand. Details, reasons, examples and t
 - WebGL linked assemblies
 - Domain reload + ValueSource
 - HttpListener no WebSockets
+- CI il2cpp "Killed" is OOM
 - New Editor rewrites sources
 - Host sample copies on rename

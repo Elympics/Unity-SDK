@@ -103,7 +103,7 @@ namespace Elympics.Tests
             }
             finally
             {
-                _ = ApplicationParameters.Parameters.Initialize(new Dictionary<string, string>(), Array.Empty<string>(), new NameValueCollection(), new NameValueCollection());
+                _ = ApplicationParameters.InitializeParameters();
             }
         }
 

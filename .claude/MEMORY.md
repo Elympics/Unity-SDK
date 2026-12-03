@@ -110,6 +110,14 @@ Important, non-obvious knowledge about this package. Use this file as your memor
 - **Example:** in a Windows Mono dev build on 6000.3.10f1 (2026-12-03), `Managed/` held 135 DLLs. 30 of them were `ManagedLibrary`, including the precompiled `Elympics.Google.Protobuf.dll` (no `.pdb`). `mscorlib.dll` was `DependentManagedLibrary`, and `UnityEngine.CoreModule.dll` was `ManagedEngineAPI`. All 30 were in one folder. `BuildReport.GetLatestReport()` in `script eval` shows the roles.
 - **Time scope:** Re-check if a Unity upgrade changes `CommonRoles`, or on a platform not yet checked (Android, iOS).
 
+## Backend contracts
+
+### StreamingAssets upload contract
+- **Rule:** treat the per-extension Content-Type map as a verified allowlist: `.json` → `application/json`, `.xml` → `application/xml`, `.txt` → `text/plain`, everything else `application/octet-stream`. Don't add an extension without a real upload confirming it. Keep the upload order bundles → catalogs → `variants.meta.json`. Don't validate catalog URLs baked into builds. The upload code stays in the SDK: the map and order are in `WebGLUploader.cs`, and the PUTs are in `ElympicsEditorApi.UploadStreamingAssetsAsync`. PlayPad's `playpad_upload_streaming_assets` command calls them via `ElympicsWebIntegration`.
+- **Reason:** a version is write-once (re-initializing returns 400, and there's no resume), so any failed PUT uses up that version number. The upload order makes a partial version fail closed. The signed URL covers `content-type`, so a mismatch surfaces as GCS `SignatureDoesNotMatch`, not as a content-type error. The game runner overwrites the baked URLs at runtime. Bucket layout: `{bucket}/{gameId}/sa/{version}/{variant}/aa/…`.
+- **Example:** sending `text/plain` for `.hash` failed with `SignatureDoesNotMatch` and used up that version number. On staging (2026-10-23), `application/octet-stream` for `.txt` failed the same way, and `text/plain` for `.txt` then worked; `.bin` with `application/octet-stream` and `.json` worked too.
+- **Time scope:** If the backend `/client-builds/streaming-assets` contract changes (resumable uploads, `Content-Type` no longer signed), rewrite this.
+
 ## API and compatibility
 
 ### Shipped [PublicAPI]: add a sibling (inactive until 1.0.0)

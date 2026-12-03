@@ -39,6 +39,7 @@ Generated from `MEMORY.md`; don't edit by hand. Details, reasons, examples and t
 - **Ignore "LF will be replaced by CRLF":** `.gitattributes` normalizes line endings; don't check them.
 
 ## Situational (see MEMORY.md)
+- StreamingAssets upload rules
 - runInBackground PlayerSetting
 - BuildPlayer Server subtarget
 - 6.5+ re-reports scripts

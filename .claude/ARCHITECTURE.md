@@ -67,7 +67,8 @@ Under `Runtime/GameEngine/Libraries/`:
 - WebRTC `Other` (non-WebGL, uses `com.unity.webrtc`) and `WebGL` (browser, through `webrtc.jslib`) define classes with the **same names**. That lets `WebRtcFactory` stay free of `#if`, so keep the two implementations API-identical.
 
 ## Editor
-- `Communication/`: the backend layer. `ElympicsEditorApi` makes the anonymous region lookup (`elympics_list_regions`) and `IEditorApiTransport` (`EditorApiTransport.cs`) sends it. The SDK has no developer-account features; `DeveloperAccountPrefsCleanup` deletes the old login EditorPrefs on Editor load.
+- `Communication/`: the backend layer. `ElympicsEditorApi` makes the anonymous region lookup (`elympics_list_regions`) and, for the batch-mode uploads only, a developer login kept in memory (`InMemoryLoginStore`, sent only to https Elympics hosts), token refresh and uploads. `IEditorApiTransport` (`EditorApiTransport.cs`) sends the requests. There is no login UI or stored login; `DeveloperAccountPrefsCleanup` deletes the old login EditorPrefs on Editor load.
+- `ElympicsWebIntegration.cs`: the `-executeMethod` entry points for batch-mode server, client and StreamingAssets uploads. `WebGLUploader.cs` and `StreamingAssetsLayout.cs`: input checks and layout for the uploaded bundles.
 - `Config/`: `ElympicsConfig` and game config editors, the Elympics page of Project Settings (`ElympicsSettings`: games list, game config inspector, scripting defines; list edits in `GameConfigList`).
 - `UnityCli/` (`Elympics.Editor.UnityCli`): the `[CliCommand]`s. `Internal/` holds the argument, error and web helpers plus the launch record, and `PackageUpdates/` the git-based package updater.
 - Custom inspectors and drawers, some in UXML/UI Toolkit.

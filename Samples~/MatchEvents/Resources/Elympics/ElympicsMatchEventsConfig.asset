@@ -40,6 +40,11 @@ MonoBehaviour:
   maxAllowedLagInTicks: 15
   forceJumpThresholdInTicks: 6
   predictionLimitInTicks: 8
+  readyTimeoutSeconds: 60
+  noPlayerTimeoutSeconds: 180
+  gameStartDelaySeconds: 1
+  terminateWhenPlayersLeave: 2
+  rejoinTimeoutSeconds: 0
   detailedNetworkLog: 0
   ipForHalfRemoteMode: 127.0.0.1
   webPortForHalfRemoteMode: 9102

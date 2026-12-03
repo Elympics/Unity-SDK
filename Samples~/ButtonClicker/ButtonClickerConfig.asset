@@ -19,7 +19,6 @@ MonoBehaviour:
   gameplayScene: Assets/Samples/ButtonClicker/ButtonClicker.unity
   gameplaySceneAsset: {fileID: 102900000, guid: a71fcde6e6c243d42a383e88eb2eb75f,
     type: 3}
-  botsInServer: 1
   enableReconnect: 0
   connectionConfig:
     sessionConnectTimeout: 15
@@ -41,6 +40,11 @@ MonoBehaviour:
   maxAllowedLagInTicks: 15
   forceJumpThresholdInTicks: 6
   predictionLimitInTicks: 15
+  readyTimeoutSeconds: 60
+  noPlayerTimeoutSeconds: 180
+  gameStartDelaySeconds: 1
+  terminateWhenPlayersLeave: 2
+  rejoinTimeoutSeconds: 0
   detailedNetworkLog: 0
   ipForHalfRemoteMode: 127.0.0.1
   webPortForHalfRemoteMode: 9102

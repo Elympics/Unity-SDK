@@ -1,225 +1,35 @@
 #nullable enable
 
-using System;
 using System.Collections;
-using System.IO;
 using System.Linq;
-using System.Text;
-using System.Text.RegularExpressions;
-using System.Threading;
 using Elympics.Cysharp.Threading.Tasks;
 using Elympics.Editor.Communication;
 using NUnit.Framework;
 using UnityEngine.TestTools;
 
-using static Elympics.Editor.Tests.FakeTransport;
-
 namespace Elympics.Editor.Tests
 {
     public class TestElympicsEditorApi
     {
-        private const string Api = "https://api.test.elympics.ai/v2/api";
-        private const long Now = 1_800_000_000;
+        private const string Api = "https://api.test/v2/api";
 
-        private string _packPath = null!;
         private FakeTransport _transport = null!;
-        private FakeLoginStore _login = null!;
         private EditorApiScope _scope = null!;
-        private TempDirectory _temp = null!;
-
-        private void ExpireToken() => _login.AuthTokenExp = (Now - 1).ToString();
-
-        private static string Jwt(long expiration)
-        {
-            static string Encode(string json) => Convert.ToBase64String(Encoding.ASCII.GetBytes(json)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-            return $"{Encode("{\"alg\":\"none\"}")}.{Encode($"{{\"exp\":{expiration}}}")}.signature";
-        }
-
-        private void AssertTokens(string authToken, string refreshToken)
-        {
-            Assert.That(_login.AuthToken, Is.EqualTo(authToken));
-            Assert.That(_login.AuthTokenExp, Is.EqualTo((Now + 3600).ToString()));
-            Assert.That(_login.RefreshToken, Is.EqualTo(refreshToken));
-        }
 
         [SetUp]
         public void SetUp()
         {
             _transport = new FakeTransport();
-            _login = new FakeLoginStore { IsLogin = true, AuthToken = "old", AuthTokenExp = (Now + 100).ToString(), RefreshToken = "refresh" };
-            _scope = new EditorApiScope(_login, _transport, Api, Now);
-            _temp = new TempDirectory("ElympicsTestEditorApi");
-            _packPath = Path.Combine(_temp.Path, "pack-for-calls.zip");
-            File.WriteAllText(_packPath, "zip");
+            _scope = new EditorApiScope(_transport, Api);
         }
 
         [TearDown]
-        public void TearDown()
-        {
-            _scope.Dispose();
-            _temp.Dispose();
-        }
-
-        private UniTask CallAuthed(CancellationToken ct = default) => ElympicsEditorApi.UploadServerAsync("g1", "v1", _packPath, ct: ct);
-
-        private static ElympicsEditorApiException CatchApiException(Func<UniTask> action) =>
-            Assert.ThrowsAsync<ElympicsEditorApiException>(async () => await action());
-
-        [UnityTest]
-        public IEnumerator AnExpiredTokenIsRefreshedFirst() => UniTask.ToCoroutine(async () =>
-        {
-            ExpireToken();
-            var newToken = Jwt(Now + 3600);
-            _transport.Respond = request => request.Url.EndsWith("auth/refresh")
-                ? Ok($"{{\"AuthToken\":\"{newToken}\",\"RefreshToken\":\"refresh2\"}}")
-                : Ok("{}");
-
-            await CallAuthed();
-
-            Assert.That(_transport.Requests.Select(request => request.Url), Is.EqualTo(new[] { $"{Api}/auth/refresh", $"{Api}/games/g1/versions" }));
-            Assert.That(_transport.Requests[0].Auth, Is.False);
-            AssertTokens(newToken, "refresh2");
-        });
-
-        [Test]
-        public void ARejectedRefreshLogsOut()
-        {
-            ExpireToken();
-            _transport.Respond = _ => Status(401, "");
-
-            var exception = CatchApiException(() => CallAuthed());
-
-            Assert.That(exception.Kind, Is.EqualTo(EditorApiErrorKind.NotLoggedIn));
-            Assert.That(_login.IsLogin, Is.False);
-            Assert.That(_transport.Requests, Has.Count.EqualTo(1));
-        }
-
-        [Test]
-        public void AnUnreachableBackendDoesNotLogOut()
-        {
-            ExpireToken();
-            _transport.Respond = _ => ConnectionError("Cannot connect to destination host");
-
-            var exception = CatchApiException(() => CallAuthed());
-
-            Assert.That(exception.Kind, Is.EqualTo(EditorApiErrorKind.Network));
-            Assert.That(_login.IsLogin, Is.True);
-        }
-
-        [TestCase(503)]
-        [TestCase(429)]
-        public void AServerErrorOnRefreshDoesNotLogOut(long statusCode)
-        {
-            ExpireToken();
-            _transport.Respond = _ => Status(statusCode, "");
-
-            var exception = CatchApiException(() => CallAuthed());
-
-            Assert.That(exception.Kind, Is.Not.EqualTo(EditorApiErrorKind.NotLoggedIn));
-            Assert.That(_login.IsLogin, Is.True);
-            Assert.That(_transport.Requests, Has.Count.EqualTo(1));
-        }
-
-        [Test]
-        public void NothingIsSentWhenLoggedOut()
-        {
-            _login.IsLogin = false;
-
-            var exception = CatchApiException(() => CallAuthed());
-
-            Assert.That(exception.Kind, Is.EqualTo(EditorApiErrorKind.NotLoggedIn));
-            Assert.That(_transport.Requests, Is.Empty);
-        }
-
-        [TestCase(401, nameof(EditorApiErrorKind.Unauthorized))]
-        [TestCase(403, nameof(EditorApiErrorKind.Forbidden))]
-        [TestCase(404, nameof(EditorApiErrorKind.NotFound))]
-        [TestCase(500, nameof(EditorApiErrorKind.RequestFailed))]
-        public void ErrorStatusesHaveKinds(long statusCode, string kind)
-        {
-            _transport.Respond = _ => Status(statusCode, "");
-
-            Assert.That(CatchApiException(() => CallAuthed()).Kind.ToString(), Is.EqualTo(kind));
-        }
-
-        [Test]
-        public void ValidationErrorsAreDescribed()
-        {
-            _transport.Respond = _ => Status(400, "{\"errors\":{\"Name\":[\"Name is taken.\"]}}");
-
-            var exception = CatchApiException(() => CallAuthed());
-
-            Assert.That(exception.Message, Does.Contain("[Name] Name is taken."));
-            Assert.That(_transport.Requests.Single().Url, Is.EqualTo($"{Api}/games/g1/versions"));
-        }
-
-        [Test]
-        public void ValidationErrorsWithoutMessagesAreDescribed()
-        {
-            _transport.Respond = _ => Status(400, "{\"errors\":{\"Name\":null,\"Size\":[\"Size is too big.\"]}}");
-
-            var exception = CatchApiException(() => CallAuthed());
-
-            Assert.That(exception.Message, Does.Contain("[Size] Size is too big."));
-        }
-
-        [Test]
-        public void ATimeoutIsReportedAsSuch()
-        {
-            _transport.Respond = _ => ConnectionError("Request timeout");
-
-            Assert.That(CatchApiException(() => CallAuthed()).Kind, Is.EqualTo(EditorApiErrorKind.Timeout));
-        }
-
-        [Test]
-        public void LoggingInStoresTheTokens()
-        {
-            _login.IsLogin = false;
-            var token = Jwt(Now + 3600);
-            _transport.Respond = _ => Ok($"{{\"UserName\":\"dev\",\"AuthToken\":\"{token}\",\"RefreshToken\":\"refresh2\"}}");
-
-            var userName = ElympicsEditorApi.RunBlocking(ct => ElympicsEditorApi.LoginAsync("dev", "secret", ct: ct));
-
-            Assert.That(userName, Is.EqualTo("dev"));
-            Assert.That(_login.IsLogin, Is.True);
-            AssertTokens(token, "refresh2");
-            var request = _transport.Requests.Single();
-            Assert.That(request.Url, Is.EqualTo($"{Api}/auth/login"));
-            Assert.That(request.Auth, Is.False);
-            Assert.That(request.JsonBody, Does.Contain("\"UserName\":\"dev\"").And.Contain("\"Password\":\"secret\""));
-        }
-
-        [Test]
-        public void RejectedCredentialsStoreNothing()
-        {
-            _login.IsLogin = false;
-            _login.AuthToken = null!;
-            _transport.Respond = _ => Status(401, "");
-
-            _ = CatchApiException(() => ElympicsEditorApi.LoginAsync("dev", "wrong"));
-
-            Assert.That(_login.IsLogin, Is.False);
-            Assert.That(_login.AuthToken, Is.Null);
-        }
-        [Test]
-        public void ARefreshedMalformedTokenIsRejectedAndNotStored()
-        {
-            ExpireToken();
-            _transport.Respond = request => request.Url.EndsWith("auth/refresh")
-                ? Ok("{\"AuthToken\":\"not-a-jwt\",\"RefreshToken\":\"refresh2\"}")
-                : Ok("{}");
-
-            var exception = CatchApiException(() => CallAuthed());
-
-            Assert.That(exception.Kind, Is.EqualTo(EditorApiErrorKind.InvalidResponse));
-            Assert.That(_login.AuthToken, Is.EqualTo("old"));
-            Assert.That(_login.RefreshToken, Is.EqualTo("refresh"));
-        }
+        public void TearDown() => _scope.Dispose();
 
         [UnityTest]
         public IEnumerator RegionsRoutesAreNotEscaped() => UniTask.ToCoroutine(async () =>
         {
-            _transport.Respond = _ => Ok("{\"Regions\":[]}");
+            _transport.Respond = _ => FakeTransport.Ok("{\"Regions\":[]}");
 
             _ = await ElympicsEditorApi.GetRegionsAsync(string.Empty);
             _ = await ElympicsEditorApi.GetRegionsAsync("g1");
@@ -227,296 +37,44 @@ namespace Elympics.Editor.Tests
             Assert.That(_transport.Requests.Select(request => request.Url), Is.EqualTo(new[] { $"{Api}/Regions/unity-format", $"{Api}/Regions/game/g1/unity-format" }));
         });
 
-        [Test]
-        public void ABlockingCallReturnsItsResult()
-        {
-            _transport.Respond = _ => Ok("{}");
-
-            var result = ElympicsEditorApi.RunBlocking(ct => UniTask.FromResult(42));
-
-            Assert.That(result, Is.EqualTo(42));
-            ElympicsEditorApi.RunBlocking(ct => CallAuthed(ct));
-            Assert.That(_transport.Requests, Has.Count.EqualTo(1));
-        }
-
-        [Test]
-        public void ABlockingCallPropagatesItsException()
-        {
-            _transport.Respond = _ => Status(404, "");
-
-            var exception = Assert.Throws<ElympicsEditorApiException>(() => ElympicsEditorApi.RunBlocking(ct => CallAuthed(ct)));
-
-            Assert.That(exception.Kind, Is.EqualTo(EditorApiErrorKind.NotFound));
-        }
-
-        [Test]
-        public void ABlockingCallThatAwaitsThePlayerLoopThrows()
-        {
-            var pending = new UniTaskCompletionSource<int>();
-            CancellationToken token = default;
-
-            _ = Assert.Throws<InvalidOperationException>(() => ElympicsEditorApi.RunBlocking(ct =>
-            {
-                token = ct;
-                return pending.Task;
-            }));
-
-            Assert.That(token.IsCancellationRequested, Is.True);
-        }
-
-        [Test]
-        public void ABlockingCallUsesTheBlockingTransportAndRestoresTheTransport()
-        {
-            var blocking = new FakeTransport();
-            ElympicsEditorApi.CreateBlockingTransport = () => blocking;
-            IEditorApiTransport? transportDuringCall = null;
-
-            ElympicsEditorApi.RunBlocking(ct =>
-            {
-                transportDuringCall = ElympicsEditorApi.Transport;
-                return UniTask.CompletedTask;
-            });
-            Assert.That(transportDuringCall, Is.SameAs(blocking));
-            Assert.That(ElympicsEditorApi.Transport, Is.SameAs(_transport));
-
-            _ = Assert.Throws<InvalidOperationException>(() => ElympicsEditorApi.RunBlocking(ct => new UniTaskCompletionSource<int>().Task));
-            Assert.That(ElympicsEditorApi.Transport, Is.SameAs(_transport));
-
-            _transport.Respond = _ => Status(500, "");
-            blocking.Respond = _ => Status(500, "");
-            _ = Assert.Throws<ElympicsEditorApiException>(() => ElympicsEditorApi.RunBlocking(ct => CallAuthed(ct)));
-            Assert.That(ElympicsEditorApi.Transport, Is.SameAs(_transport));
-            Assert.That(_transport.Requests, Is.Empty);
-        }
-
-        private string CreateClientBuild()
-        {
-            _ = FakeClientBuild.CreateFiles(_temp.Path);
-            return _temp.Path;
-        }
-
-        private void RespondToInit(string initResponse, Func<EditorApiRequest, EditorApiResponse>? otherwise = null) =>
-            _transport.Respond = request => request.Url.EndsWith("client-builds/init") ? Ok(initResponse) : (otherwise ?? (_ => Ok("")))(request);
-
-        private static string InitResponse() =>
-            "{\"UploadId\":\"u1\",\"Files\":["
-            + string.Join(",", WebGLUploader.CompoundExtensions.OrderBy(extension => "Build" + extension, StringComparer.Ordinal).Select(extension => $"{{\"FilePath\":\"Build{extension}\",\"SignedUrl\":\"https://gcs.test/Build{extension}\"}}"))
-            + "]}";
-
         [UnityTest]
-        public IEnumerator AClientBuildIsInitializedUploadedAndCompleted() => UniTask.ToCoroutine(async () =>
+        public IEnumerator RegionsAreReadFromTheResponse() => UniTask.ToCoroutine(async () =>
         {
-            var buildRoot = CreateClientBuild();
-            RespondToInit(InitResponse());
+            _transport.Respond = _ => FakeTransport.Ok("{\"Regions\":[{\"Id\":\"r1\",\"Name\":\"Warsaw\"}]}");
 
-            var fileCount = await ElympicsEditorApi.UploadClientBuildAsync("g1", buildRoot, "c1", "s1");
+            var regions = await ElympicsEditorApi.GetRegionsAsync(string.Empty);
 
-            Assert.That(fileCount, Is.EqualTo(WebGLUploader.CompoundExtensions.Length));
-            var puts = _transport.Requests.Where(request => request.Url.StartsWith("https://gcs.test/")).ToList();
-            Assert.That(puts, Has.Count.EqualTo(fileCount));
-            Assert.That(puts.All(request => request.Method == "PUT" && !request.ElympicsApi && request.TimeoutSeconds > 0), Is.True);
-            Assert.That(_transport.Requests.Last().Url, Is.EqualTo($"{Api}/client-builds/complete"));
-            Assert.That(_transport.Requests.Last().JsonBody, Does.Contain("\"success\":true"));
-        });
-
-        [UnityTest]
-        public IEnumerator AFailedFileUploadMarksTheClientBuildUploadAsFailed() => UniTask.ToCoroutine(async () =>
-        {
-            var buildRoot = CreateClientBuild();
-            RespondToInit(InitResponse(), request => request.Url.StartsWith("https://gcs.test/") ? Status(403, "denied") : Ok(""));
-
-            Exception? exception = null;
-            try
-            {
-                _ = await ElympicsEditorApi.UploadClientBuildAsync("g1", buildRoot, "c1", "s1");
-            }
-            catch (Exception e)
-            {
-                exception = e;
-            }
-
-            Assert.That(exception, Is.InstanceOf<ElympicsEditorApiException>());
-            Assert.That(exception!.Message, Does.Contain("Upload of 'Build").And.Contain("denied"));
-            Assert.That(((ElympicsEditorApiException)exception).Kind, Is.EqualTo(EditorApiErrorKind.RequestFailed));
-
-            Assert.That(_transport.Requests.Last().Url, Is.EqualTo($"{Api}/client-builds/complete"));
-            Assert.That(_transport.Requests.Last().JsonBody, Does.Contain("\"success\":false"));
+            Assert.That(regions.Select(region => region.Name), Is.EqualTo(new[] { "Warsaw" }));
         });
 
         [Test]
-        public void AClientBuildIsNotSentToANonHttpsUrl()
+        public void RegionsFailWithAKindOfTheError()
         {
-            var buildRoot = CreateClientBuild();
-            RespondToInit(InitResponse().Replace("https://gcs.test/", "http://gcs.test/"));
+            _transport.Respond = _ => FakeTransport.Status(404, "no such game");
+            var notFound = Assert.ThrowsAsync<ElympicsEditorApiException>(async () => await ElympicsEditorApi.GetRegionsAsync("g1"));
+            Assert.That(notFound!.Kind, Is.EqualTo(EditorApiErrorKind.NotFound));
 
-            Assert.That(CatchApiException(() => ElympicsEditorApi.UploadClientBuildAsync("g1", buildRoot, "c1", "s1")).Kind, Is.EqualTo(EditorApiErrorKind.InvalidResponse));
-            Assert.That(_transport.Requests.Any(request => request.Method == "PUT"), Is.False);
-            Assert.That(_transport.Requests.Last().JsonBody, Does.Contain("\"success\":false"));
+            _transport.Respond = _ => FakeTransport.Status(500, "boom");
+            var failed = Assert.ThrowsAsync<ElympicsEditorApiException>(async () => await ElympicsEditorApi.GetRegionsAsync("g1"));
+            Assert.That(failed!.Kind, Is.EqualTo(EditorApiErrorKind.RequestFailed));
+
+            _transport.Respond = _ => FakeTransport.ConnectionError("Request timeout");
+            var timeout = Assert.ThrowsAsync<ElympicsEditorApiException>(async () => await ElympicsEditorApi.GetRegionsAsync("g1"));
+            Assert.That(timeout!.Kind, Is.EqualTo(EditorApiErrorKind.Timeout));
+
+            _transport.Respond = _ => FakeTransport.Ok("not json");
+            var invalid = Assert.ThrowsAsync<ElympicsEditorApiException>(async () => await ElympicsEditorApi.GetRegionsAsync("g1"));
+            Assert.That(invalid!.Kind, Is.EqualTo(EditorApiErrorKind.InvalidResponse));
         }
-
-        [Test]
-        public void AClientBuildInitWithTheWrongNumberOfUrlsFails()
-        {
-            var buildRoot = CreateClientBuild();
-            RespondToInit("{\"UploadId\":\"u1\",\"Files\":[]}");
-
-            Assert.That(CatchApiException(() => ElympicsEditorApi.UploadClientBuildAsync("g1", buildRoot, "c1", "s1")).Kind, Is.EqualTo(EditorApiErrorKind.InvalidResponse));
-            Assert.That(_transport.Requests.Last().JsonBody, Does.Contain("\"success\":false"));
-        }
-
-        [TestCase(@"\{""FilePath""[^}]*\}", "null")]
-        [TestCase(@"""SignedUrl"":""[^""]*""", "\"SignedUrl\":null")]
-        [TestCase(@"""FilePath"":""[^""]*""", "\"FilePath\":null")]
-        [TestCase(@"""UploadId"":""u1"",", "")]
-        public void AClientBuildInitWithAnIncompleteEntryFails(string pattern, string replacement)
-        {
-            var buildRoot = CreateClientBuild();
-            RespondToInit(new Regex(pattern).Replace(InitResponse(), replacement, 1));
-
-            Assert.That(CatchApiException(() => ElympicsEditorApi.UploadClientBuildAsync("g1", buildRoot, "c1", "s1")).Kind, Is.EqualTo(EditorApiErrorKind.InvalidResponse));
-            Assert.That(_transport.Requests.Any(request => request.Method == "PUT"), Is.False);
-        }
-
-        private string CreateStreamingAssets()
-        {
-            File.WriteAllText(Path.Combine(_temp.Path, "a.txt"), "a");
-            return _temp.Path;
-        }
-
-        private static string StreamingAssetsInitResponse(params string[] paths) =>
-            "{\"Files\":[" + string.Join(",", paths.Select(path => $"{{\"FilePath\":\"{path}\",\"SignedUrl\":\"https://gcs.test/{path}\"}}")) + "]}";
-
-        [UnityTest]
-        public IEnumerator StreamingAssetsUploadOnlyTheRequestedLocalFiles() => UniTask.ToCoroutine(async () =>
-        {
-            var root = CreateStreamingAssets();
-            _transport.Respond = request => request.Method == "PUT" ? Ok("") : Ok(StreamingAssetsInitResponse("a.txt"));
-
-            _ = await ElympicsEditorApi.UploadStreamingAssetsAsync("g1", root, "v1", StreamingAssetsLayout.UnstructuredAssets);
-
-            var put = _transport.Requests.Single(request => request.Method == "PUT");
-            Assert.That(put.Url, Is.EqualTo("https://gcs.test/a.txt"));
-            Assert.That(put.ContentType, Is.EqualTo("text/plain"));
-        });
-
-        [UnityTest]
-        public IEnumerator StreamingAssetsUploadReportsTheNumberOfFilesActuallyUploaded() => UniTask.ToCoroutine(async () =>
-        {
-            var root = CreateStreamingAssets();
-            File.WriteAllText(Path.Combine(root, "b.txt"), "b");
-            _transport.Respond = request => request.Method == "PUT" ? Ok("") : Ok(StreamingAssetsInitResponse("a.txt"));
-
-            var uploaded = await ElympicsEditorApi.UploadStreamingAssetsAsync("g1", root, "v1", StreamingAssetsLayout.UnstructuredAssets);
-
-            Assert.That(uploaded, Is.EqualTo(1));
-            Assert.That(_transport.Requests.Count(request => request.Method == "PUT"), Is.EqualTo(1));
-        });
-
-        [TestCase("")]
-        [TestCase("a.b")]
-        [TestCase("a.b.c.d")]
-        [TestCase("a.%%%.c")]
-        public void AMalformedTokenIsRejected(string token) =>
-            Assert.That(() => ElympicsEditorApi.ReadTokenExpiration(token), Throws.InstanceOf<FormatException>().Or.InstanceOf<Newtonsoft.Json.JsonException>());
-
-        [TestCase("../outside.txt")]
-        [TestCase("..\\\\outside.txt")]
-        [TestCase("/etc/a.txt")]
-        [TestCase("C:/a.txt")]
-        [TestCase("b.txt")]
-        [TestCase("a.txt,a.txt")]
-        public void StreamingAssetsRequestedOutsideTheLocalFilesAreRejected(string serverPaths)
-        {
-            var root = CreateStreamingAssets();
-            var init = StreamingAssetsInitResponse(serverPaths.Split(','));
-            _transport.Respond = request => request.Method == "PUT" ? Ok("") : Ok(init);
-
-            Assert.That(CatchApiException(() => ElympicsEditorApi.UploadStreamingAssetsAsync("g1", root, "v1", StreamingAssetsLayout.UnstructuredAssets)).Kind,
-                Is.EqualTo(EditorApiErrorKind.InvalidResponse));
-            Assert.That(_transport.Requests.Any(request => request.Method == "PUT"), Is.False);
-        }
-
-        [Test]
-        public void StreamingAssetsAreNotSentToANonHttpsUrl()
-        {
-            var root = CreateStreamingAssets();
-            var init = StreamingAssetsInitResponse("a.txt").Replace("https://gcs.test/", "http://gcs.test/");
-            _transport.Respond = request => request.Method == "PUT" ? Ok("") : Ok(init);
-
-            Assert.That(CatchApiException(() => ElympicsEditorApi.UploadStreamingAssetsAsync("g1", root, "v1", StreamingAssetsLayout.UnstructuredAssets)).Kind,
-                Is.EqualTo(EditorApiErrorKind.InvalidResponse));
-            Assert.That(_transport.Requests.Any(request => request.Method == "PUT"), Is.False);
-        }
-
-        [UnityTest]
-        public IEnumerator AServerUploadHasTheFileUploadTimeout() => UniTask.ToCoroutine(async () =>
-        {
-            var pack = Path.Combine(_temp.Path, "pack.zip");
-            File.WriteAllText(pack, "zip");
-            _transport.Respond = _ => Ok("");
-
-            await ElympicsEditorApi.UploadServerAsync("g1", "v1", pack);
-
-            Assert.That(_transport.Requests.Single().TimeoutSeconds, Is.EqualTo(ElympicsEditorApi.FileUploadTimeoutSeconds));
-        });
 
         [Test]
         public void BackendErrorTextHasNoControlCharactersAndIsTruncated()
         {
-            _transport.Respond = _ => Status(500, "\u001b[2J\rcleared" + new string('x', 2000));
+            var sanitized = ElympicsEditorApi.Sanitize("a\u001b[31mb" + new string('x', 600))!;
 
-            var message = CatchApiException(() => CallAuthed()).Message;
-
-            Assert.That(message.Any(c => char.IsControl(c) && c != '\n'), Is.False);
-            Assert.That(message, Does.Contain("(truncated)"));
-            Assert.That(message.Length, Is.LessThan(700));
-        }
-
-        [Test]
-        public void OnlyTheFirstValidationErrorsAreListed()
-        {
-            var errors = string.Join(",", Enumerable.Range(0, 15).Select(i => $"\"F{i}\":[\"bad\"]"));
-            _transport.Respond = _ => Status(400, $"{{\"errors\":{{{errors}}}}}");
-
-            var message = CatchApiException(() => CallAuthed()).Message;
-
-            Assert.That(message, Does.Contain("[F9] bad").And.Not.Contain("[F10]").And.Contain("(and 5 more)"));
-        }
-
-        [UnityTest]
-        public IEnumerator AnAuthenticatedCallSendsTheTokenToATrustedHost() => UniTask.ToCoroutine(async () =>
-        {
-            await CallAuthed();
-
-            var request = _transport.Requests.Single();
-            Assert.That(request.Url, Is.EqualTo($"{Api}/games/g1/versions"));
-            Assert.That(request.Method, Is.EqualTo("POST"));
-            Assert.That(request.Auth, Is.True);
-        });
-
-        [TestCase("https://api.test/v2/api")]
-        [TestCase("https://elympics.ai.evil.test/v2/api")]
-        [TestCase("http://api.test.elympics.ai/v2/api")]
-        public void CredentialsAreRefusedForAnUntrustedOrNonHttpsApiHost(string apiEndpoint)
-        {
-            ElympicsEditorApi.GetApiEndpointOverride = () => apiEndpoint;
-
-            var loginException = CatchApiException(() => ElympicsEditorApi.LoginAsync("dev", "secret"));
-            var uploadException = CatchApiException(() => CallAuthed());
-
-            Assert.That(loginException.Kind, Is.EqualTo(EditorApiErrorKind.UntrustedHost));
-            Assert.That(uploadException.Kind, Is.EqualTo(EditorApiErrorKind.UntrustedHost));
-            Assert.That(_transport.Requests, Is.Empty);
-        }
-
-        [Test]
-        public void TheDefaultLoginStoreKeepsTheLoginInMemoryOnly()
-        {
-            var store = new InMemoryLoginStore { IsLogin = true, AuthToken = "t", AuthTokenExp = "1", RefreshToken = "r" };
-
-            Assert.That(new InMemoryLoginStore().IsLogin, Is.False);
-            Assert.That(store.AuthToken, Is.EqualTo("t"));
-            Assert.That(new InMemoryLoginStore().AuthToken, Is.Empty);
+            Assert.That(sanitized, Does.StartWith("a [31mb"));
+            Assert.That(sanitized, Does.EndWith("(truncated)"));
+            Assert.That(sanitized.Any(char.IsControl), Is.False);
         }
     }
 }

@@ -1,8 +1,6 @@
 #nullable enable
 
 using System;
-using System.Collections.Generic;
-using System.Text;
 using System.Threading;
 using Elympics.Core.Logger;
 using Elympics.Cysharp.Threading.Tasks;
@@ -12,15 +10,7 @@ namespace Elympics.Editor.Communication
 {
     internal sealed class EditorApiRequest
     {
-        public string Method = UnityWebRequest.kHttpVerbGET;
         public string Url = null!;
-        public string? JsonBody;
-        public List<IMultipartFormSection>? Form;
-        public byte[]? RawBody;
-        public string? ContentType;
-        public string? ContentEncoding;
-        public bool ElympicsApi = true;
-        public bool Auth = true;
         public int TimeoutSeconds = ElympicsEditorApi.JsonTimeoutSeconds;
     }
 
@@ -62,44 +52,20 @@ namespace Elympics.Editor.Communication
             }
             ct.ThrowIfCancellationRequested();
 
-            return ReadResponse(webRequest);
+            return new EditorApiResponse(webRequest.responseCode, webRequest.downloadHandler?.text, webRequest.error, webRequest.result);
         }
 
-        internal static EditorApiResponse ReadResponse(UnityWebRequest webRequest) =>
-            new(webRequest.responseCode, webRequest.downloadHandler?.text, webRequest.error, webRequest.result);
-
-        internal static UnityWebRequest Create(EditorApiRequest request)
+        private static UnityWebRequest Create(EditorApiRequest request)
         {
-            var uri = new Uri(request.Url);
-            var webRequest = request.Form != null
-                ? UnityWebRequest.Post(uri, request.Form)
-                : new UnityWebRequest(uri, request.Method) { downloadHandler = new DownloadHandlerBuffer() };
+            var webRequest = new UnityWebRequest(new Uri(request.Url), UnityWebRequest.kHttpVerbGET) { downloadHandler = new DownloadHandlerBuffer() };
             try
             {
-                var body = request.Form == null ? request.RawBody ?? (request.JsonBody != null ? Encoding.UTF8.GetBytes(request.JsonBody) : null) : null;
-                if (body != null)
-                {
-                    webRequest.uploadHandler = new UploadHandlerRaw(body);
-                    webRequest.SetRequestHeader("Content-Type", request.ContentType ?? "application/json");
-                }
-                if (!string.IsNullOrEmpty(request.ContentEncoding))
-                    webRequest.SetRequestHeader("Content-Encoding", request.ContentEncoding);
                 if (request.TimeoutSeconds > 0)
                     webRequest.timeout = request.TimeoutSeconds;
-
-                if (request.ElympicsApi)
-                {
-                    webRequest.SetRequestHeader("Accept", "application/json");
-                    var token = ElympicsEditorApi.LoginStore.AuthToken;
-                    if (request.Auth && !string.IsNullOrEmpty(token))
-                    {
-                        ElympicsEditorApi.RequireTrustedHost(uri);
-                        webRequest.SetRequestHeader("Authorization", $"Bearer {token}");
-                    }
-                    webRequest.SetSdkVersionHeader();
-                    webRequest.SetTestCertificateHandlerIfNeeded();
-                    ElympicsLogger.LogDebug($"Sending Web request: {request.Method} {request.Url}");
-                }
+                webRequest.SetRequestHeader("Accept", "application/json");
+                webRequest.SetSdkVersionHeader();
+                webRequest.SetTestCertificateHandlerIfNeeded();
+                ElympicsLogger.LogDebug($"Sending Web request: GET {request.Url}");
             }
             catch
             {
@@ -107,38 +73,6 @@ namespace Elympics.Editor.Communication
                 throw;
             }
             return webRequest;
-        }
-    }
-
-    /// <summary>Blocks the main thread; only for <see cref="ElympicsEditorApi.RunBlocking{T}"/>.</summary>
-    internal sealed class BusyWaitEditorApiTransport : IEditorApiTransport
-    {
-        private const int PollIntervalMilliseconds = 5;
-        private const int DeadlineGraceSeconds = 5;
-
-        public UniTask<EditorApiResponse> SendAsync(EditorApiRequest request, CancellationToken ct)
-        {
-            using var webRequest = UnityWebRequestEditorApiTransport.Create(request);
-            ct.ThrowIfCancellationRequested();
-            var operation = webRequest.SendWebRequest();
-            // A backstop in case UnityWebRequest's own timeout never fires, since this blocks the main thread.
-            var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(request.TimeoutSeconds > 0 ? request.TimeoutSeconds + DeadlineGraceSeconds : ElympicsEditorApi.JsonTimeoutSeconds);
-            while (!operation.isDone)
-            {
-                if (ct.IsCancellationRequested)
-                {
-                    webRequest.Abort();
-                    ct.ThrowIfCancellationRequested();
-                }
-                if (DateTime.UtcNow > deadline)
-                {
-                    webRequest.Abort();
-                    throw new ElympicsEditorApiException(EditorApiErrorKind.Timeout, "The request didn't finish within its timeout.");
-                }
-                Thread.Sleep(PollIntervalMilliseconds);
-            }
-
-            return UniTask.FromResult(UnityWebRequestEditorApiTransport.ReadResponse(webRequest));
         }
     }
 }

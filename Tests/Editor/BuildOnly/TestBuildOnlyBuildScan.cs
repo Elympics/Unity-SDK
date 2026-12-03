@@ -123,6 +123,24 @@ namespace Elympics.Editor.Tests.BuildOnly
             Assert.That(scan.StrippedTypes, Has.Member(MainAssembly + ".ServerOnlyService").And.Member(NoElympicsAssembly + ".ServiceSubclassElsewhere"));
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void ScanPrefersTheCopyNextToElympicsWhenAnAssemblyIsListedTwice(bool elympicsFolderCopyFirst)
+        {
+            WriteRuntime(serverBuild: false, keepServerCode: false);
+            using var plugins = new TempDirectory("ElympicsTestBuildOnlyBuildScanPlugins");
+            var unstrippedPath = Path.Combine(plugins.Path, MainAssembly + ".dll");
+            File.Copy(GetManagedPath(MainAssembly), unstrippedPath);
+            WriteStripped(MainAssembly, ClientBuild);
+            var copies = elympicsFolderCopyFirst ? new[] { GetManagedPath(MainAssembly), unstrippedPath } : new[] { unstrippedPath, GetManagedPath(MainAssembly) };
+
+            var scan = BuildOnlyBuildScan.Run(copies.Append(GetManagedPath(RuntimeAssembly)));
+
+            Assert.That(scan, Is.Not.Null);
+            Assert.That(scan!.Failures, Is.Empty);
+            Assert.That(scan.StrippedTypes, Has.Member(MainAssembly + ".ServerOnlyService"));
+        }
+
         [Test]
         public void ScanSkipsBuildsWithoutElympics()
         {

@@ -2,6 +2,7 @@
 
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using UnityEditor;
 using UnityEditor.UIElements;
 using UnityEngine;
@@ -117,19 +118,24 @@ namespace Elympics.Editor.Config
 
                 buildSceneButtons.Clear();
                 var scenesToAdd = Launcher.ElympicsLauncherBuildValidation.FindScenesToAdd(config);
+                var nameGameplayScenes = scenesToAdd.Count(scene => scene != config.BootScene) > 1;
                 foreach (var scene in scenesToAdd)
+                {
+                    var isBoot = scene == config.BootScene;
+                    var name = !isBoot && nameGameplayScenes ? $" {Path.GetFileNameWithoutExtension(scene)}" : "";
                     buildSceneButtons.Add(new Button(() => AddToBuildSettings(scene))
                     {
-                        text = $"Add {(scene == config.BootScene ? "boot" : "gameplay")} scene {Path.GetFileNameWithoutExtension(scene)} to Build Settings",
-                        tooltip = scene,
+                        text = $"Add {(isBoot ? "boot" : "gameplay")} scene{name} to build",
+                        tooltip = $"Adds {scene} to Build Settings.",
                     });
+                }
                 if (scenesToAdd.Count > 1)
                     buildSceneButtons.Add(new Button(() =>
                     {
                         foreach (var scene in scenesToAdd)
                             AddToBuildSettings(scene);
                     })
-                    { text = "Add all to Build Settings" });
+                    { text = "Add all to build", tooltip = "Adds every scene above to Build Settings." });
             }
 
             void AddToBuildSettings(string scene) =>

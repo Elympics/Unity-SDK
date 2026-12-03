@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Elympics.Editor.Launcher;
 using NUnit.Framework;
@@ -138,6 +139,39 @@ namespace Elympics.Editor.Tests
             result = ElympicsLauncherBuildValidation.AddScene(result, GameplayB, asFirst: false);
             Assert.That(result.Select(scene => scene.path), Is.EqualTo(new[] { Boot, GameplayA, GameplayB }));
             Assert.That(result.All(scene => scene.enabled));
+        }
+
+        [Test]
+        public void RefreshBootSceneFollowsAMovedSceneAsset()
+        {
+            var folder = "Assets/BootSceneTest_" + Path.GetRandomFileName().Replace(".", "");
+            _ = Directory.CreateDirectory(folder);
+            try
+            {
+                var oldPath = $"{folder}/Old.unity";
+                File.WriteAllText(oldPath, "%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n");
+                AssetDatabase.ImportAsset(oldPath);
+                _config.bootSceneAsset = AssetDatabase.LoadAssetAtPath<SceneAsset>(oldPath);
+                Assert.That(_config.bootSceneAsset, Is.Not.Null);
+                _config.bootScene = oldPath;
+
+                var newPath = $"{folder}/New.unity";
+                Assert.That(AssetDatabase.MoveAsset(oldPath, newPath), Is.Empty);
+                _config.RefreshBootScene();
+
+                Assert.That(_config.BootScene, Is.EqualTo(newPath));
+            }
+            finally
+            {
+                _ = AssetDatabase.DeleteAsset(folder);
+            }
+        }
+
+        [Test]
+        public void RefreshBootSceneKeepsThePathWithoutASceneAsset()
+        {
+            _config.RefreshBootScene();
+            Assert.That(_config.BootScene, Is.EqualTo(Boot));
         }
     }
 }

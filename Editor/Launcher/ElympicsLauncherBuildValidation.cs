@@ -98,6 +98,7 @@ namespace Elympics.Editor.Launcher
             var config = ElympicsConfig.Load();
             if (config == null)
                 return;
+            config.RefreshBootScene();
 
             // Build Settings, not the scene list of this particular build: at runtime, LoadSceneAsync resolves paths against the built scene list,
             // and the launcher requirement is stated against Build Settings.

@@ -88,6 +88,20 @@ namespace Elympics
                 throw ElympicsLogger.LogExceptionAndReturn(new ArgumentOutOfRangeException(nameof(game)));
         }
 
+#if UNITY_EDITOR
+        /// <summary>Re-derives <see cref="BootScene"/> from the scene asset, whose path goes stale after a move or rename.</summary>
+        internal void RefreshBootScene()
+        {
+            if (bootSceneAsset == null)
+                return;
+            var path = AssetDatabase.GetAssetOrScenePath(bootSceneAsset);
+            if (path == bootScene)
+                return;
+            bootScene = path;
+            EditorUtility.SetDirty(this);
+        }
+#endif
+
         internal static void UpdateLoggerState(ElympicsGameConfig gameConfig)
         {
             var gameId = Guid.TryParse(gameConfig.GameId, out var parsedId) ? parsedId : Guid.NewGuid();

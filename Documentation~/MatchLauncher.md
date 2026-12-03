@@ -247,6 +247,9 @@ and reports it in `ready.warnings`.
 Client builds fail if the boot scene is set but missing from Build Settings, or is a gameplay scene. An unset
 boot scene is only a build warning: it is the supported way to boot straight into a gameplay scene.
 
+The boot scene path follows the scene asset when it is moved or renamed. The Editor updates it on scene imports and
+moves, when the `ElympicsConfig` inspector opens, and before a client build.
+
 ## Starting a match without a host: `ELYMPICS_LAUNCH_MODE`
 
 The `ELYMPICS_LAUNCH_MODE` parameter (`--elympics-launch-mode=…`, an environment variable, or the URL query

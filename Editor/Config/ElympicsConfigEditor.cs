@@ -18,6 +18,8 @@ namespace Elympics.Editor.Config
 
         public override VisualElement CreateInspectorGUI()
         {
+            ((ElympicsConfig)target).RefreshBootScene();
+            serializedObject.Update();
             var root = new VisualElement();
             if (inspectorUxml != null)
                 root.Add(PrepareInspectorTree(inspectorUxml));

@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 using System.Net;
 using NUnit.Framework;
 using UnityEngine;
@@ -82,6 +83,28 @@ namespace Elympics.Tests
 
             Assert.That(settings.WebEndPoint, Is.EqualTo(new IPEndPoint(address, _config.PortForHalfRemoteMode)));
             Assert.That(settings.PlayerCount, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void EmptyServerDataListensOnTheHalfRemoteParameters()
+        {
+            var envVariables = new Dictionary<string, string>
+            {
+                ["ELYMPICS_HALF_REMOTE_IP"] = "0.0.0.0",
+                ["ELYMPICS_HALF_REMOTE_PORT"] = "9200",
+            };
+            try
+            {
+                Assert.IsTrue(ApplicationParameters.Parameters.Initialize(envVariables, Array.Empty<string>(), new NameValueCollection(), new NameValueCollection()));
+
+                var settings = HalfRemoteServerSettings.Resolve(new HalfRemoteServerLaunchData(), _config);
+
+                Assert.That(settings.WebEndPoint, Is.EqualTo(new IPEndPoint(IPAddress.Any, 9200)));
+            }
+            finally
+            {
+                _ = ApplicationParameters.Parameters.Initialize(new Dictionary<string, string>(), Array.Empty<string>(), new NameValueCollection(), new NameValueCollection());
+            }
         }
 
         [Test]

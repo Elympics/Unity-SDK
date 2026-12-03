@@ -12,7 +12,7 @@ namespace Elympics
     {
         /// <summary>IP address to listen on. Null means <see cref="ElympicsGameConfig.IpForHalfRemoteMode"/>.</summary>
         public string? ServerHostname { get; }
-        /// <summary>Null means <see cref="ElympicsGameConfig.WebPortForHalfRemoteMode"/>.</summary>
+        /// <summary>Null means <see cref="ElympicsGameConfig.PortForHalfRemoteMode"/>.</summary>
         public int? SignalingPort { get; }
         /// <summary>How many <see cref="ElympicsGameConfig.TestPlayers"/> entries the match uses. Null means all of them.</summary>
         public int? MaxPlayers { get; }

@@ -53,7 +53,7 @@ namespace Elympics.Editor.Config
             });
             // Deferred: the change reaches the ElympicsConfig asset only after the binding applies it.
             _ = bootScenePath.RegisterValueChangedCallback(_ => inspectorTree.schedule.Execute(UpdateLauncherBuildProblems));
-            // Changes made while the tree was detached are missed, so a re-attach refreshes.
+            // Every attach refreshes, so a re-attached tree catches changes made while it was detached.
             inspectorTree.RegisterCallback<AttachToPanelEvent>(_ =>
             {
                 EditorBuildSettings.sceneListChanged += UpdateLauncherBuildProblems;
@@ -76,9 +76,7 @@ namespace Elympics.Editor.Config
             inspectorTree.Q<Button>("open-settings-button").clicked += ElympicsSettings.Open;
 
             UpdateSdkVersion();
-            UpdateEndpoints();
             UpdateChosenGameConfig();
-            UpdateLauncherBuildProblems();
 
             return inspectorTree;
 

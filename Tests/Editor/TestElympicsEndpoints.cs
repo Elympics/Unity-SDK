@@ -221,7 +221,7 @@ namespace Elympics.Editor.Tests
 
             Assert.That(warning, Does.StartWith("This build connects to Production; your Editor uses Staging. Fix: launch it with "));
             Assert.That(warning, Does.Contain("--elympics-api=https://api-server.stg.elympics.ai --elympics-lobby=https://lobby.stg.elympics.ai --elympics-gs=https://gs.stg.elympics.ai/ "));
-            Assert.That(warning, Does.Contain("--elympics-platform=https://api-eu-stg.joyflick.com/v2/platform (WebGL: the elympicsApi, "));
+            Assert.That(warning, Does.Contain("--elympics-platform=https://api-eu-stg.joyflick.com/v2/platform or the matching ELYMPICS_* environment variables (WebGL: the elympicsApi, "));
             Assert.That(warning, Does.EndWith(", or switch Preferences → Elympics to Production."));
         }
     }

@@ -208,7 +208,7 @@ These **errors** fail the build:
 | A marked interface method is implemented by a method inherited from an unmarked base class, or by a method that only forwards to one | Mark that base method, or implement the method in the derived type. |
 | The weaver can't match an override or interface implementation to a marked method | Mark the method or the type explicitly, as the error says. |
 | A constructor of a marked type calls no base or `this` constructor (only possible in hand-written IL) | Call a base constructor. |
-| A marked body ships unstripped (the post-build check below) | Check that the code isn't in a precompiled DLL. Otherwise, report it to Elympics. |
+| A marked body ships unstripped (the post-build check below) | If the method is declared in a precompiled DLL (a managed plugin), move the marked code into source. Otherwise, report it to Elympics. |
 
 These **warnings** don't fail it:
 

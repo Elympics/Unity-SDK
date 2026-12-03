@@ -42,7 +42,7 @@ namespace Elympics.Editor.BuildOnly
                 Debug.LogWarning(LogPrefix + warning);
             if (scan.Failures.Count > 0)
                 throw new BuildFailedException(LogPrefix + "Marked code would ship in this " + scan.BuildName + " build:\n" + string.Join("\n", scan.Failures)
-                    + "\nIf a member listed here is declared in a precompiled DLL (a managed plugin), move the marked code into source. Otherwise, please report this to Elympics.");
+                    + "\nIf a method listed here is declared in a precompiled DLL (a managed plugin), move the marked code into source. Otherwise, please report this to Elympics.");
             if (scan.StrippedSide == null || scan.StrippedTypes.Count + scan.StrippedMembers.Count + scan.Warnings.Count > 0)
                 Debug.Log(LogPrefix + text);
         }

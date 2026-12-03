@@ -22,7 +22,7 @@ namespace Elympics.Tests.BuildOnlyFixtures
         }
 
         [DllImport("elympics_fixture_native")]
-        private static extern int NativeCompute();
+        private static extern int GetNativeResult();
     }
 
     [ElympicsServerBuildOnly]

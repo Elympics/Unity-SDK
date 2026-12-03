@@ -223,7 +223,7 @@ namespace Elympics.Editor.Tests.BuildOnly
                 "AbstractMarkedMethodOverride.Compute", "InParameterDerived.Read", "MethodMarkedLogic.Run", "GenericMarkedImplementation.Produce",
                 "GenericMethodImplementation.Do")).And.None.EqualTo(MainAssembly + ".ServerShapes.ReturnInt"));
             Assert.That(collection.KeptExterns.Select(BuildOnlyNames.GetMethodName),
-                Is.EquivalentTo(CreateNames(MainAssembly, "ServerShapes.GetNativeSecret", "ServerOnlyService.NativeCompute")));
+                Is.EquivalentTo(CreateNames(MainAssembly, "ServerShapes.GetNativeSecret", "ServerOnlyService.GetNativeResult")));
         }
 
         [Test]
@@ -258,7 +258,7 @@ namespace Elympics.Editor.Tests.BuildOnly
         private static readonly string[] InvalidMarkErrors =
         {
             $"{Invalid}RpcAndMark.Fire is an [ElympicsRpc] and is {ServerAttribute}",
-            $"{Invalid}BothMarks.Both is both {ServerAttribute}",
+            $"{Invalid}BothMarks.RunBoth is both {ServerAttribute}",
             $"{Invalid}ClientImplementationOfServerInterface is both {ServerAttribute}",
             $"{Invalid}ClientSubclassOfServerType is both {ServerAttribute}",
             $"{Invalid}RefReturn.Get returns by reference",

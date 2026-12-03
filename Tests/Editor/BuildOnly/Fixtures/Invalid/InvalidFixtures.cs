@@ -14,7 +14,7 @@ namespace Elympics.Tests.BuildOnlyFixtures.Invalid
     {
         [ElympicsServerBuildOnly]
         [ElympicsClientBuildOnly]
-        public void Both() { }
+        public void RunBoth() { }
     }
 
     [ElympicsClientBuildOnly]

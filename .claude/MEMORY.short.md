@@ -42,6 +42,7 @@ Generated from `MEMORY.md`; don't edit by hand. Details, reasons, examples and t
 - runInBackground PlayerSetting
 - BuildPlayer Server subtarget
 - 6.5+ re-reports scripts
+- BuildReport DLL roles
 - Project Auditor skips asms
 - Editor caches EditorPrefs
 - Test Runner TestResults.xml

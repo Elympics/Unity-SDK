@@ -98,6 +98,12 @@ Important, non-obvious knowledge about this package. Use this file as your memor
 - **Example:** the test helper `Player(...)` in `Tests/Editor/UnityCli/TestPlayCommands.cs` was renamed to `CreatePlayer(...)` (2026-11-02).
 - **Time scope:** Permanent, unless the maintainer changes the naming convention.
 
+### BuildReport roles: precompiled plugin DLLs are ManagedLibrary, BCL is DependentManagedLibrary
+- **Rule:** to get a player build's script assemblies from a `BuildReport` (as the build-only stripping check does), filter `CommonRoles.managedLibrary`. That covers the asmdef assemblies and precompiled plugin DLLs alike. BCL DLLs are `DependentManagedLibrary` and engine modules are `ManagedEngineAPI`. Read each file from its reported path.
+- **Reason:** `CommonRoles.managedLibrary` is documented as "compiled script code", which suggests precompiled plugins might land under `dependentManagedLibrary` and go unchecked. In a real build they don't.
+- **Example:** in a Windows Mono dev build on 6000.3.10f1 (2026-12-03), `Managed/` held 135 DLLs. 30 of them were `ManagedLibrary`, including the precompiled `Elympics.Google.Protobuf.dll` (no `.pdb`). `mscorlib.dll` was `DependentManagedLibrary`, and `UnityEngine.CoreModule.dll` was `ManagedEngineAPI`. All 30 were in one folder. `BuildReport.GetLatestReport()` in `script eval` shows the roles.
+- **Time scope:** Re-check if a Unity upgrade changes `CommonRoles`, or on a platform not yet checked (Android, iOS).
+
 ## Backend contracts
 
 ### StreamingAssets upload contract

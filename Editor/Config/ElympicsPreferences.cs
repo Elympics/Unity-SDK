@@ -19,8 +19,12 @@ namespace Elympics.Editor.Config
         private static readonly Color UpColor = new(0.35f, 0.75f, 0.35f);
         private static readonly Color DownColor = new(0.9f, 0.4f, 0.4f);
 
+        private const string SettingsPath = "Preferences/Elympics";
+
+        internal static void Open() => SettingsService.OpenUserPreferences(SettingsPath);
+
         [SettingsProvider]
-        public static SettingsProvider CreateProvider() => new("Preferences/Elympics", SettingsScope.User)
+        public static SettingsProvider CreateProvider() => new(SettingsPath, SettingsScope.User)
         {
             label = "Elympics",
             activateHandler = (_, root) => root.Add(CreateTree()),

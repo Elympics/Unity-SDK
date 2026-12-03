@@ -121,6 +121,13 @@ namespace Elympics.Editor.Tests.BuildOnly
         }
 
         [Test]
+        public void ScanFailsWhenAListedScriptAssemblyIsMissing()
+        {
+            File.Delete(Path.Combine(_managed.Path, MainAssembly + ".dll"));
+            _ = Assert.Throws<InvalidOperationException>(() => RunScan(MainAssembly));
+        }
+
+        [Test]
         public void ScanFailsWhenElympicsHasNoBuildConstantsAndCodeIsMarked()
         {
             WriteRuntime(serverBuild: null, keepServerCode: false);

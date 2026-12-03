@@ -35,14 +35,12 @@ namespace Elympics.Editor.Weaving.BuildOnly
         /// <param name="managedDirectory">The folder that holds the build's script, engine and BCL assemblies.</param>
         /// <param name="assemblyNames">The names of the build's user and package script assemblies.</param>
         /// <returns><c>null</c> when the build has no Elympics assembly, so nothing in it can be marked, or when that assembly has no build constants and nothing is marked.</returns>
-        /// <exception cref="InvalidOperationException">The Elympics assembly is listed but not in <paramref name="managedDirectory"/>, or it has no build constants but some assembly is marked.</exception>
+        /// <exception cref="InvalidOperationException">Elympics or a mark-capable assembly is listed but not in <paramref name="managedDirectory"/>, or Elympics has no build constants but some assembly is marked.</exception>
         public static BuildOnlyBuildScan? Run(string managedDirectory, IEnumerable<string> assemblyNames)
         {
             using var resolver = new BuildOnlyDirectoryResolver(managedDirectory);
             if (resolver.Read(RuntimeAssemblyName) is not { } runtimeAssembly)
-                return assemblyNames.Contains(RuntimeAssemblyName)
-                    ? throw new InvalidOperationException($"The build lists the {RuntimeAssemblyName} assembly, but it isn't in {managedDirectory}.")
-                    : null;
+                return assemblyNames.Contains(RuntimeAssemblyName) ? throw CreateNotInDirectoryException(resolver, RuntimeAssemblyName) : null;
             if (!TryReadBuildKind(runtimeAssembly.MainModule, out var serverBuild, out var keepServerCode))
                 return HasAnyMark(resolver, assemblyNames)
                     ? throw new InvalidOperationException($"The built {RuntimeAssemblyName} assembly has no {StubsTypeFullName} build constants, so the kind of build is unknown.")
@@ -56,9 +54,9 @@ namespace Elympics.Editor.Weaving.BuildOnly
             var marks = new BuildOnlyMarks();
             foreach (var name in assemblyNames)
             {
-                if (!BuildOnlyAssemblies.IsMarkCapable(name) || resolver.Read(name) is not { } assembly)
+                if (!BuildOnlyAssemblies.IsMarkCapable(name))
                     continue;
-                var module = assembly.MainModule;
+                var module = ReadListed(resolver, name).MainModule;
                 if (BuildOnlyMarks.HasAnyActiveMark(module, marks, side))
                     scan.Add(module, marks, side);
             }
@@ -69,12 +67,18 @@ namespace Elympics.Editor.Weaving.BuildOnly
         {
             var marks = new BuildOnlyMarks();
             foreach (var name in assemblyNames)
-                if (BuildOnlyAssemblies.IsMarkCapable(name) && resolver.Read(name) is { } assembly
-                    && (BuildOnlyMarks.HasAnyActiveMark(assembly.MainModule, marks, BuildOnlySides.Server)
-                        || BuildOnlyMarks.HasAnyActiveMark(assembly.MainModule, marks, BuildOnlySides.Client)))
+                if (BuildOnlyAssemblies.IsMarkCapable(name) && ReadListed(resolver, name).MainModule is var module
+                    && (BuildOnlyMarks.HasAnyActiveMark(module, marks, BuildOnlySides.Server)
+                        || BuildOnlyMarks.HasAnyActiveMark(module, marks, BuildOnlySides.Client)))
                     return true;
             return false;
         }
+
+        private static AssemblyDefinition ReadListed(BuildOnlyDirectoryResolver resolver, string name) =>
+            resolver.Read(name) ?? throw CreateNotInDirectoryException(resolver, name);
+
+        private static InvalidOperationException CreateNotInDirectoryException(BuildOnlyDirectoryResolver resolver, string name) =>
+            new($"The build lists the {name} assembly, but it isn't in {resolver.ManagedDirectory}.");
 
         private static bool TryReadBuildKind(ModuleDefinition runtimeModule, out bool serverBuild, out bool keepServerCode)
         {
@@ -172,16 +176,16 @@ namespace Elympics.Editor.Weaving.BuildOnly
     /// <summary>Resolves assemblies only from one folder; returns <c>null</c> for anything missing.</summary>
     internal sealed class BuildOnlyDirectoryResolver : IAssemblyResolver
     {
-        private readonly string _directory;
+        public string ManagedDirectory { get; }
         private readonly Dictionary<string, AssemblyDefinition?> _cache = new(StringComparer.Ordinal);
 
-        public BuildOnlyDirectoryResolver(string directory) => _directory = directory;
+        public BuildOnlyDirectoryResolver(string directory) => ManagedDirectory = directory;
 
         public AssemblyDefinition? Read(string name)
         {
             if (_cache.TryGetValue(name, out var cached))
                 return cached;
-            var path = Path.Combine(_directory, name + ".dll");
+            var path = Path.Combine(ManagedDirectory, name + ".dll");
             var assembly = File.Exists(path)
                 ? AssemblyDefinition.ReadAssembly(path, new ReaderParameters { AssemblyResolver = this, InMemory = true, ReadingMode = ReadingMode.Deferred })
                 : null;

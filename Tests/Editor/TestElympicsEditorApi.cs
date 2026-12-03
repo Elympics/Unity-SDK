@@ -47,8 +47,8 @@ namespace Elympics.Editor.Tests
             Assert.That(regions.Select(region => region.Name), Is.EqualTo(new[] { "Warsaw" }));
         });
 
-        [UnityTest]
-        public IEnumerator RegionsFailWithAKindOfTheError() => UniTask.ToCoroutine(async () =>
+        [Test]
+        public void RegionsFailWithAKindOfTheError()
         {
             _transport.Respond = _ => FakeTransport.Status(404, "no such game");
             var notFound = Assert.ThrowsAsync<ElympicsEditorApiException>(async () => await ElympicsEditorApi.GetRegionsAsync("g1"));
@@ -65,7 +65,7 @@ namespace Elympics.Editor.Tests
             _transport.Respond = _ => FakeTransport.Ok("not json");
             var invalid = Assert.ThrowsAsync<ElympicsEditorApiException>(async () => await ElympicsEditorApi.GetRegionsAsync("g1"));
             Assert.That(invalid!.Kind, Is.EqualTo(EditorApiErrorKind.InvalidResponse));
-        });
+        }
 
         [Test]
         public void BackendErrorTextHasNoControlCharactersAndIsTruncated()

@@ -52,6 +52,12 @@ All of this is in `Runtime/ElympicsSystems/`.
   - It validates `[ElympicsRpc]` methods: instance, non-virtual, void, non-generic, not overloaded, optional `RpcMetadata` parameter only.
   - It then injects capture/dispatch code into them (`Editor/Weaving/Components/Elympics/ElympicsRpcComponent.cs`).
   - Woven assemblies are marked with `ProcessedByElympicsAttribute`.
+- **Build-only stripping** (`[ElympicsServerBuildOnly]`/`[ElympicsClientBuildOnly]`, user docs in `Documentation~/BuildOnlyStripping.md`):
+  - `Editor/Weaving/CodeGen/ElympicsBuildOnlyILPostProcessor.cs` runs only in the player pass (no `UNITY_EDITOR`), on every assembly that `BuildOnlyAssemblies.IsMarkCapable` accepts (not the SDK, Unity or the BCL). It calls `BuildOnlyStripper.Process` (`Editor/Weaving/BuildOnly/`): collect marks (inheritance included), validate, replace bodies with `BuildOnlyStubEmitter` stubs that call `Runtime/Util/BuildOnly/BuildOnlyStubs`.
+  - It's separate from the RPC ILPP and doesn't add `ProcessedByElympicsAttribute`. ILPPs chain in class-name order, so the RPC ILPP sees stubbed bodies.
+  - Unity runs each ILPP twice per player build (an Editor pass with `UNITY_EDITOR`, then the player pass). `compiledAssembly.References` isn't transitive, so the build-only resolver falls back to the reference folders. A fully cached build runs no ILPP and replays no ILPP warnings.
+  - The safety net is `Editor/BuildOnly/BuildOnlyStrippingReport.cs` (`IPostBuildPlayerScriptDLLs`, runs on cached builds too): `BuildOnlyBuildScan` re-collects marks in the staged DLLs, fails the build on any unstubbed target, logs the report and the warnings, and writes `Logs/ElympicsBuildOnlyStripping-*.txt`. It reads the build kind from constants in the built `Elympics.dll`.
+  - Nothing checks stripping at launch: single-player and half-remote server matches in a client build with stripped server code run the stubs.
 
 ## Transport
 Under `Runtime/GameEngine/Libraries/`:
@@ -70,6 +76,7 @@ Under `Runtime/GameEngine/Libraries/`:
 - `SceneNetworkIdAssigner`, `Replay/`.
 
 ## Tests
+- **`Tests/Editor/BuildOnly`** (category `BuildOnly`): calls `BuildOnlyStripper.Process` on Cecil copies of the fixture assemblies in `Fixtures/` (the Editor never strips them), with golden-IL, byte-level, runtime-behaviour and post-build-scan tests.
 - **`Tests/Editor`:** RPC weaving validation, endpoint and file checks, the Editor API and host policy, and `UnityCli/` (the CLI commands). `EditorApiFakes` (`FakeTransport`, `FakeLoginStore`, `EditorApiScope`) fakes the backend.
 - **`Tests/Runtime`:** runs in the editor only (all player platforms excluded).
   - Uses NUnit and NSubstitute. Runtime internals are visible to `DynamicProxyGenAssembly2` so they can be mocked.

@@ -59,7 +59,7 @@ Important, non-obvious knowledge about this package. Use this file as your memor
 ### com.unity.webrtc runs native threads in every Editor; ELYMPICS_LAZY_WEBRTC_CONTEXT stops them
 - **Rule:** in Unity projects that run Editor-only work (CI testing projects, measurement projects), define `ELYMPICS_LAZY_WEBRTC_CONTEXT` so the WebRTC context starts only when Elympics creates a peer connection. Code that creates `RTCPeerConnection` in the Editor must call `EditorWebRtcContext.EnsureInitialized()` first. Treat a SIGSEGV with `libwebrtc.so` frames, or a glibc heap error on quit, as this issue.
 - **Reason:** com.unity.webrtc 3.0.0 (the latest; no fix available) starts its native context after every assembly reload (`ContextManager`, `[InitializeOnLoad]`), even when nothing uses WebRTC. Its threads crashed Unity during `ReloadAssembly` (exit code 255) and probably on quit. The define is opt-in, because a game that uses com.unity.webrtc itself in the Editor needs the context running. `EditorWebRtcContext` uses webrtc internals (`s_context`, `InitializeInternal`, `DisposeInternal`, the `ContextManager` handlers); `TestEditorWebRtcContext` fails when they disappear.
-- **Example:** a PlayPad EditMode job on 6.6 crashed right after compiling, before any test ran (`Native stacktrace: … libwebrtc.so … Begin MonoManager ReloadAssembly`). With the define, the host Editor showed `s_context == null` after reloads, and the half-remote `WebRtcTest` still connected. A PlayMode job on 6.3 (2026-10-27) passed every test, saved the results, then aborted on quit (`tcache_thread_shutdown(): unaligned tcache chunk detected`, exit code 134), because `WebRtcTest` had started the context. That test now disposes it, and `test.sh` takes the outcome from saved results after such a crash.
+- **Example:** a PlayPad EditMode job on 6.6 crashed right after compiling, before any test ran (`Native stacktrace: … libwebrtc.so … Begin MonoManager ReloadAssembly`). With the define, the host Editor showed `s_context == null` after reloads, and the half-remote `WebRtcTest` still connected. A PlayMode job on 6.3 (2026-10-27) passed every test, saved the results, then aborted on quit (`tcache_thread_shutdown(): unaligned tcache chunk detected`, exit code 134), because `WebRtcTest` had started the context. That test now disposes it, and `test.sh` takes the outcome from saved results after such a crash. On a runner cache miss (`Failed to extract cache`), `create_testing_project.sh` runs its "Importing the project" Editor before it sets the define, so that run can crash on quit with these frames: `create-testing-project:newest` on 6000.6.4f1 ended with "Failed to import project", exit 255 (2026-12-03). The next pipeline passed with no change.
 - **Time scope:** If com.unity.webrtc fixes its Editor lifecycle, or Elympics stops depending on it, remove the define and this entry.
 
 ### WebGL size: unused components in a linked assembly keep their engine modules
@@ -97,6 +97,12 @@ Important, non-obvious knowledge about this package. Use this file as your memor
 - **Reason:** the codebase follows it (`CreateStartedScore`, `CreateActivePlayers`, `CreateParameterLauncher`). A noun-named method reads like a type or property.
 - **Example:** the test helper `Player(...)` in `Tests/Editor/UnityCli/TestPlayCommands.cs` was renamed to `CreatePlayer(...)` (2026-11-02).
 - **Time scope:** Permanent, unless the maintainer changes the naming convention.
+
+### BuildReport roles: precompiled plugin DLLs are ManagedLibrary, BCL is DependentManagedLibrary
+- **Rule:** to get a player build's script assemblies from a `BuildReport` (as the build-only stripping check does), filter `CommonRoles.managedLibrary`. That covers the asmdef assemblies and precompiled plugin DLLs alike. BCL DLLs are `DependentManagedLibrary` and engine modules are `ManagedEngineAPI`. Read each file from its reported path.
+- **Reason:** `CommonRoles.managedLibrary` is documented as "compiled script code", which suggests precompiled plugins might land under `dependentManagedLibrary` and go unchecked. In a real build they don't.
+- **Example:** in a Windows Mono dev build on 6000.3.10f1 (2026-12-03), `Managed/` held 135 DLLs. 30 of them were `ManagedLibrary`, including the precompiled `Elympics.Google.Protobuf.dll` (no `.pdb`). `mscorlib.dll` was `DependentManagedLibrary`, and `UnityEngine.CoreModule.dll` was `ManagedEngineAPI`. All 30 were in one folder. `BuildReport.GetLatestReport()` in `script eval` shows the roles.
+- **Time scope:** Re-check if a Unity upgrade changes `CommonRoles`, or on a platform not yet checked (Android, iOS).
 
 ## Backend contracts
 
@@ -139,6 +145,18 @@ Important, non-obvious knowledge about this package. Use this file as your memor
 - **Reason:** an `--include` that matches no files (a folder without a trailing slash, or any path outside the host project dir) checks nothing, and `dotnet format` then exits 0 silently.
 - **Example:** on 2026-10-30, `--include …/Runtime/Util/Parameters` exited 0 while CI's `verify-formatting` failed twice on files in that folder (IDE0059, IDE0005); `…/Parameters/` exited 2. On MR !612 (2026-11-02), with the package in a sibling dir, a file flagged 19 times by the whole-csproj run gave no warnings with any `--include` form (relative, absolute, `folder/`, glob).
 - **Time scope:** If `dotnet format` starts failing on an `--include` that matches nothing, remove this.
+
+### IDE0010 fails CI on switch statements over enums, even with a default arm
+- **Rule:** a `switch` statement over an enum (or a Cecil `Code`) needs every case **and** a `default:` arm: either one missing is flagged. Prefer a switch expression (its IDE0072 is only a suggestion) or an `if` chain.
+- **Reason:** `.editorconfig` raises IDE0010 to a warning, so `--severity warn` fails `verify-formatting`, and the compiler says nothing.
+- **Example:** on 2026-11-06, seven IDE0010 warnings in the build-only weaver (`switch (instruction.OpCode.Code)` with `default: return false;`, and `switch (type.MetadataType)`) became switch expressions.
+- **Time scope:** If `.editorconfig` lowers IDE0010 below warning, remove this.
+
+### Unity's NUnit has no Has.One
+- **Rule:** write `Has.Exactly(1).Matches(...)` / `Has.Exactly(1).EqualTo(...)`, not `Has.One`.
+- **Reason:** the Test Framework ships NUnit 3.5-based `nunit.framework`, which predates `Has.One`; it fails with CS0117 in Unity only.
+- **Example:** nine `Has.One` asserts in `Tests/Editor/BuildOnly/` failed to compile on 2026-11-06.
+- **Time scope:** If `com.unity.test-framework` moves to an NUnit with `Has.One`, remove this.
 
 ### Compile and test evidence
 - **Rule:** compile with the redirected `dotnet build` from the host project dir (see CLAUDE.md), never a plain one. For tests:
@@ -240,6 +258,12 @@ Important, non-obvious knowledge about this package. Use this file as your memor
 - **Reason:** an unfocused virtual player with Run In Background off stops updating, and its client times out ("Could not connect to the game server"). The SDK first turned the setting on only for half-remote servers, and MPPM copies the host's saved project settings to the virtual players on every play, so setting it inside a virtual player is lost on the next launch. Virtual players started cold finish booting after the main Editor has entered play mode and miss that session. An unfocused main Editor can also hold a launch's domain reload ("Reloading" popups) until it gets focus.
 - **Example (2026-11-03):** a ButtonClicker half-remote launch had Player 2 at frame 2 with `runInBackground=False` and Player 3 not playing. Setting it in Player 2 alone was reverted on relaunch; after saving it in the host, Player 2 joined, its `OnClick` via `eval` marked it ready, and the game started 30 ticks later. Two later launches still timed out creating the WebRTC offer; retrying the offer (!619) fixed that. With clients turning the setting on too and the host's setting off, Player 2 joined after one offer retry, and the leave → 10 s grace → end run passed.
 - **Time scope:** If MPPM keeps virtual players running unfocused, or the SDK stops changing Run In Background, update this.
+
+### CI: an il2cpp step that ends in "Killed" ran out of memory; retry the job
+- **Rule:** when a WebGL `build:sample` job fails in `IL2CPP_CodeGen` with `Killed` and `ExitCode 137`, retry the job before you look at the code.
+- **Reason:** exit code 137 is SIGKILL: the runner's out-of-memory killer stopped `il2cpp --convert-to-cpp`. It isn't a compile or conversion error, and the log shows no other error.
+- **Example:** `build:sample: [WebGL, webgl-3]` in pipeline 181796 (2026-12-03) failed this way after about 80 s of IL2CPP_CodeGen. A retry with no changes passed.
+- **Time scope:** If the WebGL runners get more memory and this stops happening, remove this.
 
 ### A newer Unity Editor rewrites package sources
 - **Rule:** after opening the host in a newer Unity version, check `git status` inside both packages before committing anything, and review what the Script Updater changed.

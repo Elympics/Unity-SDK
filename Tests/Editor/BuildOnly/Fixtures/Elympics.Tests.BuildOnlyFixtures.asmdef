@@ -1,0 +1,21 @@
+{
+    "name": "Elympics.Tests.BuildOnlyFixtures",
+    "rootNamespace": "Elympics.Tests.BuildOnlyFixtures",
+    "references": [
+        "Elympics",
+        "Elympics.UniTask"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

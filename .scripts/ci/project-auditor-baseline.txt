@@ -26,6 +26,7 @@ UAL0010 | Packages/com.daftmobile.elympics/Runtime/Launcher/LaunchDataFromParame
 UAL0010 | Packages/com.daftmobile.elympics/Runtime/Replication/ElympicsWorld.cs | Issue with AutoStaticsCleanup
 UAL0010 | Packages/com.daftmobile.elympics/Runtime/Replication/ReplicationPipeline.cs | Issue with AutoStaticsCleanup
 UAL0010 | Packages/com.daftmobile.elympics/Runtime/SceneManagement/GameSceneInitializer/EditorSnapshotReplayInitializer.cs | Issue with AutoStaticsCleanup
+UAL0010 | Packages/com.daftmobile.elympics/Runtime/Util/BuildOnly/BuildOnlyStubs.cs | Issue with AutoStaticsCleanup
 UAL0010 | Packages/com.daftmobile.elympics/Runtime/Util/ElympicsCloudPing.cs | Issue with AutoStaticsCleanup
 UAL0010 | Packages/com.daftmobile.elympics/Runtime/Util/ElympicsRegionToGCRegionMapper.cs | Issue with AutoStaticsCleanup
 UAL0010 | Packages/com.daftmobile.elympics/Runtime/Util/MainThread.cs | Issue with AutoStaticsCleanup
@@ -61,6 +62,7 @@ UAL0013 | Packages/com.daftmobile.elympics/Runtime/Launcher/LaunchDataFromParame
 UAL0013 | Packages/com.daftmobile.elympics/Runtime/Replication/ElympicsWorld.cs | Issue with AutoStaticsCleanup
 UAL0013 | Packages/com.daftmobile.elympics/Runtime/Replication/ReplicationPipeline.cs | Issue with AutoStaticsCleanup
 UAL0013 | Packages/com.daftmobile.elympics/Runtime/SceneManagement/GameSceneInitializer/EditorSnapshotReplayInitializer.cs | Issue with AutoStaticsCleanup
+UAL0013 | Packages/com.daftmobile.elympics/Runtime/Util/BuildOnly/BuildOnlyStubs.cs | Issue with AutoStaticsCleanup
 UAL0013 | Packages/com.daftmobile.elympics/Runtime/Util/ElympicsCloudPing.cs | Issue with AutoStaticsCleanup
 UAL0013 | Packages/com.daftmobile.elympics/Runtime/Util/ElympicsRegionToGCRegionMapper.cs | Issue with AutoStaticsCleanup
 UAL0013 | Packages/com.daftmobile.elympics/Runtime/Util/MainThread.cs | Issue with AutoStaticsCleanup
@@ -77,6 +79,7 @@ UDR0001 | Packages/com.daftmobile.elympics/Runtime/Launcher/ElympicsMatchLaunche
 UDR0001 | Packages/com.daftmobile.elympics/Runtime/Replication/ElympicsWorld.cs | No method with RuntimeInitializeOnLoadMethod attribute
 UDR0001 | Packages/com.daftmobile.elympics/Runtime/Replication/ReplicationPipeline.cs | No method with RuntimeInitializeOnLoadMethod attribute
 UDR0001 | Packages/com.daftmobile.elympics/Runtime/SceneManagement/GameSceneInitializer/EditorSnapshotReplayInitializer.cs | No method with RuntimeInitializeOnLoadMethod attribute
+UDR0001 | Packages/com.daftmobile.elympics/Runtime/Util/BuildOnly/BuildOnlyStubs.cs | No method with RuntimeInitializeOnLoadMethod attribute
 UDR0001 | Packages/com.daftmobile.elympics/Runtime/Util/ElympicsCloudPing.cs | No method with RuntimeInitializeOnLoadMethod attribute
 UDR0001 | Packages/com.daftmobile.elympics/Runtime/Util/PlayModeInstance.cs | No method with RuntimeInitializeOnLoadMethod attribute
 UDR0001 | Packages/com.daftmobile.elympics/Runtime/WebRequest/ElympicsWebClient.cs | No method with RuntimeInitializeOnLoadMethod attribute

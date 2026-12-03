@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Elympics.Editor.Launcher;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 
 namespace Elympics.Editor.Tests
@@ -108,6 +109,35 @@ namespace Elympics.Editor.Tests
         {
             _config.bootScene = GameplayA;
             AssertOneProblem(GetProblems(GameplayA, GameplayB), "must be a separate scene");
+        }
+
+        [Test]
+        public void ScenesToAddAreTheExistingOnesMissingFromTheBuildBootFirst()
+        {
+            AddGame("C", GameplayA);
+            var scenes = ElympicsLauncherBuildValidation.FindScenesToAdd(_config, new[] { GameplayB }, path => path != "Assets/Missing.unity");
+            Assert.That(scenes, Is.EqualTo(new[] { Boot, GameplayA }));
+
+            AddGame("D", "Assets/Missing.unity");
+            Assert.That(ElympicsLauncherBuildValidation.FindScenesToAdd(_config, new[] { Boot, GameplayA, GameplayB }, path => path != "Assets/Missing.unity"), Is.Empty);
+        }
+
+        [Test]
+        public void AddSceneEnablesAnExistingEntryInPlace()
+        {
+            var scenes = new[] { new EditorBuildSettingsScene(GameplayA, true), new EditorBuildSettingsScene(Boot, false) };
+            var result = ElympicsLauncherBuildValidation.AddScene(scenes, Boot, asFirst: true);
+            Assert.That(result.Select(scene => (scene.path, scene.enabled)), Is.EqualTo(new[] { (GameplayA, true), (Boot, true) }));
+        }
+
+        [Test]
+        public void AddSceneInsertsTheBootSceneFirstAndAppendsOthers()
+        {
+            var scenes = new[] { new EditorBuildSettingsScene(GameplayA, true) };
+            var result = ElympicsLauncherBuildValidation.AddScene(scenes, Boot, asFirst: true);
+            result = ElympicsLauncherBuildValidation.AddScene(result, GameplayB, asFirst: false);
+            Assert.That(result.Select(scene => scene.path), Is.EqualTo(new[] { Boot, GameplayA, GameplayB }));
+            Assert.That(result.All(scene => scene.enabled));
         }
     }
 }

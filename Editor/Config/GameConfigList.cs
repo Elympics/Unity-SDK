@@ -19,6 +19,16 @@ namespace Elympics.Editor.Config
             SaveConfig(config);
         }
 
+        /// <summary>Takes the game out of the list. Its asset stays in the project.</summary>
+        public static void Remove(ElympicsConfig config, ElympicsGameConfig gameConfig)
+        {
+            if (!config.availableGames.Contains(gameConfig))
+                return;
+            Undo.RecordObject(config, "Remove Elympics game config");
+            _ = config.availableGames.Remove(gameConfig);
+            SaveConfig(config);
+        }
+
         /// <summary>Creates a game config asset at <paramref name="assetPath"/> and appends it to the list.</summary>
         public static ElympicsGameConfig CreateGameConfig(ElympicsConfig config, string assetPath)
         {

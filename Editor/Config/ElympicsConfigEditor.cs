@@ -1,6 +1,7 @@
 #nullable enable
 
 using System.Collections.Generic;
+using System.IO;
 using UnityEditor;
 using UnityEditor.UIElements;
 using UnityEngine;
@@ -41,9 +42,17 @@ namespace Elympics.Editor.Config
             var bootSceneAsset = inspectorTree.Q<ObjectField>("boot-scene-object");
             var bootScenePath = inspectorTree.Q<TextField>("boot-scene-path");
             var launcherBuildProblems = inspectorTree.Q<HelpBox>("launcher-build-problems");
-            var environment = inspectorTree.Q<TextField>("environment");
-            var apiEndpoint = inspectorTree.Q<TextField>("api-endpoint");
-            var gameServersEndpoint = inspectorTree.Q<TextField>("gs-endpoint");
+            var buildSceneButtons = inspectorTree.Q("build-scene-buttons");
+            var endpoints = inspectorTree.Q("endpoints");
+            var environment = new LabelField("Environment");
+            var apiEndpoint = new LabelField("API");
+            var lobbyEndpoint = new LabelField("Lobby");
+            var gameServersEndpoint = new LabelField("Game servers");
+            var platformEndpoint = new LabelField("Platform");
+            var customEndpoints = new[] { apiEndpoint, lobbyEndpoint, gameServersEndpoint, platformEndpoint };
+            endpoints.Add(environment);
+            foreach (var endpoint in customEndpoints)
+                endpoints.Add(endpoint);
 
             _ = bootSceneAsset.RegisterValueChangedCallback(evt =>
             {
@@ -84,7 +93,11 @@ namespace Elympics.Editor.Config
             {
                 environment.SetValueWithoutNotify(ElympicsEndpoints.CurrentEnvironment.ToString());
                 apiEndpoint.SetValueWithoutNotify(ElympicsEndpoints.Api);
+                lobbyEndpoint.SetValueWithoutNotify(ElympicsEndpoints.Lobby);
                 gameServersEndpoint.SetValueWithoutNotify(ElympicsEndpoints.GameServers);
+                platformEndpoint.SetValueWithoutNotify(ElympicsEndpoints.Platform);
+                foreach (var endpoint in customEndpoints)
+                    endpoint.SetVisible(ElympicsEndpoints.CurrentEnvironment == ElympicsEnvironment.Custom);
             }
 
             void UpdateLauncherBuildProblems()
@@ -99,7 +112,26 @@ namespace Elympics.Editor.Config
                 launcherBuildProblems.text = string.Join("\n", sections);
                 launcherBuildProblems.messageType = problems.Count > 0 ? HelpBoxMessageType.Error : HelpBoxMessageType.Warning;
                 launcherBuildProblems.SetVisible(sections.Count > 0);
+
+                buildSceneButtons.Clear();
+                var scenesToAdd = Launcher.ElympicsLauncherBuildValidation.FindScenesToAdd(config);
+                foreach (var scene in scenesToAdd)
+                    buildSceneButtons.Add(new Button(() => AddToBuildSettings(scene))
+                    {
+                        text = $"Add {(scene == config.BootScene ? "boot" : "gameplay")} scene {Path.GetFileNameWithoutExtension(scene)} to Build Settings",
+                        tooltip = scene,
+                    });
+                if (scenesToAdd.Count > 1)
+                    buildSceneButtons.Add(new Button(() =>
+                    {
+                        foreach (var scene in scenesToAdd)
+                            AddToBuildSettings(scene);
+                    })
+                    { text = "Add all to Build Settings" });
             }
+
+            void AddToBuildSettings(string scene) =>
+                Launcher.ElympicsLauncherBuildValidation.AddToBuildSettings(scene, asFirst: scene == config.BootScene);
 
             void UpdateSdkVersion()
             {
@@ -146,6 +178,26 @@ namespace Elympics.Editor.Config
             element.Bind(editor.serializedObject);
             _currentGameConfig = (gameConfig, element);
             return true;
+        }
+
+        private sealed class LabelField : BaseField<string>
+        {
+            private readonly Label _text;
+
+            public LabelField(string label) : this(label, new Label()) { }
+
+            private LabelField(string label, Label text) : base(label, text)
+            {
+                _text = text;
+                _text.selection.isSelectable = true;
+                AddToClassList(alignedFieldUssClassName);
+            }
+
+            public override void SetValueWithoutNotify(string newValue)
+            {
+                base.SetValueWithoutNotify(newValue);
+                _text.text = newValue;
+            }
         }
     }
 }

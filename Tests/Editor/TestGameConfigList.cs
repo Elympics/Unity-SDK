@@ -54,6 +54,29 @@ namespace Elympics.Editor.Tests
         }
 
         [Test]
+        public void RemoveTakesTheGameOutOfTheListAndKeepsItsAsset()
+        {
+            var games = CreateGames(3);
+            _config.availableGames.AddRange(games);
+
+            GameConfigList.Remove(_config, games[1]);
+
+            Assert.That(_config.availableGames, Is.EqualTo(new[] { games[0], games[2] }));
+            Assert.That(AssetDatabase.LoadAssetAtPath<ElympicsGameConfig>($"{_folder}/Game1.asset"), Is.SameAs(games[1]));
+        }
+
+        [Test]
+        public void RemovingTheActiveGameMakesTheNextOneActive()
+        {
+            var games = CreateGames(2);
+            _config.availableGames.AddRange(games);
+
+            GameConfigList.Remove(_config, games[0]);
+
+            Assert.That(_config.GetCurrentGameConfig(), Is.SameAs(games[1]));
+        }
+
+        [Test]
         public void CreateGameConfigWritesTheAssetAndAppendsIt()
         {
             var existing = CreateGames(1)[0];

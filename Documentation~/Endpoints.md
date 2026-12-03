@@ -34,6 +34,12 @@ URLs. It is stored in EditorPrefs, so it belongs to the user and the machine, ne
 every Editor on the machine shares it. Multiplayer Play Mode virtual players that are already open pick up a change after a
 restart.
 
+The page checks that the chosen endpoints answer, with a 5 s timeout:
+- Production and Staging: one check, of the platform's `/health`.
+- Custom: each URL on its own. The API must list its regions (`Regions/unity-format`). The lobby counts as up for any HTTP
+  answer below 500. Game servers are checked at `<region>-<host>/health` for every region the API lists. The platform must
+  answer on `/health`.
+
 The game list and game configs are edited in Project Settings > Elympics (Tools > Elympics > Elympics Settings opens it).
 
 ## Launch parameters

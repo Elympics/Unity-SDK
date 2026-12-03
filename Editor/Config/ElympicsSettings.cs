@@ -147,6 +147,7 @@ namespace Elympics.Editor.Config
                     activeLabel.style.width = 80;
                     activeLabel.style.unityTextAlign = TextAnchor.MiddleCenter;
                     row.Add(activeLabel);
+                    row.Add(new VisualElement { style = { width = 60 } });
                 }
                 else
                 {
@@ -158,6 +159,15 @@ namespace Elympics.Editor.Config
                     { text = "Make active" };
                     makeActive.style.width = 80;
                     row.Add(makeActive);
+
+                    var remove = new Button(() =>
+                    {
+                        GameConfigList.Remove(config, game);
+                        Refresh();
+                    })
+                    { text = "Remove", tooltip = "Takes the game out of the list. Its asset stays in the project." };
+                    remove.style.width = 60;
+                    row.Add(remove);
                 }
                 return row;
             }

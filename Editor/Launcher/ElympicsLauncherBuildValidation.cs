@@ -1,5 +1,6 @@
 #nullable enable
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
@@ -52,6 +53,36 @@ namespace Elympics.Editor.Launcher
 
         public static IReadOnlyCollection<string> GetEnabledBuildScenes() =>
             EditorBuildSettings.scenes.Where(scene => scene.enabled).Select(scene => scene.path).ToHashSet();
+
+        /// <returns>The boot scene and the gameplay scenes that exist but aren't enabled in Build Settings, the boot scene first.</returns>
+        public static List<string> FindScenesToAdd(ElympicsConfig config, IReadOnlyCollection<string>? enabledBuildScenes = null, Func<string, bool>? sceneExists = null)
+        {
+            enabledBuildScenes ??= GetEnabledBuildScenes();
+            sceneExists ??= static path => AssetDatabase.LoadAssetAtPath<SceneAsset>(path) != null;
+            return config.AvailableGames
+                .Where(game => game != null)
+                .Select(game => game.GameplayScene)
+                .Prepend(config.BootScene)
+                .Where(scene => !string.IsNullOrEmpty(scene) && !enabledBuildScenes.Contains(scene))
+                .Distinct()
+                .Where(sceneExists)
+                .ToList();
+        }
+
+        public static void AddToBuildSettings(string scenePath, bool asFirst) =>
+            EditorBuildSettings.scenes = AddScene(EditorBuildSettings.scenes, scenePath, asFirst);
+
+        /// <summary>Enables the scene's entry if there is one, else adds an entry.</summary>
+        internal static EditorBuildSettingsScene[] AddScene(EditorBuildSettingsScene[] scenes, string scenePath, bool asFirst)
+        {
+            var result = scenes.ToList();
+            var existing = result.Find(scene => scene.path == scenePath);
+            if (existing != null)
+                existing.enabled = true;
+            else
+                result.Insert(asFirst ? 0 : result.Count, new EditorBuildSettingsScene(scenePath, true));
+            return result.ToArray();
+        }
     }
 
 #if !ELYMPICS_DISABLE_BUILD_SCENE_VALIDATION

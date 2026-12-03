@@ -11,7 +11,7 @@ namespace Elympics.Editor.Config
     internal static class ElympicsPreferences
     {
         internal const string StagingHelp = "Staging works only on the company VPN.";
-        internal const string PrecedenceHelp = "Precedence: ELYMPICS_* launch parameters > these preferences > Production. Builds always use Production unless launched with parameters.";
+        internal const string PrecedenceHelp = "Precedence: ELYMPICS_* launch parameters > these preferences > Production. The Editor reads launch parameters when Play Mode starts. Builds always use Production unless launched with parameters.";
         internal const string MultiplayerPlayModeHelp = "Multiplayer Play Mode virtual players that are already open pick up a change after a restart.";
 
         [SettingsProvider]

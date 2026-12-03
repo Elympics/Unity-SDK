@@ -4,7 +4,7 @@ The SDK talks to four Elympics services: the API, the lobby, the game servers an
 `ElympicsConfig` holds none of them. Each address is resolved in this order, and the first match wins:
 
 1. A test override (tests only).
-2. An `ELYMPICS_*` launch parameter (below).
+2. An `ELYMPICS_*` launch parameter (below). The Editor reads them when Play Mode starts.
 3. The Editor preference (Preferences > Elympics; Editor only).
 4. Production.
 

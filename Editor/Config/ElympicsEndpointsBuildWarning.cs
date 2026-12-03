@@ -28,7 +28,7 @@ namespace Elympics.Editor.Config
                 return null;
             return $"This build connects to Production; your Editor uses {environment}. "
                 + $"Fix: launch it with --elympics-api={ElympicsEndpoints.Api} --elympics-lobby={ElympicsEndpoints.Lobby} --elympics-gs={ElympicsEndpoints.GameServers} "
-                + $"--elympics-platform={ElympicsEndpoints.Platform} (WebGL: the elympicsApi, elympicsLobby, elympicsGs and elympicsPlatform URL query parameters or the ELYMPICS_* environment variables; see Documentation~/Endpoints.md), "
+                + $"--elympics-platform={ElympicsEndpoints.Platform} (WebGL: the elympicsApi, elympicsLobby, elympicsGs and elympicsPlatform URL query parameters, which accept only https *.elympics.ai hosts and, for the platform, *.joyflick.com; see Documentation~/Endpoints.md), "
                 + "or switch Preferences → Elympics to Production.";
         }
 

@@ -8,3 +8,6 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("Elympics.Editor.UnityCli")]
 [assembly: InternalsVisibleTo("ElympicsPlayPad.Editor")]
 [assembly: InternalsVisibleTo("ElympicsPlayPad.Editor.UnityCli")]
+// games-build-pipeline's injected BuildCommand.cs calls BuildTools.BuildServerLinux(BuildOptions), BuildTools.EnginePath,
+// WebGLUploader.PrepareStreamingAssetsFiles and StreamingAssetsLayout.AddressableVariants. Changing them breaks game CI builds.
+[assembly: InternalsVisibleTo("Elympics.Editor.BuildPipeline")]

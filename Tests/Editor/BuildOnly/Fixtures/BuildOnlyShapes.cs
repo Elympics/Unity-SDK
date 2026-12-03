@@ -172,7 +172,7 @@ namespace Elympics.Tests.BuildOnlyFixtures
 
         [ElympicsServerBuildOnly]
         [DllImport("elympics_fixture_native")]
-        public static extern int NativeSecret();
+        public static extern int GetNativeSecret();
     }
 
     public class ClientShapes

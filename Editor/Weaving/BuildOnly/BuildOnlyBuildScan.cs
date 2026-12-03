@@ -156,7 +156,7 @@ namespace Elympics.Editor.Weaving.BuildOnly
                 .AppendLine("- FIELDS AND SERIALIZED DATA ARE NOT STRIPPED AND NOT PROTECTED: serialized fields, scene/prefab/ScriptableObject values, constants and string literals outside stripped bodies ship.")
                 .AppendLine("- UNMARKED HELPERS STILL SHIP: methods that a stripped method calls are kept unless they are marked too.");
             if (side == BuildOnlySides.Server && StrippedTypes.Count + StrippedMembers.Count > 0)
-                _ = text.AppendLine("- Single-player and half-remote server modes can't launch from this build. Define ELYMPICS_KEEP_SERVER_BUILD_ONLY_CODE to allow them; the server code then ships.");
+                _ = text.AppendLine("- Single-player and half-remote server modes run the stubs in this build. Call a fallback where ElympicsServerBuildOnlyAttribute.IsCodeStripped is true.");
             _ = text.AppendLine("See Documentation~/BuildOnlyStripping.md in the Elympics package.");
             AppendSection(text, "Stripped types (all their code):", StrippedTypes);
             AppendSection(text, "Stripped members:", StrippedMembers);

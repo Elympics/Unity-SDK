@@ -51,14 +51,14 @@ namespace Elympics.Editor.Tests.BuildOnly
             Assert.That(scan.StrippedMembers, Has.Member(MainAssembly + ".ServerShapes.ReturnInt"));
             Assert.That(scan.Warnings, Has.Exactly(1).StartsWith($"{MainAssembly}.ServerOnlyServiceSubclass was stripped from this client build only because "
                 + $"{MainAssembly}.ServerOnlyService is {ServerAttribute}."));
-            Assert.That(scan.Warnings, Has.Exactly(1).StartsWith($"{MainAssembly}.ServerShapes.NativeSecret is {ServerAttribute}, but it is an extern method "
+            Assert.That(scan.Warnings, Has.Exactly(1).StartsWith($"{MainAssembly}.ServerShapes.GetNativeSecret is {ServerAttribute}, but it is an extern method "
                 + "(native library \"elympics_fixture_native\") with no body to strip, so it ships in this client build."));
 
             var report = scan.FormatReport();
             foreach (var line in new[]
                      {
                          "- STRIPPED METHODS STILL EXIST AND RETURN DEFAULT:", "- NOT A ROLE CHECK:", "- FIELDS AND SERIALIZED DATA ARE NOT STRIPPED AND NOT PROTECTED:",
-                         "- UNMARKED HELPERS STILL SHIP:", "- Single-player and half-remote server modes can't launch from this build.",
+                         "- UNMARKED HELPERS STILL SHIP:", "- Single-player and half-remote server modes run the stubs in this build.",
                      })
                 Assert.That(report, Does.Contain(line));
             Assert.That(report, Does.Not.Contain("Errors:"));

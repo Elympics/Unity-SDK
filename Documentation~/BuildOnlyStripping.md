@@ -84,7 +84,7 @@ reward rolls, validation), so they can't be decompiled from it. A server build d
 
 ### What gets logged
 
-A stub logs once per process, as a **warning** in release builds and as an **error** in development builds:
+A stub logs once per process (on a generic type, once per type argument list, such as `Foo<int>` and `Foo<string>`), as a **warning** in release builds and as an **error** in development builds:
 
 - the first call of each **directly marked** method, property accessor or event accessor, and of each override or
   interface implementation that inherits a method mark;
@@ -251,5 +251,6 @@ After the weaver, the Elympics post-build check reads the built assemblies:
   `Elympics.IsServer` / `Elympics.IsClient`.
 - `extern` methods are kept (see [Build errors and warnings](#build-errors-and-warnings)).
 - Only code Unity compiles from source (`Assembly-CSharp`, assembly definitions, source packages) is stripped. A
-  precompiled DLL (a managed plugin) isn't processed, so marks in it strip nothing. Keep build-only code in source.
+  precompiled DLL (a managed plugin) isn't processed, so a marked body in it isn't stripped and the post-build check
+  fails the build. Keep build-only code in source.
 - The Editor never strips, so you see stub behaviour only in a player build.

@@ -223,7 +223,7 @@ namespace Elympics.Editor.Tests.BuildOnly
                 "AbstractMarkedMethodOverride.Compute", "InParameterDerived.Read", "MethodMarkedLogic.Run", "GenericMarkedImplementation.Produce",
                 "GenericMethodImplementation.Do")).And.None.EqualTo(MainAssembly + ".ServerShapes.ReturnInt"));
             Assert.That(collection.KeptExterns.Select(BuildOnlyNames.GetMethodName),
-                Is.EquivalentTo(CreateNames(MainAssembly, "ServerShapes.NativeSecret", "ServerOnlyService.NativeCompute")));
+                Is.EquivalentTo(CreateNames(MainAssembly, "ServerShapes.GetNativeSecret", "ServerOnlyService.NativeCompute")));
         }
 
         [Test]

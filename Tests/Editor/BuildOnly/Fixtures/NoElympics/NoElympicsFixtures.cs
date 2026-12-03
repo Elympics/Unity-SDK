@@ -7,7 +7,7 @@ namespace Elympics.Tests.BuildOnlyFixtures.NoElympics
 
     public class ServiceSubclassElsewhere : ServerOnlyService
     {
-        public int Extra() => "ELYMPICS_CANARY_SERVER:no-elympics-subclass".Length;
+        public int GetExtra() => "ELYMPICS_CANARY_SERVER:no-elympics-subclass".Length;
     }
 
     public class VirtualOverrideElsewhere : VirtualBase<string>

@@ -33,7 +33,7 @@ namespace Elympics.Tests.BuildOnlyFixtures
 
     public class ServerOnlyServiceSubclass : ServerOnlyService
     {
-        public int Extra() => "ELYMPICS_CANARY_SERVER:subclass".Length;
+        public int GetExtra() => "ELYMPICS_CANARY_SERVER:subclass".Length;
     }
 
     [ElympicsServerBuildOnly]
@@ -52,7 +52,7 @@ namespace Elympics.Tests.BuildOnlyFixtures
     {
         public abstract int Compute();
 
-        public int Twice() => Compute() * 2;
+        public int GetDoubled() => Compute() * 2;
     }
 
     public class ServerOnlyConcrete : ServerOnlyAbstract
@@ -180,12 +180,12 @@ namespace Elympics.Tests.BuildOnlyFixtures
 
     public interface IUnmarkedLogic
     {
-        void Other();
+        void RunOther();
     }
 
     public class UnmarkedLogicBase : IUnmarkedLogic
     {
-        public void Other() => FixtureLog.Use("ELYMPICS_KEEP:unmarked-logic-base");
+        public void RunOther() => FixtureLog.Use("ELYMPICS_KEEP:unmarked-logic-base");
     }
 
     /// <summary>Re-implements <see cref="IUnmarkedLogic"/> through its base class, so its interface map records a base-class implementation.</summary>

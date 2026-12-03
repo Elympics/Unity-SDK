@@ -16,7 +16,7 @@ namespace Elympics.Editor.Config
     internal class ElympicsSettings : ScriptableObject
     {
         private const string SdkPackagePath = "Packages/com.daftmobile.elympics/";
-        private const float GameIdColumnWidth = 240; // fits a GUID in the default font
+        private const string GameIdClassName = "elympics-game-id";
         private const float MakeActiveColumnWidth = 80;
         private const float RemoveColumnWidth = 60;
 
@@ -145,8 +145,9 @@ namespace Elympics.Editor.Config
                 row.Add(name);
 
                 var id = new Label(game.GameId);
+                id.AddToClassList(GameIdClassName);
+                id.RegisterCallback<GeometryChangedEvent>(AlignGameIds);
                 id.style.opacity = 0.7f;
-                id.style.width = GameIdColumnWidth;
                 id.style.flexShrink = 0;
                 id.style.marginLeft = 6;
                 id.style.marginRight = 6;
@@ -179,6 +180,16 @@ namespace Elympics.Editor.Config
                     row.Add(SizeActionColumn(remove, RemoveColumnWidth));
                 }
                 return row;
+            }
+
+            // Widens every game ID to the longest one, so the buttons line up.
+            void AlignGameIds(GeometryChangedEvent evt)
+            {
+                ((VisualElement)evt.target).UnregisterCallback<GeometryChangedEvent>(AlignGameIds);
+                var ids = gamesContainer.Query<Label>(className: GameIdClassName).ToList();
+                var width = ids.Select(label => label.layout.width).DefaultIfEmpty().Max();
+                foreach (var label in ids)
+                    label.style.minWidth = width;
             }
 
             static VisualElement SizeActionColumn(VisualElement element, float width)

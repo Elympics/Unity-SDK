@@ -55,8 +55,10 @@ namespace Elympics.Editor.BuildOnly
             {
                 if (file.role != CommonRoles.managedLibrary || !file.path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
                     continue;
-                managedDirectory ??= Path.GetDirectoryName(file.path);
-                assemblyNames.Add(Path.GetFileNameWithoutExtension(file.path));
+                var name = Path.GetFileNameWithoutExtension(file.path);
+                if (managedDirectory == null || name == BuildOnlyBuildScan.RuntimeAssemblyName)
+                    managedDirectory = Path.GetDirectoryName(file.path);
+                assemblyNames.Add(name);
             }
             return managedDirectory == null ? null : BuildOnlyBuildScan.Run(managedDirectory, assemblyNames);
         }

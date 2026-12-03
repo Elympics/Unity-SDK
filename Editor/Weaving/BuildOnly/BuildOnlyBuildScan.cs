@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using Mono.Cecil;
 
@@ -14,7 +15,7 @@ namespace Elympics.Editor.Weaving.BuildOnly
     /// </summary>
     internal sealed class BuildOnlyBuildScan
     {
-        private const string RuntimeAssemblyName = "Elympics";
+        internal const string RuntimeAssemblyName = "Elympics";
         private static readonly string StubsTypeFullName = typeof(BuildOnlyStubs).FullName!;
 
         private BuildOnlyBuildScan(BuildOnlySides? strippedSide) => StrippedSide = strippedSide;
@@ -34,12 +35,14 @@ namespace Elympics.Editor.Weaving.BuildOnly
         /// <param name="managedDirectory">The folder that holds the build's script, engine and BCL assemblies.</param>
         /// <param name="assemblyNames">The names of the build's user and package script assemblies.</param>
         /// <returns><c>null</c> when the build has no Elympics assembly, so nothing in it can be marked, or when that assembly has no build constants and nothing is marked.</returns>
-        /// <exception cref="InvalidOperationException">The Elympics assembly has no build constants, but some assembly is marked.</exception>
+        /// <exception cref="InvalidOperationException">The Elympics assembly is listed but not in <paramref name="managedDirectory"/>, or it has no build constants but some assembly is marked.</exception>
         public static BuildOnlyBuildScan? Run(string managedDirectory, IEnumerable<string> assemblyNames)
         {
             using var resolver = new BuildOnlyDirectoryResolver(managedDirectory);
             if (resolver.Read(RuntimeAssemblyName) is not { } runtimeAssembly)
-                return null;
+                return assemblyNames.Contains(RuntimeAssemblyName)
+                    ? throw new InvalidOperationException($"The build lists the {RuntimeAssemblyName} assembly, but it isn't in {managedDirectory}.")
+                    : null;
             if (!TryReadBuildKind(runtimeAssembly.MainModule, out var serverBuild, out var keepServerCode))
                 return HasAnyMark(resolver, assemblyNames)
                     ? throw new InvalidOperationException($"The built {RuntimeAssemblyName} assembly has no {StubsTypeFullName} build constants, so the kind of build is unknown.")

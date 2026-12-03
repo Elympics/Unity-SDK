@@ -114,6 +114,13 @@ namespace Elympics.Editor.Tests.BuildOnly
         }
 
         [Test]
+        public void ScanFailsWhenTheListedElympicsAssemblyIsMissing()
+        {
+            File.Delete(Path.Combine(_managed.Path, RuntimeAssembly + ".dll"));
+            _ = Assert.Throws<InvalidOperationException>(() => BuildOnlyBuildScan.Run(_managed.Path, new[] { MainAssembly, RuntimeAssembly }));
+        }
+
+        [Test]
         public void ScanFailsWhenElympicsHasNoBuildConstantsAndCodeIsMarked()
         {
             WriteRuntime(serverBuild: null, keepServerCode: false);

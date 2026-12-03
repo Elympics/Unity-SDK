@@ -80,7 +80,7 @@ namespace Elympics.Tests
             var settings = HalfRemoteServerSettings.Resolve(new HalfRemoteServerLaunchData(), _config);
             var address = IPAddress.Parse(_config.IpForHalfRemoteMode);
 
-            Assert.That(settings.WebEndPoint, Is.EqualTo(new IPEndPoint(address, _config.WebPortForHalfRemoteMode)));
+            Assert.That(settings.WebEndPoint, Is.EqualTo(new IPEndPoint(address, _config.PortForHalfRemoteMode)));
             Assert.That(settings.PlayerCount, Is.EqualTo(3));
         }
 

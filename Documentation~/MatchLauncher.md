@@ -104,8 +104,8 @@ The client doesn't receive the server's custom matchmaking data, so give both of
 
 | Field | Meaning | Default |
 |---|---|---|
-| `ServerHostname` | IP address to listen on | the config IP |
-| `SignalingPort` | the web port to listen on | the config web port |
+| `ServerHostname` | IP address to listen on | `ELYMPICS_HALF_REMOTE_IP`, else the config IP |
+| `SignalingPort` | the web port to listen on | `ELYMPICS_HALF_REMOTE_PORT`, else the config web port |
 | `MaxPlayers` | how many test players the match uses, at most `ElympicsGameConfig.MaxPlayers` | all of them |
 | `CustomMatchmakingData` | string pairs of the match, e.g. `:pub:seed` for `InitialMatchPlayerDatasGuid.Seed`. An empty dictionary means none (an empty array on the wire means unset) | `ELYMPICS_CUSTOM_MATCHMAKING_DATA`, else the config's test match data |
 

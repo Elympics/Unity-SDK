@@ -14,7 +14,7 @@ namespace Elympics
     [PublicAPI]
     public sealed class OnlineLaunchData : LaunchData
     {
-        /// <summary>The web signaling address (absolute, or relative to the game servers endpoint of <see cref="ElympicsConfig"/>).</summary>
+        /// <summary>The web signaling address (absolute, or relative to the game servers endpoint).</summary>
         public string ServerAddress { get; }
         public Guid MatchId { get; }
         public string UserSecret { get; }

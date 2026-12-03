@@ -9,7 +9,6 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using Elympics.Cysharp.Threading.Tasks;
 using Elympics.Editor.Communication;
-using Elympics.Editor.Tests.UnityCli;
 using NUnit.Framework;
 using UnityEngine.TestTools;
 
@@ -326,7 +325,15 @@ namespace Elympics.Editor.Tests
             var buildRoot = CreateClientBuild();
             RespondToInit(InitResponse(), request => request.Url.StartsWith("https://gcs.test/") ? Status(403, "denied") : Ok(""));
 
-            var exception = await CliAssert.CatchAsync(() => ElympicsEditorApi.UploadClientBuildAsync("g1", buildRoot, "c1", "s1"));
+            Exception? exception = null;
+            try
+            {
+                _ = await ElympicsEditorApi.UploadClientBuildAsync("g1", buildRoot, "c1", "s1");
+            }
+            catch (Exception e)
+            {
+                exception = e;
+            }
 
             Assert.That(exception, Is.InstanceOf<ElympicsEditorApiException>());
             Assert.That(exception!.Message, Does.Contain("Upload of 'Build").And.Contain("denied"));

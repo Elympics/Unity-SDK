@@ -99,7 +99,7 @@ namespace Elympics
         public static HalfRemoteServerSettings Resolve(HalfRemoteServerLaunchData? data, ElympicsGameConfig config)
         {
             var address = IPAddress.Parse(data?.ServerHostname ?? config.IpForHalfRemoteMode);
-            var web = new IPEndPoint(address, data?.SignalingPort ?? config.WebPortForHalfRemoteMode);
+            var web = new IPEndPoint(address, data?.SignalingPort ?? config.PortForHalfRemoteMode);
             var playerCount = Math.Min(data?.MaxPlayers ?? int.MaxValue, config.TestPlayers.Count);
             return new HalfRemoteServerSettings(web, playerCount, HalfRemoteCustomData.Resolve(data?.CustomMatchmakingData, config));
         }

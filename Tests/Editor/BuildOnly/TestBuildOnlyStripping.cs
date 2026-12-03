@@ -45,7 +45,12 @@ namespace Elympics.Editor.Tests.BuildOnly
             new object[] { "ReturnTaskOfIntAsync", "ReturnTaskOfIntAsync", new[] { "ldc.i4.0", "call Task::FromResult<Int32>", "ret" } },
             new object[] { "ReturnUniTaskAsync", "ReturnUniTaskAsync", new[] { "ldloca.s V_0", "initobj UniTask", "ldloc.0", "ret" } },
             new object[] { "ReturnUniTaskOfInt", "ReturnUniTaskOfInt", new[] { "ldloca.s V_0", "initobj UniTask`1<Int32>", "ldloc.0", "ret" } },
-            new object[] { "ReturnIterator", "ReturnIterator", new[] { "ldnull", "ret" } },
+            new object[] { "ReturnIterator", "ReturnIterator", new[] { "call BuildOnlyStubs::GetEmptySequence<Object>", "castclass IEnumerator", "ret" } },
+            new object[] { "ReturnSequence", "ReturnSequence", new[] { "call BuildOnlyStubs::GetEmptySequence<Int32>", "castclass IEnumerable`1<Int32>", "ret" } },
+            new object[]
+            {
+                "ReturnAsyncSequence", "ReturnAsyncSequence", new[] { "call BuildOnlyStubs::GetEmptySequence<Int32>", "castclass IAsyncEnumerable`1<Int32>", "ret" },
+            },
             new object[] { "UseLambdas", "UseLambdas", new[] { "ldc.i4.0", "ret" } },
             new object[] { "ReturnBlob", "ReturnBlob", new[] { "ldnull", "ret" } },
             new object[] { "get_Property", "Property (get)", new[] { "ldc.i4.0", "ret" } },
@@ -101,7 +106,7 @@ namespace Elympics.Editor.Tests.BuildOnly
             var collection = _client.GetResult().Collection;
             foreach (var target in collection.Targets)
             {
-                var reports = BuildOnlyIl.FormatBody(target).Any(line => line.StartsWith("call BuildOnlyStubs::", StringComparison.Ordinal));
+                var reports = BuildOnlyIl.FormatBody(target).Any(line => line.StartsWith("call BuildOnlyStubs::Report", StringComparison.Ordinal));
                 var kind = collection.GetKind(target);
                 Assert.That(reports, Is.EqualTo(kind is StubKind.MarkedMethod or StubKind.TypeConstructor), $"{target.FullName} ({kind})");
             }
@@ -344,7 +349,12 @@ namespace Elympics.Editor.Tests.BuildOnly
             var uniTaskOfInt = (UniTask<int>)CallMethod("ReturnUniTaskOfInt")!;
             Assert.That(uniTaskOfInt.Status, Is.EqualTo(UniTaskStatus.Succeeded));
             Assert.That(uniTaskOfInt.GetAwaiter().GetResult(), Is.EqualTo(0));
-            Assert.That(CallMethod("ReturnIterator"), Is.Null, "a coroutine that iterates it throws");
+            var iterator = (System.Collections.IEnumerator)CallMethod("ReturnIterator")!;
+            Assert.That(iterator.MoveNext(), Is.False, "a coroutine over it ends at once");
+            Assert.That(((IEnumerable<int>)CallMethod("ReturnSequence")!).ToArray(), Is.Empty);
+            var asyncEnumerator = ((IAsyncEnumerable<int>)CallMethod("ReturnAsyncSequence")!).GetAsyncEnumerator();
+            var moveNext = asyncEnumerator.MoveNextAsync();
+            Assert.That(moveNext.IsCompletedSuccessfully && !moveNext.Result, Is.True, "await foreach over it ends at once");
             Assert.That(CallMethod("UseLambdas", 3), Is.EqualTo(0));
             Assert.That(CallMethod("ReturnBlob"), Is.Null);
             Assert.That(CallMethod("ReturnSharedBlobUnmarked"), Is.EqualTo(CreateBlob(72)), "unmarked code keeps working");

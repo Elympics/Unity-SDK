@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Elympics.Cysharp.Threading.Tasks;
@@ -115,6 +116,21 @@ namespace Elympics.Tests.BuildOnlyFixtures
         {
             FixtureLog.Use("ELYMPICS_CANARY_SERVER:iterator");
             yield return "ELYMPICS_CANARY_SERVER:iterator-item";
+        }
+
+        [ElympicsServerBuildOnly]
+        public IEnumerable<int> ReturnSequence()
+        {
+            FixtureLog.Use("ELYMPICS_CANARY_SERVER:sequence");
+            yield return 7;
+        }
+
+        [ElympicsServerBuildOnly]
+        public async IAsyncEnumerable<int> ReturnAsyncSequence()
+        {
+            await Task.Yield();
+            FixtureLog.Use("ELYMPICS_CANARY_SERVER:async-sequence");
+            yield return 7;
         }
 
         [ElympicsServerBuildOnly]

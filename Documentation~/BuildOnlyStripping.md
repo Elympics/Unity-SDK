@@ -73,7 +73,7 @@ reward rolls, validation), so they can't be decompiled from it. A server build d
 | Returns `Task` | Returns `Task.CompletedTask`. |
 | Returns `Task<T>` | Returns `Task.FromResult(default(T))`. |
 | Returns `UniTask`, `UniTask<T>`, `ValueTask`, `ValueTask<T>` | Returns `default`: an already completed task with a `default` result. |
-| Returns `IEnumerator`, `IEnumerable`, `IAsyncEnumerable<T>` | Returns **`null`**: `StartCoroutine`, `foreach` and `await foreach` over it **throw**. |
+| Returns `IEnumerator`, `IEnumerable` or their generic and async forms | Returns an **empty sequence**: a coroutine over it ends at once, and `foreach` / `await foreach` run zero times. |
 | `async` method | Skips the whole body, every `await` included, and returns as above. |
 | Property | The getter returns `default`; the setter does nothing. |
 | Event | `add` and `remove` do nothing: handlers are never subscribed, so they never run. |
@@ -235,8 +235,8 @@ After the weaver, the Elympics post-build check reads the built assemblies:
 - String literals and array data are removed only when nothing but stripped code uses them. Data that unmarked code
   shares still ships.
 - Reflection still finds marked members. Invoking them runs the stub.
-- A stubbed coroutine returns `null`, so `StartCoroutine` throws. Guard coroutine starts with `Elympics.IsServer` /
-  `Elympics.IsClient`.
+- A stubbed coroutine ends at once without doing anything, and without an error. Guard coroutine starts with
+  `Elympics.IsServer` / `Elympics.IsClient`.
 - `extern` methods are kept (see [Build errors and warnings](#build-errors-and-warnings)).
 - Only code Unity compiles from source (`Assembly-CSharp`, assembly definitions, source packages) is stripped. A
   precompiled DLL (a managed plugin) isn't processed, so marks in it strip nothing. Keep build-only code in source.

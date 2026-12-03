@@ -61,6 +61,7 @@ namespace Elympics.Editor.Weaving.BuildOnly
                     Code.Ldsflda => instruction.Operand is FieldReference field && field.Name.StartsWith(ReportedFlagPrefix, StringComparison.Ordinal),
                     Code.Ldstr => i > 0 && instructions[i - 1].OpCode.Code == Code.Ldsflda,
                     Code.Call => instruction.Operand is MethodReference callee && IsStubCall(method, callee, ref constructorCalls),
+                    Code.Castclass => i > 0 && instructions[i - 1].Operand is MethodReference previous && IsGetEmptySequenceCall(previous),
                     _ => false,
                 };
                 if (!allowed)
@@ -84,7 +85,7 @@ namespace Elympics.Editor.Weaving.BuildOnly
 
         private static bool IsStubCall(MethodDefinition method, MethodReference callee, ref int constructorCalls)
         {
-            if (IsReportCall(callee))
+            if (IsReportCall(callee) || IsGetEmptySequenceCall(callee))
                 return true;
             if (callee.DeclaringType.FullName == TaskFullName)
                 return callee.Name is "get_CompletedTask" or "FromResult";
@@ -97,6 +98,9 @@ namespace Elympics.Editor.Weaving.BuildOnly
         private static bool IsReportCall(MethodReference callee) =>
             callee.DeclaringType.FullName == StubsTypeFullName
             && callee.Name is nameof(BuildOnlyStubs.ReportStrippedMethodCall) or nameof(BuildOnlyStubs.ReportStrippedTypeUse);
+
+        private static bool IsGetEmptySequenceCall(MethodReference callee) =>
+            callee.DeclaringType.FullName == StubsTypeFullName && callee.Name == nameof(BuildOnlyStubs.GetEmptySequence);
 
         public void Stub(MethodDefinition method, StubKind kind)
         {
@@ -253,6 +257,12 @@ namespace Elympics.Editor.Weaving.BuildOnly
             type = StripModifiers(type);
             if (type.MetadataType == MetadataType.Void)
                 return;
+            if (TryGetSequenceElementType(type) is { } elementType)
+            {
+                il.Emit(OpCodes.Call, BuildOnlyRuntimeReferences.CreateGetEmptySequence(_module, elementType));
+                il.Emit(OpCodes.Castclass, type);
+                return;
+            }
             if (type.FullName == "System.Threading.Tasks.Task")
             {
                 il.Emit(OpCodes.Call, new MethodReference("get_CompletedTask", type, type) { HasThis = false });
@@ -297,6 +307,18 @@ namespace Elympics.Editor.Weaving.BuildOnly
                 return;
             }
             il.Emit(OpCodes.Ldnull);
+        }
+
+        /// <summary>The element type if <paramref name="type"/> is an iterator return type (<c>object</c> for the non-generic ones), otherwise <c>null</c>.</summary>
+        private TypeReference? TryGetSequenceElementType(TypeReference type)
+        {
+            if (type.FullName is "System.Collections.IEnumerator" or "System.Collections.IEnumerable")
+                return _module.TypeSystem.Object;
+            if (type is GenericInstanceType { GenericArguments: { Count: 1 } arguments } instance && instance.ElementType.FullName is
+                    "System.Collections.Generic.IEnumerator`1" or "System.Collections.Generic.IEnumerable`1"
+                    or "System.Collections.Generic.IAsyncEnumerator`1" or "System.Collections.Generic.IAsyncEnumerable`1")
+                return arguments[0];
+            return null;
         }
 
         private MethodReference CreateFromResult(GenericInstanceType taskOfResult)

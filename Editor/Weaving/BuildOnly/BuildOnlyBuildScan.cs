@@ -142,7 +142,7 @@ namespace Elympics.Editor.Weaving.BuildOnly
             var attribute = side.GetAttributeName();
             _ = text.Append("Elympics stripped ").Append(StrippedTypes.Count).Append(" types and ").Append(StrippedMembers.Count)
                 .Append(" members marked ").Append(attribute).Append(" from this ").Append(BuildName).AppendLine(" build.")
-                .AppendLine("- STRIPPED METHODS STILL EXIST AND RETURN DEFAULT: null/0/false, a completed Task, null for an IEnumerator; out parameters default. Callers keep running on those values.")
+                .AppendLine("- STRIPPED METHODS STILL EXIST AND RETURN DEFAULT: null/0/false, a completed Task, an empty IEnumerator/IEnumerable; out parameters default. Callers keep running on those values.")
                 .AppendLine("- NOT A ROLE CHECK: this is build-only stripping, the Editor never strips. Keep your Elympics.IsServer/IsClient guards.")
                 .AppendLine("- FIELDS AND SERIALIZED DATA ARE NOT STRIPPED AND NOT PROTECTED: serialized fields, scene/prefab/ScriptableObject values, constants and string literals outside stripped bodies ship.")
                 .AppendLine("- UNMARKED HELPERS STILL SHIP: methods that a stripped method calls are kept unless they are marked too.");

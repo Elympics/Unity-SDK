@@ -15,6 +15,16 @@ namespace Elympics.Editor.Weaving.BuildOnly
         public static MethodReference CreateReportTypeUse(ModuleDefinition module) =>
             CreateReportMethod(module, nameof(BuildOnlyStubs.ReportStrippedTypeUse));
 
+        public static MethodReference CreateGetEmptySequence(ModuleDefinition module, TypeReference elementType)
+        {
+            var stubs = CreateRuntimeType(module, typeof(BuildOnlyStubs).Namespace!, nameof(BuildOnlyStubs));
+            var method = new MethodReference(nameof(BuildOnlyStubs.GetEmptySequence), module.TypeSystem.Object, stubs) { HasThis = false };
+            method.GenericParameters.Add(new GenericParameter("T", method));
+            var instance = new GenericInstanceMethod(method);
+            instance.GenericArguments.Add(elementType);
+            return instance;
+        }
+
         public static CustomAttribute CreateStrippedMarker(ModuleDefinition module)
         {
             var attributeType = CreateRuntimeType(module, typeof(ElympicsServerBuildOnlyStrippedAttribute).Namespace!, nameof(ElympicsServerBuildOnlyStrippedAttribute));

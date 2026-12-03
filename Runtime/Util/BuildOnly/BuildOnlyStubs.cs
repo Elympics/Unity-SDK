@@ -1,8 +1,11 @@
 #nullable enable
 
+using System.Collections;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
 using UnityEngine;
 
 namespace Elympics
@@ -16,8 +19,8 @@ namespace Elympics
         internal const string ServerCodeStrippedMessage = "this client build has [ElympicsServerBuildOnly] code stripped, so it can't run the server simulation. "
             + "Define ELYMPICS_KEEP_SERVER_BUILD_ONLY_CODE to keep that code; the server code then ships in this build. " + DocsHint;
 
-        private const string StubResultDescription = "returns default (null/0/false, a completed Task, and null for an IEnumerator, so a coroutine "
-            + "or foreach over it throws; out parameters default)";
+        private const string StubResultDescription = "returns default (null/0/false, a completed Task, an empty IEnumerator or IEnumerable, so a "
+            + "coroutine ends at once and foreach runs zero times; out parameters default)";
 
         // The Editor's post-build scan reads these from the built assembly, so it judges the build by the defines the weaver saw.
         internal const bool CompiledForServer =
@@ -55,6 +58,9 @@ namespace Elympics
                 + $"create the type only under {guard} and never place it in a scene or prefab. {DocsHint}", asError);
         }
 
+        /// <summary>An empty, stateless sequence that implements <see cref="IEnumerable{T}"/>, <see cref="IEnumerator{T}"/> and their async forms.</summary>
+        public static object GetEmptySequence<T>() => EmptySequence<T>.Instance;
+
         private static (string Attribute, string Build, string Guard) DescribeMark(bool serverBuildOnly) => serverBuildOnly
             ? ("[ElympicsServerBuildOnly]", "client", "Elympics.IsServer")
             : ("[ElympicsClientBuildOnly]", "server", "Elympics.IsClient");
@@ -85,6 +91,22 @@ namespace Elympics
                 if (assembly.IsDefined(typeof(ElympicsServerBuildOnlyStrippedAttribute), false))
                     return true;
             return false;
+        }
+
+        private sealed class EmptySequence<T> : IEnumerable<T>, IEnumerator<T>, IAsyncEnumerable<T>, IAsyncEnumerator<T>
+        {
+            public static readonly EmptySequence<T> Instance = new();
+
+            public T Current => default!;
+            object? IEnumerator.Current => default(T);
+            public IEnumerator<T> GetEnumerator() => this;
+            IEnumerator IEnumerable.GetEnumerator() => this;
+            public IAsyncEnumerator<T> GetAsyncEnumerator(CancellationToken cancellationToken = default) => this;
+            public bool MoveNext() => false;
+            public ValueTask<bool> MoveNextAsync() => new(false);
+            public void Reset() { }
+            public void Dispose() { }
+            public ValueTask DisposeAsync() => default;
         }
     }
 }

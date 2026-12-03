@@ -301,6 +301,13 @@ namespace Elympics.Editor.Tests.BuildOnly
         }
 
         [Test]
+        public void TheEditorReportsNoStrippedCode()
+        {
+            Assert.That(ElympicsServerBuildOnlyAttribute.IsCodeStripped, Is.False);
+            Assert.That(ElympicsClientBuildOnlyAttribute.IsCodeStripped, Is.False);
+        }
+
+        [Test]
         public void StubsReturnDefaultsAndRunNoOriginalCode()
         {
             using var fixture = new StrippedFixture(MainAssembly, ClientBuild);

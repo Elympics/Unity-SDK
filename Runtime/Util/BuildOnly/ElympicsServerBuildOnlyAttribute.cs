@@ -27,5 +27,14 @@ namespace Elympics
     [AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct | AttributeTargets.Interface | AttributeTargets.Method
         | AttributeTargets.Property | AttributeTargets.Event, Inherited = false)]
     public sealed class ElympicsServerBuildOnlyAttribute : Attribute
-    { }
+    {
+        /// <summary>True in client players, which stub marked code unless <c>ELYMPICS_KEEP_SERVER_BUILD_ONLY_CODE</c> is defined.
+        /// False in the Editor and in server players. Call a fallback instead of a marked member when it's true: the stub then doesn't run or log.</summary>
+        public static bool IsCodeStripped =>
+#if UNITY_EDITOR || UNITY_SERVER || ELYMPICS_KEEP_SERVER_BUILD_ONLY_CODE
+            false;
+#else
+            true;
+#endif
+    }
 }

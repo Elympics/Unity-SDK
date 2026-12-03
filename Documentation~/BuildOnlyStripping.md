@@ -171,6 +171,17 @@ These modes run the server simulation inside a client build. **A client build wi
 stripped still launches them, and the simulation runs the stubs**: each stripped member does nothing, returns
 `default` and logs once (see [What a stub does](#what-a-stub-does)). Mark only code that these modes can do without.
 
+To run a fallback there instead, check `ElympicsServerBuildOnlyAttribute.IsCodeStripped` before the call. A stub that
+isn't called doesn't log:
+
+```csharp
+reward.Value = ElympicsServerBuildOnlyAttribute.IsCodeStripped ? RollRewardOffline(seed) : RollReward(seed);
+```
+
+It's `true` in client players without `ELYMPICS_KEEP_SERVER_BUILD_ONLY_CODE` and `false` in the Editor and in server
+players, so **Play Mode never runs the fallback**: test it in a client build.
+`ElympicsClientBuildOnlyAttribute.IsCodeStripped` is the same check for server players.
+
 `SnapshotReplayLaunchData` launches work in such a build too: a replay applies the recorded snapshots and doesn't run
 `ElympicsUpdate`. It does call `IServerHandlerGuid.OnServerInit`. If that's stripped, its stub does nothing and logs
 (an error in development builds, see [What a stub does](#what-a-stub-does)).

@@ -217,8 +217,9 @@ These **warnings** don't fail it:
 After the weaver, the Elympics post-build check reads the built assemblies:
 
 - It **fails the build** if any marked body would ship unstripped, for example because the weaver didn't run on an
-  assembly, and if it can't tell the kind of build while anything is marked. It skips the same excluded assemblies as
-  the weaver, listed in [What is stripped where](#what-is-stripped-where), so marks in them aren't checked.
+  assembly. It also fails the build if it can't tell the kind of build while anything is marked, or if it can't read an
+  assembly that the build lists. It skips the same excluded assemblies as the weaver, listed in
+  [What is stripped where](#what-is-stripped-where), so marks in them aren't checked.
 - It logs one message listing the stripped types and members, headed by the four warnings from the top of this page,
   and logs each inherited-mark and `extern` warning separately. It does this on cached builds too. The weaver's
   *"Couldn't resolve"* warnings appear only in builds where the weaver runs.

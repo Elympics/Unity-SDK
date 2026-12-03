@@ -32,15 +32,17 @@ namespace Elympics.Editor.Weaving.BuildOnly
 
         public string BuildName => ServerBuild ? "server" : "client";
 
-        /// <param name="managedDirectory">The folder that holds the build's script, engine and BCL assemblies.</param>
-        /// <param name="assemblyNames">The names of the build's user and package script assemblies.</param>
+        /// <param name="assemblyPaths">The paths of the build's managed assemblies, as the build report lists them.</param>
         /// <returns><c>null</c> when the build has no Elympics assembly, so nothing in it can be marked, or when that assembly has no build constants and nothing is marked.</returns>
-        /// <exception cref="InvalidOperationException">Elympics or a mark-capable assembly is listed but not in <paramref name="managedDirectory"/>, or Elympics has no build constants but some assembly is marked.</exception>
-        public static BuildOnlyBuildScan? Run(string managedDirectory, IEnumerable<string> assemblyNames)
+        /// <exception cref="InvalidOperationException">The file of Elympics or of a listed mark-capable assembly is missing, or Elympics has no build constants but some assembly is marked.</exception>
+        public static BuildOnlyBuildScan? Run(IEnumerable<string> assemblyPaths)
         {
-            using var resolver = new BuildOnlyDirectoryResolver(managedDirectory);
+            using var resolver = BuildOnlyDirectoryResolver.CreateForListedPaths(assemblyPaths);
+            if (resolver == null)
+                return null;
+            var assemblyNames = resolver.ListedNames;
             if (resolver.Read(RuntimeAssemblyName) is not { } runtimeAssembly)
-                return assemblyNames.Contains(RuntimeAssemblyName) ? throw CreateNotInDirectoryException(resolver, RuntimeAssemblyName) : null;
+                return assemblyNames.Contains(RuntimeAssemblyName) ? throw CreateMissingFileException(resolver, RuntimeAssemblyName) : null;
             if (!TryReadBuildKind(runtimeAssembly.MainModule, out var serverBuild, out var keepServerCode))
                 return HasAnyMark(resolver, assemblyNames)
                     ? throw new InvalidOperationException($"The built {RuntimeAssemblyName} assembly has no {StubsTypeFullName} build constants, so the kind of build is unknown.")
@@ -75,10 +77,10 @@ namespace Elympics.Editor.Weaving.BuildOnly
         }
 
         private static AssemblyDefinition ReadListed(BuildOnlyDirectoryResolver resolver, string name) =>
-            resolver.Read(name) ?? throw CreateNotInDirectoryException(resolver, name);
+            resolver.Read(name) ?? throw CreateMissingFileException(resolver, name);
 
-        private static InvalidOperationException CreateNotInDirectoryException(BuildOnlyDirectoryResolver resolver, string name) =>
-            new($"The build lists the {name} assembly, but it isn't in {resolver.ManagedDirectory}.");
+        private static InvalidOperationException CreateMissingFileException(BuildOnlyDirectoryResolver resolver, string name) =>
+            new($"The build lists the {name} assembly at {resolver.GetPath(name)}, but the file isn't there.");
 
         private static bool TryReadBuildKind(ModuleDefinition runtimeModule, out bool serverBuild, out bool keepServerCode)
         {
@@ -173,19 +175,50 @@ namespace Elympics.Editor.Weaving.BuildOnly
         }
     }
 
-    /// <summary>Resolves assemblies only from one folder; returns <c>null</c> for anything missing.</summary>
+    /// <summary>
+    /// Resolves the build's listed assemblies from their own paths, and any other assembly from the folder of the listed Elympics assembly
+    /// (or of the first listed one); returns <c>null</c> for anything missing.
+    /// </summary>
     internal sealed class BuildOnlyDirectoryResolver : IAssemblyResolver
     {
         public string ManagedDirectory { get; }
+        /// <summary>The listed assembly names, in list order, each once.</summary>
+        public List<string> ListedNames { get; } = new();
+        private readonly Dictionary<string, string> _listedPaths = new(StringComparer.Ordinal);
         private readonly Dictionary<string, AssemblyDefinition?> _cache = new(StringComparer.Ordinal);
 
-        public BuildOnlyDirectoryResolver(string directory) => ManagedDirectory = directory;
+        private BuildOnlyDirectoryResolver(string directory) => ManagedDirectory = directory;
+
+        /// <summary>A name listed more than once resolves to its copy in <see cref="ManagedDirectory"/>, otherwise to its first path.</summary>
+        /// <returns><c>null</c> when nothing is listed.</returns>
+        public static BuildOnlyDirectoryResolver? CreateForListedPaths(IEnumerable<string> assemblyPaths)
+        {
+            var paths = assemblyPaths.ToList();
+            if (paths.Count == 0)
+                return null;
+            var anchor = paths.FirstOrDefault(path => Path.GetFileNameWithoutExtension(path) == BuildOnlyBuildScan.RuntimeAssemblyName) ?? paths[0];
+            var resolver = new BuildOnlyDirectoryResolver(Path.GetDirectoryName(anchor) ?? string.Empty);
+            foreach (var path in paths)
+            {
+                var name = Path.GetFileNameWithoutExtension(path);
+                if (!resolver._listedPaths.TryGetValue(name, out var listed))
+                {
+                    resolver.ListedNames.Add(name);
+                    resolver._listedPaths[name] = path;
+                }
+                else if (Path.GetDirectoryName(listed) != resolver.ManagedDirectory && Path.GetDirectoryName(path) == resolver.ManagedDirectory)
+                    resolver._listedPaths[name] = path;
+            }
+            return resolver;
+        }
+
+        public string GetPath(string name) => _listedPaths.TryGetValue(name, out var path) ? path : Path.Combine(ManagedDirectory, name + ".dll");
 
         public AssemblyDefinition? Read(string name)
         {
             if (_cache.TryGetValue(name, out var cached))
                 return cached;
-            var path = Path.Combine(ManagedDirectory, name + ".dll");
+            var path = GetPath(name);
             var assembly = File.Exists(path)
                 ? AssemblyDefinition.ReadAssembly(path, new ReaderParameters { AssemblyResolver = this, InMemory = true, ReadingMode = ReadingMode.Deferred })
                 : null;

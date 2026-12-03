@@ -107,23 +107,40 @@ namespace Elympics.Editor.Tests.BuildOnly
         }
 
         [Test]
+        public void ScanReadsAListedAssemblyFromItsOwnFolder()
+        {
+            WriteRuntime(serverBuild: false, keepServerCode: false);
+            WriteStripped(MainAssembly, ClientBuild);
+            WriteStripped(NoElympicsAssembly, ClientBuild);
+            using var plugins = new TempDirectory("ElympicsTestBuildOnlyBuildScanPlugins");
+            var movedPath = Path.Combine(plugins.Path, MainAssembly + ".dll");
+            File.Move(GetManagedPath(MainAssembly), movedPath);
+
+            var scan = BuildOnlyBuildScan.Run(new[] { movedPath, GetManagedPath(NoElympicsAssembly), GetManagedPath(RuntimeAssembly) });
+
+            Assert.That(scan, Is.Not.Null);
+            Assert.That(scan!.Failures, Is.Empty);
+            Assert.That(scan.StrippedTypes, Has.Member(MainAssembly + ".ServerOnlyService").And.Member(NoElympicsAssembly + ".ServiceSubclassElsewhere"));
+        }
+
+        [Test]
         public void ScanSkipsBuildsWithoutElympics()
         {
-            File.Delete(Path.Combine(_managed.Path, RuntimeAssembly + ".dll"));
-            Assert.That(BuildOnlyBuildScan.Run(_managed.Path, new[] { MainAssembly }), Is.Null);
+            File.Delete(GetManagedPath(RuntimeAssembly));
+            Assert.That(RunScanOrNull(MainAssembly), Is.Null);
         }
 
         [Test]
         public void ScanFailsWhenTheListedElympicsAssemblyIsMissing()
         {
-            File.Delete(Path.Combine(_managed.Path, RuntimeAssembly + ".dll"));
-            _ = Assert.Throws<InvalidOperationException>(() => BuildOnlyBuildScan.Run(_managed.Path, new[] { MainAssembly, RuntimeAssembly }));
+            File.Delete(GetManagedPath(RuntimeAssembly));
+            _ = Assert.Throws<InvalidOperationException>(() => RunScanOrNull(MainAssembly, RuntimeAssembly));
         }
 
         [Test]
         public void ScanFailsWhenAListedScriptAssemblyIsMissing()
         {
-            File.Delete(Path.Combine(_managed.Path, MainAssembly + ".dll"));
+            File.Delete(GetManagedPath(MainAssembly));
             _ = Assert.Throws<InvalidOperationException>(() => RunScan(MainAssembly));
         }
 
@@ -131,18 +148,30 @@ namespace Elympics.Editor.Tests.BuildOnly
         public void ScanFailsWhenElympicsHasNoBuildConstantsAndCodeIsMarked()
         {
             WriteRuntime(serverBuild: null, keepServerCode: false);
-            _ = Assert.Throws<InvalidOperationException>(() => BuildOnlyBuildScan.Run(_managed.Path, new[] { MainAssembly, RuntimeAssembly }));
+            _ = Assert.Throws<InvalidOperationException>(() => RunScanOrNull(MainAssembly, RuntimeAssembly));
+        }
+
+        [Test]
+        public void ScanFailsWhenElympicsHasNoBuildConstantsAndAListedScriptAssemblyIsMissing()
+        {
+            WriteRuntime(serverBuild: null, keepServerCode: false);
+            File.Delete(GetManagedPath(MainAssembly));
+            _ = Assert.Throws<InvalidOperationException>(() => RunScanOrNull(MainAssembly, RuntimeAssembly));
         }
 
         [Test]
         public void ScanSkipsAnElympicsAssemblyWithoutBuildConstantsWhenNothingIsMarked()
         {
             WriteRuntime(serverBuild: null, keepServerCode: false);
-            Assert.That(BuildOnlyBuildScan.Run(_managed.Path, new[] { RuntimeAssembly }), Is.Null);
+            Assert.That(RunScanOrNull(RuntimeAssembly), Is.Null);
         }
 
         private BuildOnlyBuildScan RunScan(params string[] fixtures) =>
-            BuildOnlyBuildScan.Run(_managed.Path, fixtures.Append(RuntimeAssembly)) ?? throw new AssertionException("BuildOnlyBuildScan.Run returned null.");
+            RunScanOrNull(fixtures.Append(RuntimeAssembly).ToArray()) ?? throw new AssertionException("BuildOnlyBuildScan.Run returned null.");
+
+        private BuildOnlyBuildScan? RunScanOrNull(params string[] assemblyNames) => BuildOnlyBuildScan.Run(assemblyNames.Select(GetManagedPath));
+
+        private string GetManagedPath(string assemblyName) => Path.Combine(_managed.Path, assemblyName + ".dll");
 
         private void WriteStripped(string assemblyName, string[] defines)
         {

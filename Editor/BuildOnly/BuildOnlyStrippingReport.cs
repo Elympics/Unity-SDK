@@ -1,8 +1,8 @@
 #nullable enable
 
 using System;
-using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Elympics.Editor.Weaving.BuildOnly;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
@@ -47,21 +47,10 @@ namespace Elympics.Editor.BuildOnly
                 Debug.Log(LogPrefix + text);
         }
 
-        private static BuildOnlyBuildScan? RunScan(BuildReport report)
-        {
-            string? managedDirectory = null;
-            var assemblyNames = new List<string>();
-            foreach (var file in report.GetFiles())
-            {
-                if (file.role != CommonRoles.managedLibrary || !file.path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
-                    continue;
-                var name = Path.GetFileNameWithoutExtension(file.path);
-                if (managedDirectory == null || name == BuildOnlyBuildScan.RuntimeAssemblyName)
-                    managedDirectory = Path.GetDirectoryName(file.path);
-                assemblyNames.Add(name);
-            }
-            return managedDirectory == null ? null : BuildOnlyBuildScan.Run(managedDirectory, assemblyNames);
-        }
+        private static BuildOnlyBuildScan? RunScan(BuildReport report) =>
+            BuildOnlyBuildScan.Run(report.GetFiles()
+                .Where(file => file.role == CommonRoles.managedLibrary && file.path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
+                .Select(file => file.path));
 
         private static void WriteLogFile(BuildReport report, BuildOnlyBuildScan scan, string text)
         {

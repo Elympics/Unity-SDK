@@ -167,15 +167,15 @@ Marks are inherited across assemblies:
 
 ## Single-player and half-remote server
 
-These modes run the server simulation inside a client build. **In a client build with any `[ElympicsServerBuildOnly]`
-code stripped, `SinglePlayerLaunchData` and `HalfRemoteServerLaunchData` launches fail with
-`ElympicsLaunchErrorCode.UnsupportedMode`.** A client build without marks launches them as before.
+These modes run the server simulation inside a client build. **A client build with `[ElympicsServerBuildOnly]` code
+stripped still launches them, and the simulation runs the stubs**: each stripped member does nothing, returns
+`default` and logs once (see [What a stub does](#what-a-stub-does)). Mark only code that these modes can do without.
 
-`SnapshotReplayLaunchData` launches still work in such a build: a replay applies the recorded snapshots and doesn't run
+`SnapshotReplayLaunchData` launches work in such a build too: a replay applies the recorded snapshots and doesn't run
 `ElympicsUpdate`. It does call `IServerHandlerGuid.OnServerInit`. If that's stripped, its stub does nothing and logs
 (an error in development builds, see [What a stub does](#what-a-stub-does)).
 
-If a client build must run these modes, define `ELYMPICS_KEEP_SERVER_BUILD_ONLY_CODE` (Project Settings > Elympics).
+If a client build must run these modes with all of its server code, define `ELYMPICS_KEEP_SERVER_BUILD_ONLY_CODE` (Project Settings > Elympics).
 That build keeps all `[ElympicsServerBuildOnly]` code, so **the server code ships in it and can be decompiled**.
 Don't define it for builds whose server code you want to protect. It doesn't change `[ElympicsClientBuildOnly]`.
 

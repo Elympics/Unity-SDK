@@ -3,7 +3,6 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -15,9 +14,6 @@ namespace Elympics
     public static class BuildOnlyStubs
     {
         private const string DocsHint = "See Documentation~/BuildOnlyStripping.md in the Elympics package.";
-
-        internal const string ServerCodeStrippedMessage = "this client build has [ElympicsServerBuildOnly] code stripped, so it can't run the server simulation. "
-            + "Define ELYMPICS_KEEP_SERVER_BUILD_ONLY_CODE to keep that code; the server code then ships in this build. " + DocsHint;
 
         private const string StubResultDescription = "returns default (null/0/false, a completed Task, an empty IEnumerator or IEnumerable, so a "
             + "coroutine ends at once and foreach runs zero times; out parameters default)";
@@ -72,25 +68,6 @@ namespace Elympics
                 Debug.LogError(message);
             else
                 Debug.LogWarning(message);
-        }
-
-#if !UNITY_EDITOR && !UNITY_SERVER && !ELYMPICS_KEEP_SERVER_BUILD_ONLY_CODE
-        private static bool? isServerBuildOnlyCodeStripped;
-#endif
-
-        internal static bool IsServerBuildOnlyCodeStripped =>
-#if UNITY_EDITOR || UNITY_SERVER || ELYMPICS_KEEP_SERVER_BUILD_ONLY_CODE
-            false;
-#else
-            isServerBuildOnlyCodeStripped ??= HasServerBuildOnlyStrippedMarker(LoadedAssemblies.Get());
-#endif
-
-        internal static bool HasServerBuildOnlyStrippedMarker(IEnumerable<Assembly> assemblies)
-        {
-            foreach (var assembly in assemblies)
-                if (assembly.IsDefined(typeof(ElympicsServerBuildOnlyStrippedAttribute), false))
-                    return true;
-            return false;
         }
 
         private sealed class EmptySequence<T> : IEnumerable<T>, IEnumerator<T>, IAsyncEnumerable<T>, IAsyncEnumerator<T>

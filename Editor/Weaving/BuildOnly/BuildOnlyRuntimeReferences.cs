@@ -25,13 +25,6 @@ namespace Elympics.Editor.Weaving.BuildOnly
             return instance;
         }
 
-        public static CustomAttribute CreateStrippedMarker(ModuleDefinition module)
-        {
-            var attributeType = CreateRuntimeType(module, typeof(ElympicsServerBuildOnlyStrippedAttribute).Namespace!, nameof(ElympicsServerBuildOnlyStrippedAttribute));
-            var constructor = new MethodReference(".ctor", module.TypeSystem.Void, attributeType) { HasThis = true };
-            return new CustomAttribute(constructor);
-        }
-
         private static MethodReference CreateReportMethod(ModuleDefinition module, string name)
         {
             var stubs = CreateRuntimeType(module, typeof(BuildOnlyStubs).Namespace!, nameof(BuildOnlyStubs));

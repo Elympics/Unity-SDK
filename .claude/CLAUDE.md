@@ -76,7 +76,7 @@ Used directly with `#if` or `[Conditional]` (not wrapped):
 - `ELYMPICS_PRODUCTION`: strips dev-time checks.
 - `UNITY_WEBGL && !UNITY_EDITOR`.
 - `ELYMPICS_DISABLE_PHYSICS2D_SCENE_CHECK`: turns off the Editor's 2D physics simulator scene check.
-- `ELYMPICS_KEEP_SERVER_BUILD_ONLY_CODE`: client players keep `[ElympicsServerBuildOnly]` code, so they can run single-player and half-remote server matches. The build-only ILPP reads it from `compiledAssembly.Defines`; `BuildOnlyStubs` compiles it into a constant that the post-build scan reads (`Documentation~/BuildOnlyStripping.md`).
+- `ELYMPICS_KEEP_SERVER_BUILD_ONLY_CODE`: client players keep `[ElympicsServerBuildOnly]` code, so single-player and half-remote server matches run it instead of stubs. The build-only ILPP reads it from `compiledAssembly.Defines`; `BuildOnlyStubs` compiles it into a constant that the post-build scan reads (`Documentation~/BuildOnlyStripping.md`).
 
 ## Conventions
 

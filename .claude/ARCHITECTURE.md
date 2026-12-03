@@ -57,7 +57,7 @@ All of this is in `Runtime/ElympicsSystems/`.
   - It's separate from the RPC ILPP and doesn't add `ProcessedByElympicsAttribute`. ILPPs chain in class-name order, so the RPC ILPP sees stubbed bodies.
   - Unity runs each ILPP twice per player build (an Editor pass with `UNITY_EDITOR`, then the player pass). `compiledAssembly.References` isn't transitive, so the build-only resolver falls back to the reference folders. A fully cached build runs no ILPP and replays no ILPP warnings.
   - The safety net is `Editor/BuildOnly/BuildOnlyStrippingReport.cs` (`IPostBuildPlayerScriptDLLs`, runs on cached builds too): `BuildOnlyBuildScan` re-collects marks in the staged DLLs, fails the build on any unstubbed target, logs the report and the warnings, and writes `Logs/ElympicsBuildOnlyStripping-*.txt`. It reads the build kind from constants in the built `Elympics.dll`.
-  - Single-player and half-remote server launches check `ElympicsLaunchPlatform.HasServerBuildOnlyCode`, which by default reads `BuildOnlyStubs.IsServerBuildOnlyCodeStripped` (the `[assembly: ElympicsServerBuildOnlyStripped]` marker). Tests set it through the constructor.
+  - Nothing checks stripping at launch: single-player and half-remote server matches in a client build with stripped server code run the stubs.
 
 ## Transport
 Under `Runtime/GameEngine/Libraries/`:

@@ -522,18 +522,6 @@ namespace Elympics.Tests
         [Test]
         public void HalfRemoteClientOnWebGlWithItInThePlayerIsAccepted() => _ = Validate(new HalfRemoteClientLaunchData(), platform: WebGlPlayer);
 
-        [Test]
-        public void ServerSimulationWithServerBuildOnlyCodeStrippedIsUnsupportedMode()
-        {
-            var platform = new ElympicsLaunchPlatform(canListen: true, canUseTcpUdp: true, hasLocalFiles: true, hasServerBuildOnlyCode: false);
-            foreach (var data in new LaunchData[] { new SinglePlayerLaunchData(), new HalfRemoteServerLaunchData() })
-            {
-                var failure = GetValidateFailure(data, platform: platform);
-                Assert.That(failure.Code, Is.EqualTo(ElympicsLaunchErrorCode.UnsupportedMode), data.ModeName);
-                Assert.That(failure.message, Does.Contain(BuildOnlyStubs.ServerCodeStrippedMessage), data.ModeName);
-            }
-        }
-
         #endregion
 
         #region Snapshot replay

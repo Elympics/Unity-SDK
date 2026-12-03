@@ -11,19 +11,13 @@ namespace Elympics
         public bool HasLocalFiles { get; }
         /// <summary>False in WebGL players without <c>ELYMPICS_WEBGL_HALF_REMOTE</c>, which leave out the half-remote client and its protobuf stack.</summary>
         public bool HasHalfRemoteClient { get; }
-        /// <summary>False in client players with <c>[ElympicsServerBuildOnly]</c> code stripped, which can't run the server simulation.</summary>
-        public bool HasServerBuildOnlyCode => _hasServerBuildOnlyCode ?? !BuildOnlyStubs.IsServerBuildOnlyCodeStripped;
 
-        private readonly bool? _hasServerBuildOnlyCode;
-
-        /// <param name="hasServerBuildOnlyCode"><c>null</c> reads it from the running player when first needed.</param>
-        public ElympicsLaunchPlatform(bool canListen, bool canUseTcpUdp, bool hasLocalFiles, bool hasHalfRemoteClient = true, bool? hasServerBuildOnlyCode = null)
+        public ElympicsLaunchPlatform(bool canListen, bool canUseTcpUdp, bool hasLocalFiles, bool hasHalfRemoteClient = true)
         {
             CanListen = canListen;
             CanUseTcpUdp = canUseTcpUdp;
             HasLocalFiles = hasLocalFiles;
             HasHalfRemoteClient = hasHalfRemoteClient;
-            _hasServerBuildOnlyCode = hasServerBuildOnlyCode;
         }
 
         public static ElympicsLaunchPlatform Current => new(

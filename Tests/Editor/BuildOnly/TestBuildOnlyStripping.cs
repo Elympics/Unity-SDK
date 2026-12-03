@@ -233,7 +233,6 @@ namespace Elympics.Editor.Tests.BuildOnly
             var result = fixture.GetResult();
             Assert.That(fixture.Logger.Errors, Is.Empty);
             Assert.That(result.Modified, Is.True);
-            Assert.That(result.StrippedServerCode, Is.True);
             Assert.That(result.Collection.InheritedTypes.Select(BuildOnlyNames.GetTypeName),
                 Is.SupersetOf(CreateNames(NoElympicsAssembly, "DerivedServerOnlyBehaviour", "ServiceSubclassElsewhere", "ServerLogicElsewhere")));
             Assert.That(result.Collection.InheritedMembers.Select(BuildOnlyNames.GetMethodName),
@@ -299,19 +298,6 @@ namespace Elympics.Editor.Tests.BuildOnly
             Assert.That(keep.Result, Is.Null, "keep define");
             using var server = new StrippedFixture(NoElympicsAssembly, ServerBuild);
             Assert.That(server.Result, Is.Null, "no client marks");
-        }
-
-        [Test]
-        public void OnlyClientBuildsWithStrippedServerCodeCarryTheMarker()
-        {
-            using var client = new StrippedFixture(MainAssembly, ClientBuild);
-            Assert.That(client.GetResult().StrippedServerCode, Is.True);
-            Assert.That(BuildOnlyStubs.HasServerBuildOnlyStrippedMarker(new[] { client.LoadStripped() }), Is.True);
-
-            using var server = new StrippedFixture(MainAssembly, ServerBuild);
-            Assert.That(server.GetResult().StrippedServerCode, Is.False);
-            Assert.That(BuildOnlyStubs.HasServerBuildOnlyStrippedMarker(new[] { server.LoadStripped() }), Is.False);
-            Assert.That(BuildOnlyStubs.HasServerBuildOnlyStrippedMarker(new[] { typeof(ElympicsVar).Assembly }), Is.False);
         }
 
         [Test]

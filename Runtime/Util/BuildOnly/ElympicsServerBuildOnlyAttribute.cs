@@ -15,8 +15,8 @@ namespace Elympics
     /// <para><b>4. Unmarked helpers called by a marked method still ship.</b> Mark whole algorithm classes, not single entry points.</para>
     /// </summary>
     /// <remarks>
-    /// <para>Single-player and half-remote server launches are refused in a client build with stripped server code,
-    /// unless <c>ELYMPICS_KEEP_SERVER_BUILD_ONLY_CODE</c> is defined (which ships the server code).</para>
+    /// <para>Single-player and half-remote server matches in a client build run the stubs, unless
+    /// <c>ELYMPICS_KEEP_SERVER_BUILD_ONLY_CODE</c> is defined (which ships the server code).</para>
     /// <para>Type marks are inherited by derived types and by implementers of a marked interface;
     /// method marks are inherited by overrides and interface implementations.</para>
     /// <para>A marked type exists on one side only: add it at runtime (e.g. <c>AddComponent</c> under <c>Elympics.IsServer</c>),

@@ -39,8 +39,6 @@ namespace Elympics
 
         internal override bool TryValidate(ElympicsGameConfig gameConfig, ElympicsLaunchPlatform platform, out ElympicsLaunchFailure? failure)
         {
-            if (!platform.HasServerBuildOnlyCode)
-                return Fail(ElympicsLaunchErrorCode.UnsupportedMode, $"{ModeName} is not supported: {BuildOnlyStubs.ServerCodeStrippedMessage}", out failure);
             failure = null;
             return true;
         }

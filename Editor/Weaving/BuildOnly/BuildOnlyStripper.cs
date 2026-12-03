@@ -18,7 +18,6 @@ namespace Elympics.Editor.Weaving.BuildOnly
         /// <summary>Validation failed, so nothing was stubbed and the module is unchanged.</summary>
         public bool HasErrors { get; }
         public bool Modified { get; }
-        public bool StrippedServerCode => Modified && Collection.StrippedSide == BuildOnlySides.Server;
     }
 
     /// <summary>Collects, validates and stubs the build-only code of one module.</summary>
@@ -30,7 +29,6 @@ namespace Elympics.Editor.Weaving.BuildOnly
         private const string PrivateImplementationDetailsPrefix = "<PrivateImplementationDetails>";
 
         private static readonly string RpcAttributeFullName = typeof(ElympicsRpcAttribute).FullName!;
-        private static readonly string StrippedMarkerFullName = typeof(ElympicsServerBuildOnlyStrippedAttribute).FullName!;
         private static readonly string ElympicsVarFullName = typeof(ElympicsVar).FullName!;
 
         /// <summary>The side a player build compiled with <paramref name="defines"/> strips; <c>null</c> when the opt-out define keeps the server code of a client build.</summary>
@@ -76,8 +74,6 @@ namespace Elympics.Editor.Weaving.BuildOnly
             ZeroOrphanedRvaFields(module, rvaFields);
 
             var modified = collection.Targets.Count > 0 || collection.TypesWithoutStaticConstructor.Count > 0;
-            if (modified && strippedSide == BuildOnlySides.Server)
-                AddStrippedMarker(module);
             return new BuildOnlyStripResult(collection, false, modified);
         }
 
@@ -114,14 +110,6 @@ namespace Elympics.Editor.Weaving.BuildOnly
                 return null;
             var field = reference as FieldDefinition ?? reference.Resolve();
             return field?.InitialValue is { Length: > 0 } ? field : null;
-        }
-
-        private static void AddStrippedMarker(ModuleDefinition module)
-        {
-            foreach (var attribute in module.Assembly.CustomAttributes)
-                if (attribute.AttributeType.FullName == StrippedMarkerFullName)
-                    return;
-            module.Assembly.CustomAttributes.Add(BuildOnlyRuntimeReferences.CreateStrippedMarker(module));
         }
 
         private sealed class BuildOnlyValidator

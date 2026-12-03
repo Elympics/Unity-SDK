@@ -124,7 +124,7 @@ namespace Elympics.Editor.UnityCli
                 if (string.IsNullOrEmpty(error) || error == "None")
                     error = "unknown error";
                 throw new ElympicsCliException(ElympicsCliErrors.MppmFailed, $"{(active ? "Activating" : "Deactivating")} Player {number} failed: {error}.",
-                    error == "CompileErrors" ? "fix the compile errors first (console --level error)." : "open Window > Multiplayer > Multiplayer Play Mode to see the player's state, then retry.");
+                    error == "CompileErrors" ? "fix the compile errors first (console get --level error)." : "open Window > Multiplayer > Multiplayer Play Mode to see the player's state, then retry.");
             }
         }
 

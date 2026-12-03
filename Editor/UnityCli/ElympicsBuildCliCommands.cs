@@ -50,7 +50,7 @@ namespace Elympics.Editor.UnityCli
                 .Select(message => message.content.Split('\n')[0]).Distinct().Take(5).ToList();
             throw new ElympicsCliException(ElympicsCliErrors.BuildFailed,
                 $"The server build {report.summary.result}{(errors.Count > 0 ? ": " + string.Join(" | ", errors) : ".")}",
-                "fix the build errors (console --level error has them all), then retry.");
+                "fix the build errors (console get --level error has them all), then retry.");
         }
     }
 }

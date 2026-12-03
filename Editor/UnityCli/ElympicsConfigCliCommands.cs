@@ -112,7 +112,7 @@ namespace Elympics.Editor.UnityCli
 
             if (!match.Import(force ? Sample.ImportOptions.OverridePreviousImports : Sample.ImportOptions.None))
                 throw new ElympicsCliException(ElympicsCliErrors.SampleImportFailed, $"Importing the sample \"{match.displayName}\" failed.",
-                    "check the Console (console --level error) for the reason, fix it and retry.");
+                    "check the Console (console get --level error) for the reason, fix it and retry.");
 
             var importPath = ToAssetPath(match.importPath);
             AssetDatabase.Refresh();

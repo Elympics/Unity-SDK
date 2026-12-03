@@ -190,7 +190,7 @@ namespace Elympics.Editor.UnityCli
                     "check it with elympics_validate_scene instead; delete the Elympics system first to set the scene up again.");
             if ((addToBuild || setGameplayScene || save) && string.IsNullOrEmpty(target.path))
                 throw ElympicsCliErrors.InvalidArgumentException("The scene has never been saved, so it has no path for Build Settings or the game config.",
-                    "save it first (save_scene), or pass --add_to_build false --set_gameplay_scene false.");
+                    "save it first (scene save), or pass --add_to_build false --set_gameplay_scene false.");
             var gameConfig = setGameplayScene ? CliGames.RequireActiveGame(CliGames.RequireConfig(createIfMissing)) : null;
 
             var prefab = UnityEngine.Resources.Load<GameSceneManager>(ElympicsSystemPrefabPath)
@@ -257,7 +257,7 @@ namespace Elympics.Editor.UnityCli
         {
             if (string.IsNullOrEmpty(scene.path))
                 throw ElympicsCliErrors.InvalidArgumentException("The scene has never been saved, so --save true has no path to save it to.",
-                    "save it with save_scene and a path instead.");
+                    "save it with scene save and a path instead.");
             return EditorSceneManager.SaveScene(scene);
         }
 
@@ -267,14 +267,14 @@ namespace Elympics.Editor.UnityCli
             {
                 var active = SceneManager.GetActiveScene();
                 if (!active.IsValid() || !active.isLoaded)
-                    throw new ElympicsCliException(ElympicsCliErrors.NoActiveScene, "No scene is loaded.", "open the gameplay scene with open_scene --path <path>.");
+                    throw new ElympicsCliException(ElympicsCliErrors.NoActiveScene, "No scene is loaded.", "open the gameplay scene with scene open --path <path>.");
                 return active;
             }
 
             var scene = SceneManager.GetSceneByPath(scenePath.Trim());
             if (!scene.IsValid() || !scene.isLoaded)
                 throw new ElympicsCliException(ElympicsCliErrors.SceneNotOpen, $"The scene {scenePath} isn't open.",
-                    $"open it first with open_scene --path {scenePath.Trim()}, or omit --scene to use the active scene.");
+                    $"open it first with scene open --path {scenePath.Trim()}, or omit --scene to use the active scene.");
             return scene;
         }
     }

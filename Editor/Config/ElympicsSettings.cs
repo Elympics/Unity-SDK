@@ -16,6 +16,9 @@ namespace Elympics.Editor.Config
     internal class ElympicsSettings : ScriptableObject
     {
         private const string SdkPackagePath = "Packages/com.daftmobile.elympics/";
+        private const float GameIdColumnWidth = 240; // fits a GUID in the default font
+        private const float MakeActiveColumnWidth = 80;
+        private const float RemoveColumnWidth = 60;
 
         public VisualTreeAsset? settingsUxml;
 
@@ -130,13 +133,22 @@ namespace Elympics.Editor.Config
                     Refresh();
                 });
 
-                var name = new Label(string.IsNullOrEmpty(game.GameName) ? game.name : game.GameName);
+                var displayName = string.IsNullOrEmpty(game.GameName) ? game.name : game.GameName;
+                var name = new Label(displayName) { tooltip = displayName };
                 name.style.unityFontStyleAndWeight = isActive ? FontStyle.Bold : FontStyle.Normal;
                 name.style.flexGrow = 1;
+                name.style.flexShrink = 1;
+                name.style.flexBasis = 0;
+                name.style.minWidth = 0;
+                name.style.overflow = Overflow.Hidden;
+                name.style.textOverflow = TextOverflow.Ellipsis;
                 row.Add(name);
 
                 var id = new Label(game.GameId);
                 id.style.opacity = 0.7f;
+                id.style.width = GameIdColumnWidth;
+                id.style.flexShrink = 0;
+                id.style.marginLeft = 6;
                 id.style.marginRight = 6;
                 row.Add(id);
 
@@ -144,10 +156,9 @@ namespace Elympics.Editor.Config
                 {
                     var activeLabel = new Label("Active");
                     activeLabel.style.unityFontStyleAndWeight = FontStyle.Bold;
-                    activeLabel.style.width = 80;
                     activeLabel.style.unityTextAlign = TextAnchor.MiddleCenter;
-                    row.Add(activeLabel);
-                    row.Add(new VisualElement { style = { width = 60 } });
+                    row.Add(SizeActionColumn(activeLabel, MakeActiveColumnWidth));
+                    row.Add(SizeActionColumn(new VisualElement(), RemoveColumnWidth));
                 }
                 else
                 {
@@ -157,8 +168,7 @@ namespace Elympics.Editor.Config
                         Refresh();
                     })
                     { text = "Make active" };
-                    makeActive.style.width = 80;
-                    row.Add(makeActive);
+                    row.Add(SizeActionColumn(makeActive, MakeActiveColumnWidth));
 
                     var remove = new Button(() =>
                     {
@@ -166,10 +176,18 @@ namespace Elympics.Editor.Config
                         Refresh();
                     })
                     { text = "Remove", tooltip = "Takes the game out of the list. Its asset stays in the project." };
-                    remove.style.width = 60;
-                    row.Add(remove);
+                    row.Add(SizeActionColumn(remove, RemoveColumnWidth));
                 }
                 return row;
+            }
+
+            static VisualElement SizeActionColumn(VisualElement element, float width)
+            {
+                element.style.width = width;
+                element.style.flexShrink = 0;
+                element.style.marginLeft = 2;
+                element.style.marginRight = 2;
+                return element;
             }
 
             void ShowGameConfig(ElympicsGameConfig? game)

@@ -328,6 +328,7 @@ namespace Elympics.Tests.UnityConnectors.HalfRemote
             {
                 uploadHandler = new UploadHandlerRaw(Encoding.ASCII.GetBytes("not an offer")),
                 downloadHandler = new DownloadHandlerBuffer(),
+                timeout = 5,
             })
             {
                 var operation = request.SendWebRequest();

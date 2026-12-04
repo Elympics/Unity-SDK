@@ -98,6 +98,11 @@ namespace Plugins.Elympics.Runtime.Communication.HalfRemote
                                 offer = await readStream.ReadToEndAsync();
 
                             var answer = await _webClientInitializer.InitClientAndCreateAnswer(JsonUtility.FromJson<OfferWithCandidates>(offer));
+                            if (string.IsNullOrEmpty(answer))
+                            {
+                                response.StatusCode = (int)HttpStatusCode.InternalServerError;
+                                break;
+                            }
                             var responseJson = JsonUtility.ToJson(new SignalingResponse
                             {
                                 answer = answer,
@@ -130,9 +135,10 @@ namespace Plugins.Elympics.Runtime.Communication.HalfRemote
             catch (IOException e)
             {
                 ElympicsLogger.LogException(e);
+                response?.Abort();
             }
             // One bad request, such as a body that isn't an offer, mustn't stop the server.
-            catch (Exception e) when (response != null && e is not (ObjectDisposedException or OperationCanceledException) && !ct.IsCancellationRequested)
+            catch (Exception e) when (response != null && !ct.IsCancellationRequested && _listener.IsListening)
             {
                 ElympicsLogger.LogException(e);
                 response.Abort();

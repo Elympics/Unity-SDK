@@ -85,6 +85,17 @@ namespace Elympics.Editor.Tests
         });
 
         [UnityTest]
+        public IEnumerator RegionThatIsNoHostLabelIsDown() => UniTask.ToCoroutine(async () =>
+        {
+            _transport.Respond = _ => FakeTransport.Ok("{\"Regions\":[{\"Name\":\"warsaw\"},{\"Name\":\"us east\"}]}");
+
+            var status = await EndpointHealthCheck.CheckGameServersAsync(GameServers, Api, CancellationToken.None);
+
+            Assert.That((status.IsUp, status.Text), Is.EqualTo(((bool?)false, "warsaw up, us east down")));
+            Assert.That(_transport.Requests.Select(request => request.Url).Skip(1), Is.EqualTo(new[] { "https://warsaw-gs.test/health" }));
+        });
+
+        [UnityTest]
         public IEnumerator GameServersNeedTheRegionsFromTheApi() => UniTask.ToCoroutine(async () =>
         {
             _transport.Respond = _ => FakeTransport.ConnectionError("timeout");

@@ -70,8 +70,8 @@ namespace Elympics.Editor.Config
 
             var results = await UniTask.WhenAll(regions.Select(async region =>
             {
-                var regionHost = new UriBuilder(gameServers) { Host = $"{region}-{gameServers.Host}" }.Uri;
-                return (Region: region, IsUp: (await GetAsync(regionHost.AppendPathSegments(HealthPath), ct)).Succeeded);
+                var regionHost = CreateRegionUri(gameServers, region);
+                return (Region: region, IsUp: regionHost != null && (await GetAsync(regionHost.AppendPathSegments(HealthPath), ct)).Succeeded);
             }));
             return new Status(results.All(result => result.IsUp),
                 string.Join(", ", results.Select(result => $"{result.Region} {(result.IsUp ? "up" : "down")}")));
@@ -100,6 +100,18 @@ namespace Elympics.Editor.Config
             UnityWebRequest.Result.ProtocolError => new Status(false, $"HTTP {response.StatusCode}"),
             _ => new Status(false, "Didn't connect"),
         };
+
+        private static Uri? CreateRegionUri(Uri gameServers, string region)
+        {
+            try
+            {
+                return new UriBuilder(gameServers) { Host = $"{region}-{gameServers.Host}" }.Uri;
+            }
+            catch (UriFormatException)
+            {
+                return null;
+            }
+        }
 
         private static UniTask<EditorApiResponse> GetAsync(Uri uri, CancellationToken ct) =>
             ElympicsEditorApi.Transport.SendAsync(new EditorApiRequest { Url = uri.ToString(), TimeoutSeconds = TimeoutSeconds }, ct);

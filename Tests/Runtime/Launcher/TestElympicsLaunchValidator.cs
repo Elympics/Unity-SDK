@@ -351,9 +351,17 @@ namespace Elympics.Tests
         public void HalfRemoteClientPlayerIndexBelowSentinelIsInvalidPayload() =>
             Assert.That(GetParseDataFailure(ElympicsHostLaunchKind.HalfRemoteClient, "{\"playerIndex\":-2}").Code, Is.EqualTo(ElympicsLaunchErrorCode.InvalidPayload));
 
-        [Test]
-        public void HalfRemoteClientBadAddressIsInvalidPayload() =>
-            Assert.That(GetValidateFailure(new HalfRemoteClientLaunchData("localhost")).Code, Is.EqualTo(ElympicsLaunchErrorCode.InvalidPayload));
+        [TestCase("localhost")]
+        [TestCase("localhost:9101")]
+        [TestCase("https://user@dev.example")]
+        [TestCase("https://dev.example/?key=value")]
+        public void HalfRemoteClientBadAddressIsInvalidPayload(string address) =>
+            Assert.That(GetValidateFailure(new HalfRemoteClientLaunchData(address)).Code, Is.EqualTo(ElympicsLaunchErrorCode.InvalidPayload));
+
+        [TestCase("127.0.0.1:9101")]
+        [TestCase("https://dev.example")]
+        [TestCase("https://dev.example:8443/signaling")]
+        public void HalfRemoteClientAddressIsAccepted(string address) => _ = Validate(new HalfRemoteClientLaunchData(address));
 
         [Test]
         public void HalfRemoteClientNegativePlayerIndexIsInvalidPayload() =>

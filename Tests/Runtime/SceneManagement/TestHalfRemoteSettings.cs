@@ -36,8 +36,7 @@ namespace Elympics.Tests
         {
             var settings = HalfRemoteClientSettings.Resolve(new HalfRemoteClientLaunchData(), _config);
 
-            Assert.That(settings.ServerEndPoint.Address.ToString(), Is.EqualTo(_config.IpForHalfRemoteMode));
-            Assert.That(settings.ServerEndPoint.Port, Is.EqualTo(_config.PortForHalfRemoteMode));
+            Assert.That(settings.ServerUrl, Is.EqualTo(new Uri($"http://{_config.IpForHalfRemoteMode}:{_config.PortForHalfRemoteMode}/")));
             Assert.That(settings.PlayerIndex, Is.EqualTo(_config.PlayerIndexForHalfRemoteMode));
             Assert.That(settings.QueueName, Is.EqualTo("config-queue"));
             Assert.That(settings.RegionName, Is.EqualTo("config-region"));
@@ -51,7 +50,7 @@ namespace Elympics.Tests
             var fromNull = HalfRemoteClientSettings.Resolve(null, _config);
             var fromEmpty = HalfRemoteClientSettings.Resolve(new HalfRemoteClientLaunchData(), _config);
 
-            Assert.That(fromNull.ServerEndPoint, Is.EqualTo(fromEmpty.ServerEndPoint));
+            Assert.That(fromNull.ServerUrl, Is.EqualTo(fromEmpty.ServerUrl));
             Assert.That(fromNull.PlayerIndex, Is.EqualTo(fromEmpty.PlayerIndex));
         }
 
@@ -63,7 +62,7 @@ namespace Elympics.Tests
 
             var settings = HalfRemoteClientSettings.Resolve(data, _config);
 
-            Assert.That(settings.ServerEndPoint, Is.EqualTo(new IPEndPoint(IPAddress.Parse("10.1.2.3"), 4567)));
+            Assert.That(settings.ServerUrl, Is.EqualTo(new Uri("http://10.1.2.3:4567/")));
             Assert.That(settings.PlayerIndex, Is.EqualTo(2));
             Assert.That(settings.QueueName, Is.EqualTo("q"));
             Assert.That(settings.RegionName, Is.EqualTo("r"));
@@ -76,8 +75,66 @@ namespace Elympics.Tests
         {
             var settings = HalfRemoteClientSettings.Resolve(new HalfRemoteClientLaunchData("0.0.0.0:9200"), _config);
 
-            Assert.That(settings.ServerEndPoint, Is.EqualTo(new IPEndPoint(IPAddress.Loopback, 9200)));
+            Assert.That(settings.ServerUrl, Is.EqualTo(new Uri("http://127.0.0.1:9200/")));
         }
+
+        [TestCase("https://dev.example")]
+        [TestCase("https://dev.example:8443/signaling")]
+        [TestCase("http://192.168.1.5:9101")]
+        public void ClientUrlAddressIsTheSignalingUrl(string address)
+        {
+            var settings = HalfRemoteClientSettings.Resolve(new HalfRemoteClientLaunchData(address), null, _config);
+
+            Assert.That(settings.ServerUrl, Is.EqualTo(new Uri(address)));
+        }
+
+        [TestCase("localhost:9101")]
+        [TestCase("dev.example")]
+        [TestCase("ftp://dev.example")]
+        [TestCase("https://user:secret@dev.example")]
+        [TestCase("https://dev.example/?key=value")]
+        [TestCase("https://dev.example/#fragment")]
+        public void InvalidClientAddressThrows(string address) =>
+            Assert.Throws<ElympicsException>(() => HalfRemoteClientSettings.Resolve(new HalfRemoteClientLaunchData(address), null, _config));
+
+        [Test]
+        public void ClientAddressBeatsUrlParameter()
+        {
+            var settings = HalfRemoteClientSettings.Resolve(new HalfRemoteClientLaunchData("10.1.2.3:4567"), new Uri("https://parameter.example"), _config);
+
+            Assert.That(settings.ServerUrl, Is.EqualTo(new Uri("http://10.1.2.3:4567/")));
+        }
+
+        [Test]
+        public void UrlParameterBeatsConfig()
+        {
+            var settings = HalfRemoteClientSettings.Resolve(null, new Uri("https://parameter.example/signaling"), _config);
+
+            Assert.That(settings.ServerUrl, Is.EqualTo(new Uri("https://parameter.example/signaling")));
+        }
+
+        [Test]
+        public void ClientFromUrlParameterUsesIt()
+        {
+            var envVariables = new Dictionary<string, string> { ["ELYMPICS_HALF_REMOTE_URL"] = "https://dev.example:8443" };
+            try
+            {
+                Assert.IsTrue(ApplicationParameters.Parameters.Initialize(envVariables, Array.Empty<string>(), new NameValueCollection(), new NameValueCollection()));
+
+                var settings = HalfRemoteClientSettings.Resolve(null, _config);
+
+                Assert.That(settings.ServerUrl, Is.EqualTo(new Uri("https://dev.example:8443/")));
+            }
+            finally
+            {
+                _ = ApplicationParameters.InitializeParameters();
+            }
+        }
+
+        [TestCase("https://dev.example", "https://dev.example/v2")]
+        [TestCase("https://dev.example/signaling/", "https://dev.example/signaling/v2")]
+        public void SignalingPathKeepsTheUrlPath(string url, string expected) =>
+            Assert.That(new Uri(url).AppendPathSegments("v2"), Is.EqualTo(new Uri(expected)));
 
         [Test]
         public void ClientFromEveryInterfaceParameterConnectsToLoopback()
@@ -89,7 +146,7 @@ namespace Elympics.Tests
 
                 var settings = HalfRemoteClientSettings.Resolve(null, _config);
 
-                Assert.That(settings.ServerEndPoint.Address, Is.EqualTo(IPAddress.Loopback));
+                Assert.That(settings.ServerUrl.Host, Is.EqualTo(IPAddress.Loopback.ToString()));
             }
             finally
             {

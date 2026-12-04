@@ -32,11 +32,12 @@ namespace Elympics
 
     /// <summary>
     /// What a half-remote client connects with: <see cref="HalfRemoteClientLaunchData"/> where set, otherwise
-    /// the application parameters, otherwise <see cref="ElympicsGameConfig"/>.
+    /// the application parameters (<see cref="ParameterList.HalfRemoteUrl"/> before the IP and port), otherwise <see cref="ElympicsGameConfig"/>.
     /// </summary>
     internal sealed class HalfRemoteClientSettings
     {
-        public IPEndPoint ServerEndPoint { get; }
+        /// <summary>The server's signaling base URL; the client posts its offer under <c>v2/</c>.</summary>
+        public Uri ServerUrl { get; }
         public int PlayerIndex { get; }
         public string QueueName { get; }
         public string RegionName { get; }
@@ -46,10 +47,10 @@ namespace Elympics
         public float[]? MatchmakerData { get; }
         public IReadOnlyDictionary<string, string> CustomMatchmakingData { get; }
 
-        private HalfRemoteClientSettings(IPEndPoint serverEndPoint, int playerIndex, string queueName, string regionName, byte[]? gameEngineData, float[]? matchmakerData,
+        private HalfRemoteClientSettings(Uri serverUrl, int playerIndex, string queueName, string regionName, byte[]? gameEngineData, float[]? matchmakerData,
             IReadOnlyDictionary<string, string> customMatchmakingData)
         {
-            ServerEndPoint = serverEndPoint;
+            ServerUrl = serverUrl;
             PlayerIndex = playerIndex;
             QueueName = queueName;
             RegionName = regionName;
@@ -58,19 +59,20 @@ namespace Elympics
             CustomMatchmakingData = customMatchmakingData;
         }
 
-        public static HalfRemoteClientSettings Resolve(HalfRemoteClientLaunchData? data, ElympicsGameConfig config)
+        public static HalfRemoteClientSettings Resolve(HalfRemoteClientLaunchData? data, ElympicsGameConfig config) =>
+            Resolve(data, ApplicationParameters.Parameters.HalfRemoteUrl.GetValue(), config);
+
+        internal static HalfRemoteClientSettings Resolve(HalfRemoteClientLaunchData? data, Uri? urlParameter, ElympicsGameConfig config)
         {
-            IPEndPoint endPoint;
+            Uri url;
             if (data?.ServerAddress != null)
-                endPoint = LaunchDataParsing.TryParseEndPoint(data.ServerAddress, out var parsed)
+                url = LaunchDataParsing.TryParseHalfRemoteServerAddress(data.ServerAddress, out var parsed)
                     ? parsed!
-                    : throw new ElympicsException($"Half-remote server address must be ip:port, got \"{data.ServerAddress}\".");
+                    : throw new ElympicsException($"Half-remote server address must be {LaunchDataParsing.HalfRemoteServerAddressFormat}, got \"{data.ServerAddress}\".");
             else
-                endPoint = new IPEndPoint(LaunchDataParsing.ParseHalfRemoteIPv4(config.IpForHalfRemoteMode), config.PortForHalfRemoteMode);
-            // 0.0.0.0 can only be a listen address: the server it names runs on this machine.
-            if (endPoint.Address.Equals(IPAddress.Any))
-                endPoint = new IPEndPoint(IPAddress.Loopback, endPoint.Port);
-            return new HalfRemoteClientSettings(endPoint,
+                url = urlParameter
+                    ?? LaunchDataParsing.ToSignalingUrl(new IPEndPoint(LaunchDataParsing.ParseHalfRemoteIPv4(config.IpForHalfRemoteMode), config.PortForHalfRemoteMode));
+            return new HalfRemoteClientSettings(url,
                 data?.PlayerIndex ?? config.PlayerIndexForHalfRemoteMode,
                 data?.QueueName ?? config.TestMatchData.queueName,
                 data?.RegionName ?? config.TestMatchData.regionName,

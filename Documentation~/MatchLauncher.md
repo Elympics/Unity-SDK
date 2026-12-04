@@ -91,7 +91,7 @@ otherwise `ElympicsGameConfig`.
 
 | Field | Falls back to |
 |---|---|
-| `ServerAddress` (`ip:port`, IPv4; `0.0.0.0` connects to `127.0.0.1`) | `ELYMPICS_HALF_REMOTE_IP` / `_PORT`, else the config IP and web port |
+| `ServerAddress`: `ip:port` (IPv4; `0.0.0.0` connects to `127.0.0.1`), or the `http://`/`https://` URL the server's signaling is reached at, with an optional port and path but no user info, query or fragment | `ELYMPICS_HALF_REMOTE_URL` (same URL form), else `ELYMPICS_HALF_REMOTE_IP` / `_PORT`, else the config IP and web port |
 | `PlayerIndex` | `ELYMPICS_HALF_REMOTE_PLAYER_INDEX`, else the config player index |
 | `RegionName`, `QueueName` | the config's test match data |
 | `GameEngineData`, `MatchmakerData` of the local player | its entry in the config's test players |
@@ -101,6 +101,12 @@ The player list itself always comes from `TestPlayers`, as the server derives th
 The client doesn't receive the server's custom matchmaking data, so give both of them the same value.
 The client signals over plain HTTP, which Unity allows only to localhost unless Player Settings > "Allow downloads over HTTP" permits it.
 A client given another machine's address fails at once with `InsecureHttpNotAllowedException`, and client builds warn about it.
+
+To signal over HTTPS instead, put a TLS reverse proxy in front of the server (which stays on plain HTTP) and give the client its URL,
+e.g. `--half-remote-url=https://dev.example`, or `index.html?halfRemoteUrl=https://dev.example` in a WebGL build.
+The client posts to `<url>/v2/doSignaling/…`, and the server answers only `/v2/doSignaling/`, so a proxy serving it under a path
+(`https://dev.example/signaling`) must strip that prefix. HTTPS covers signaling only: the match's WebRTC traffic still needs
+a direct UDP route to the server (LAN or VPN) or a TURN server.
 
 **`HalfRemoteServerLaunchData`**: every field is optional.
 
@@ -258,7 +264,7 @@ The `ELYMPICS_LAUNCH_MODE` parameter (`--elympics-launch-mode=…`, an environme
 `elympicsLaunchMode`) starts a match as soon as the gameplay scene loads. Its values are `halfRemoteClient`,
 `halfRemoteServer`, `singlePlayer` and `snapshotReplay`.
 
-Its data comes from the half-remote parameters (`--half-remote-ip`, `--half-remote-port`,
+Its data comes from the half-remote parameters (`--half-remote-url` (client only), `--half-remote-ip`, `--half-remote-port`,
 `--half-remote-player-index`), from `ELYMPICS_CUSTOM_MATCHMAKING_DATA` (see below) and from `ELYMPICS_REPLAY_PATH`
 (`--elympics-replay-path`, a path or URL). Everything else comes from `ElympicsGameConfig`.
 

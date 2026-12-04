@@ -194,27 +194,27 @@ namespace Elympics.Tests.UnityConnectors.HalfRemote
 
         [UnityTest]
         public IEnumerator WebMatchConnectClient_JoinsAndLeaves() =>
-            UniTask.ToCoroutine(() => RunJoinAndLeave(new IPEndPoint(IPAddress.Loopback, 7900), new IPEndPoint(IPAddress.Loopback, 7900)));
+            UniTask.ToCoroutine(() => RunJoinAndLeave(new IPEndPoint(IPAddress.Loopback, 7900), new Uri("http://127.0.0.1:7900")));
 
         [UnityTest]
         public IEnumerator WebMatchConnectClient_ReachesServerListeningOnEveryInterface() => UniTask.ToCoroutine(async () =>
         {
             var listenEndPoint = new IPEndPoint(IPAddress.Any, 7901);
             var gameConfig = ScriptableObject.CreateInstance<ElympicsGameConfig>();
-            IPEndPoint connectEndPoint;
+            Uri connectUrl;
             try
             {
-                connectEndPoint = HalfRemoteClientSettings.Resolve(new HalfRemoteClientLaunchData(listenEndPoint.ToString()), gameConfig).ServerEndPoint;
+                connectUrl = HalfRemoteClientSettings.Resolve(new HalfRemoteClientLaunchData(listenEndPoint.ToString()), gameConfig).ServerUrl;
             }
             finally
             {
                 UnityEngine.Object.DestroyImmediate(gameConfig);
             }
 
-            await RunJoinAndLeave(listenEndPoint, connectEndPoint);
+            await RunJoinAndLeave(listenEndPoint, connectUrl);
         });
 
-        private static async UniTask RunJoinAndLeave(IPEndPoint webEndPoint, IPEndPoint clientEndPoint)
+        private static async UniTask RunJoinAndLeave(IPEndPoint webEndPoint, Uri clientUrl)
         {
             var gameEngine = new GameEngineStub();
             var connectedUserIds = new System.Collections.Concurrent.ConcurrentQueue<string>();
@@ -231,7 +231,7 @@ namespace Elympics.Tests.UnityConnectors.HalfRemote
             var userId = Guid.NewGuid();
             using var clientCts = new CancellationTokenSource();
             var adapter = new HalfRemoteMatchClientAdapter(gameConfig);
-            var client = new HalfRemoteMatchConnectClient(adapter, gameConfig, clientEndPoint, userId, default);
+            var client = new HalfRemoteMatchConnectClient(adapter, gameConfig, clientUrl, userId, default);
             try
             {
                 // Joining sends PlayerConnectedMsg right away, so the data channels must already be open.

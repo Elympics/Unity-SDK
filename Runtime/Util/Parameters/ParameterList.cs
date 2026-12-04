@@ -23,6 +23,10 @@ namespace Elympics
             parse: IPAddress.Parse, validate: IsDottedQuad)
         { ExpectedFormat = "an IPv4 address" };
         public readonly ValueParameter<ushort> HalfRemotePort = new("ELYMPICS_HALF_REMOTE_PORT", "port", "half-remote-port");
+        /// <summary>Where a half-remote client reaches the server's signaling, e.g. <c>https://dev.example</c>. Beats <see cref="HalfRemoteIp"/> and <see cref="HalfRemotePort"/> on the client.</summary>
+        public readonly Parameter<Uri> HalfRemoteUrl = new("ELYMPICS_HALF_REMOTE_URL", "halfRemoteUrl", "half-remote-url",
+            parse: value => LaunchDataParsing.TryParseSignalingUrl(value, out var url) ? url : throw new ArgumentException(
+                $"Invalid half-remote URL: {value}. Fix: give an http:// or https:// URL with an optional port and path but no user info, query or fragment."));
 
         public readonly Parameter<Uri> ApiEndpoint = new("ELYMPICS_API", "elympicsApi", "elympics-api",
             parse: ParseUri, checkValue: CreateEndpointCheck("elympicsApi", EndpointHostPolicy.ElympicsDomains));

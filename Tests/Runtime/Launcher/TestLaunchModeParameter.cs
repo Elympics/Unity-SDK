@@ -69,7 +69,7 @@ namespace Elympics.Tests
             _ = LaunchDataFromParameters.TryCreate("halfRemoteClient", null, _config, out var data, out _);
             var settings = HalfRemoteClientSettings.Resolve((HalfRemoteClientLaunchData)data!, _config);
 
-            Assert.That(settings.ServerEndPoint.Address.ToString(), Is.EqualTo(_config.IpForHalfRemoteMode));
+            Assert.That(settings.ServerUrl.Host, Is.EqualTo(_config.IpForHalfRemoteMode));
             Assert.That(settings.PlayerIndex, Is.EqualTo(_config.PlayerIndexForHalfRemoteMode));
         }
 

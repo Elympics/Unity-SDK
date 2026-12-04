@@ -13,7 +13,10 @@ namespace Elympics
     [PublicAPI]
     public sealed class HalfRemoteClientLaunchData : LaunchData
     {
-        /// <summary><c>ip:port</c> of the server. Null means <see cref="ElympicsGameConfig.IpForHalfRemoteMode"/> and <see cref="ElympicsGameConfig.PortForHalfRemoteMode"/>.</summary>
+        /// <summary>
+        /// <c>ip:port</c> of the server, or the http(s) URL its signaling is reached at, e.g. <c>https://dev.example</c> (the client posts to <c>{url}/v2</c>).
+        /// Null means the <c>ELYMPICS_HALF_REMOTE_URL</c> parameter, else <see cref="ElympicsGameConfig.IpForHalfRemoteMode"/> and <see cref="ElympicsGameConfig.PortForHalfRemoteMode"/>.
+        /// </summary>
         public string? ServerAddress { get; }
         /// <summary>Index into <see cref="ElympicsGameConfig.TestPlayers"/>. Null means <see cref="ElympicsGameConfig.PlayerIndexForHalfRemoteMode"/>.</summary>
         public int? PlayerIndex { get; }
@@ -50,8 +53,9 @@ namespace Elympics
         {
             if (!platform.HasHalfRemoteClient)
                 return Fail(ElympicsLaunchErrorCode.UnsupportedMode, $"{ModeName} is not supported: {ElympicsLaunchPlatform.NoHalfRemoteClientMessage}.", out failure);
-            if (ServerAddress != null && !LaunchDataParsing.TryParseEndPoint(ServerAddress, out _))
-                return Fail(ElympicsLaunchErrorCode.InvalidPayload, $"{nameof(ServerAddress)} must be ip:port, got \"{ServerAddress}\".", out failure);
+            if (ServerAddress != null && !LaunchDataParsing.TryParseHalfRemoteServerAddress(ServerAddress, out _))
+                return Fail(ElympicsLaunchErrorCode.InvalidPayload,
+                    $"{nameof(ServerAddress)} must be {LaunchDataParsing.HalfRemoteServerAddressFormat}, got \"{ServerAddress}\".", out failure);
             if (PlayerIndex is < 0)
                 return Fail(ElympicsLaunchErrorCode.InvalidPayload, $"{nameof(PlayerIndex)} must not be negative, got {PlayerIndex}.", out failure);
             return TryValidateCustomMatchmakingData(CustomMatchmakingData, out failure);

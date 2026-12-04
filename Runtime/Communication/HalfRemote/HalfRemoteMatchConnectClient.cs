@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Net;
 using System.Threading;
 using Elympics.Communication.Models;
 using Elympics.Communication.Models.Public;
@@ -35,8 +34,6 @@ namespace Elympics
         public event Action DisconnectedByClient;
 
         private readonly HalfRemoteMatchClientAdapter _halfRemoteMatchClientAdapter;
-        private readonly IPAddress _ip;
-        private readonly int _port;
         private readonly Guid _userId;
         private readonly MatchInitialData _halfRemoteMatchInitialData;
         private readonly List<PlayerInitialData> _players;
@@ -45,18 +42,15 @@ namespace Elympics
 
         private IWebRtcClient _webRtcClient;
 
-        /// <param name="serverEndPoint">The server's signaling endpoint.</param>
-        public HalfRemoteMatchConnectClient(HalfRemoteMatchClientAdapter halfRemoteMatchClientAdapter, ElympicsGameConfig gameConfig, IPEndPoint serverEndPoint,
+        /// <param name="serverUrl">The server's signaling base URL, see <see cref="HalfRemoteClientSettings.ServerUrl"/>.</param>
+        public HalfRemoteMatchConnectClient(HalfRemoteMatchClientAdapter halfRemoteMatchClientAdapter, ElympicsGameConfig gameConfig, Uri serverUrl,
             Guid userId, MatchInitialData halfRemoteMatchInitialData)
         {
             _halfRemoteMatchClientAdapter = halfRemoteMatchClientAdapter;
-            _ip = serverEndPoint.Address;
-            _port = serverEndPoint.Port;
             _userId = userId;
             _halfRemoteMatchInitialData = halfRemoteMatchInitialData;
             _connectionConfig = gameConfig.ConnectionConfig;
-            var baseUri = new Uri($"http://{_ip}:{_port}");
-            _signalingClient = new HttpSignalingClient(new Uri(baseUri, "/v2"), Guid.Empty, _connectionConfig.GameServerClientConfig);
+            _signalingClient = new HttpSignalingClient(serverUrl.AppendPathSegments("v2"), Guid.Empty, _connectionConfig.GameServerClientConfig);
 
             halfRemoteMatchClientAdapter.MatchEnded += OnMatchEnded;
             halfRemoteMatchClientAdapter.Disconnected += OnDisconnected;

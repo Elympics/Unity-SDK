@@ -25,6 +25,14 @@ namespace Elympics.Tests.UnityConnectors.HalfRemote
     {
         private const string UserId = "p0";
 
+        // Stopping the native context while libwebrtc's threads still wind down a closed connection crashed Unity in CI.
+        [UnityTearDown]
+        public IEnumerator WaitForWebRtcThreadsToDrain() => UniTask.ToCoroutine(() => UniTask.Delay(500, DelayType.Realtime));
+
+        // With ELYMPICS_LAZY_WEBRTC_CONTEXT, stops the native context now instead of on quit, where it crashed Unity in CI.
+        [OneTimeTearDown]
+        public void DisposeWebRtcContext() => EditorWebRtcContext.Dispose();
+
         [TestCase("127.0.0.1", ExpectedResult = "http://127.0.0.1:9200/")]
         [TestCase("192.168.1.5", ExpectedResult = "http://192.168.1.5:9200/")]
         [TestCase("0.0.0.0", ExpectedResult = "http://*:9200/")]
@@ -69,8 +77,7 @@ namespace Elympics.Tests.UnityConnectors.HalfRemote
             }
             finally
             {
-                // With ELYMPICS_LAZY_WEBRTC_CONTEXT, stops the native context now instead of on quit, where it crashed Unity in CI.
-                EditorWebRtcContext.Dispose();
+                webRtcClient.Dispose();
             }
         });
 
@@ -454,15 +461,13 @@ namespace Elympics.Tests.UnityConnectors.HalfRemote
 
             public void Dispose()
             {
-                // Dispose, not just Close: it stops the client's GetStats() poll before the context below frees the connection.
+                // Dispose, not just Close: it stops the client's GetStats() poll before the fixture's teardown frees the context.
                 foreach (var client in _clients)
                     client.Dispose();
                 _connector.Dispose();
                 _signalingServerCts.Cancel();
                 _signalingServer.Dispose();
                 _signalingServerCts.Dispose();
-                // With ELYMPICS_LAZY_WEBRTC_CONTEXT, stops the native context now instead of on quit, where it crashed Unity in CI.
-                EditorWebRtcContext.Dispose();
             }
         }
 

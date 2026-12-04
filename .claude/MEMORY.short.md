@@ -4,12 +4,13 @@ Generated from `MEMORY.md`; don't edit by hand. Details, reasons, examples and t
 
 ## Code
 - **Handshake TCS before connecting; WebRtcConfig from Default:** never a bare `new WebRtcConfig { … }`.
+- **Open data channel ≠ peer listening:** wait for one reply over the channel before sending a join.
 - **UITK Bind() discards earlier .value writes:** write the serialized property or use `OnValidate`.
 - **MPPM CurrentPlayer throws without the package:** read it only via `PlayModeInstance` (`ELYMPICS_MPPM`).
 - **MPPM virtual players run the main Editor's scenes:** load the needed scene yourself.
 - **Vendored BCL DLLs:** need the plugin define constraint `!UNITY_6000_5_OR_NEWER`.
 - **Vendored test DLLs are explicitly referenced:** `isExplicitlyReferenced: 1`, or e.g. NSubstitute breaks other packages.
-- **com.unity.webrtc threads in every Editor:** `ELYMPICS_LAZY_WEBRTC_CONTEXT`; `EditorWebRtcContext.EnsureInitialized()`.
+- **com.unity.webrtc threads in every Editor:** `ELYMPICS_LAZY_WEBRTC_CONTEXT`; `EnsureInitialized()`; tests dispose once per fixture after a 0.5 s drain.
 - **WebGL size:** optional engine-module components go in their own never-referenced assembly.
 - **com.unity.webrtc disposes all on quit in players:** tolerate `ObjectDisposedException` at shutdown.
 - **Method names start with a verb:** `CreatePlayer(...)`, not `Player(...)`, test helpers included.

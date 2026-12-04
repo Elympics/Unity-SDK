@@ -21,7 +21,7 @@ namespace Elympics
     {
         /// <summary>Bump whenever the entry rule or the hash recipe changes, so existing registries get rescanned.</summary>
         internal const int CollectorVersion = 1;
-        internal const string RegistryAssetPath = ElympicsConfig.ElympicsResourcesPath + "/ElympicsPrefabRegistry.asset";
+        internal const string RegistryAssetPath = "Assets/Resources/" + ElympicsPrefabRegistry.PathInResources + ".asset";
 
         /// <summary>The SDK's own prefabs (such as Resources/Elympics.prefab) are never spawned by games.</summary>
         private const string SdkPackagePath = "Packages/com.daftmobile.elympics/";

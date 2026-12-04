@@ -45,7 +45,8 @@ namespace Elympics
                 throw new ElympicsException($"{prefab.name} can't be instantiated by Elympics, because it is an object in a scene, not a prefab. "
                     + "Fix: pass the prefab asset.");
             throw new ElympicsException($"Prefab {prefab.name} can't be instantiated by Elympics, because it isn't in the prefab registry. "
-                + $"Fix: enable Instantiable on the {nameof(ElympicsBehaviour)} at the root of the prefab (add one if the root has none).");
+                + $"Fix: enable Instantiable on the {nameof(ElympicsBehaviour)} at the root of the prefab (add one if the root has none). "
+                + "If it's already enabled, run Tools → Elympics → Rescan Prefab Registry in the Editor.");
         }
 
         internal int GetId(string pathInResources)

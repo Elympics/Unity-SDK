@@ -1,169 +1,75 @@
 ## [0.31.0](https://github.com/Elympics/Unity-SDK/compare/v0.30.0...v0.31.0) (2026-12-04)
 
 
-### Bug Fixes 🪲
-
-* accept endpoint overrides from the page URL only for https Elympics hosts ([1ec7707](https://github.com/Elympics/Unity-SDK/commit/1ec7707da6ff5df4b551e7bd364a2a367daf011e))
-* add the missing scenes to the build with one button and open the Elympics preferences from the ElympicsConfig inspector ([7114ccc](https://github.com/Elympics/Unity-SDK/commit/7114ccc831a500603a7ff0563649d6a4cfbbab4b))
-* align Elympics define toggles like built-in settings fields ([1f756a2](https://github.com/Elympics/Unity-SDK/commit/1f756a237ba3d6163937804d1d23b46052762083))
-* answer a failed half-remote offer with 500 and keep serving after any request error ([9baefda](https://github.com/Elympics/Unity-SDK/commit/9baefda7b4dd0c7cedc107aa64d6e92be6c21058))
-* answer a failed half-remote signaling request with 500 instead of an empty 200 ([b825e8d](https://github.com/Elympics/Unity-SDK/commit/b825e8dcfc62ff89e6a08b59ebf674c698c6d6d5))
-* answer the prefab registry hello again after a rejoin without a disconnect ([9525970](https://github.com/Elympics/Unity-SDK/commit/9525970835b338f562962866fd25860d8d910a04))
-* Carry over a tuned gameStartDelaySeconds to the new start delay ([7135725](https://github.com/Elympics/Unity-SDK/commit/71357250beb06c9b9d23bcae20c678eadce9644b))
-* check that a region's game-server host is a DNS name before probing it ([fdb7c4f](https://github.com/Elympics/Unity-SDK/commit/fdb7c4f44ec257aa70b76c10956fe2ec20f3ff7a))
-* clear only Elympics-owned or Elympics-marked developer-account EditorPrefs ([9a11070](https://github.com/Elympics/Unity-SDK/commit/9a11070eb6e5849bc19e240485c855fdd41fd9a2))
-* clear the old developer-account EditorPrefs only once ([330d310](https://github.com/Elympics/Unity-SDK/commit/330d310115456c6ee8d7425561f8c9fbcc8fd368))
-* connect a half-remote signaling URL with a 0.0.0.0 host to 127.0.0.1 ([6024b4c](https://github.com/Elympics/Unity-SDK/commit/6024b4ce20b193aca445f158db10dda36872d35c))
-* connect a half-remote signaling URL with an http://localhost host to 127.0.0.1 ([ac65d3f](https://github.com/Elympics/Unity-SDK/commit/ac65d3fac77f720b8fad2dcb4b9953be8ba7b729))
-* correct the endpoint help texts and refresh the config inspector on re-attach ([c9fd44c](https://github.com/Elympics/Unity-SDK/commit/c9fd44c992f66965d7b0c5d4e3c81466ff5fda61))
-* Don't blame the game for RPCs from a start moved by a late ready ([c51ecb3](https://github.com/Elympics/Unity-SDK/commit/c51ecb3d556d9a6fee5f50528fcb39b49536f5e5))
-* don't crash the build-only weaver when a marked base method implements a marked interface ([7a83980](https://github.com/Elympics/Unity-SDK/commit/7a83980e790c4548f97f0a2454751e94c8cb03c5))
-* don't log a half-remote signaling request that fails because the server is stopping ([c8f7254](https://github.com/Elympics/Unity-SDK/commit/c8f7254eb1a228d93c3ae44f1037d2db651ca7c2))
-* Don't predict the game start on a client without reconciliation ([0c9a069](https://github.com/Elympics/Unity-SDK/commit/0c9a069b1da65933cb403b0e772e09c955614390))
-* fail a half-remote client at once with a fix when Unity refuses plain HTTP to its server ([9ea2609](https://github.com/Elympics/Unity-SDK/commit/9ea26091a072c5de571f3990e59e20cb0ca530ab))
-* fail the build when the stripping check can't read a listed script assembly ([4848b03](https://github.com/Elympics/Unity-SDK/commit/4848b03ae8b4550970e46793d806d6cb5fb622b9))
-* fail the build when the stripping check can't read the listed Elympics assembly ([255319c](https://github.com/Elympics/Unity-SDK/commit/255319c79cf5dfc319c2436dc2620d4999df1aca))
-* handle an empty string response body in ElympicsUnityWebClient ([d37ba1a](https://github.com/Elympics/Unity-SDK/commit/d37ba1a3c50d2c15e00b304e56485c5ba0a530e0))
-* hint how to fix an invalid half-remote IP and grant internals to the real Editor tests assembly ([1d7eb08](https://github.com/Elympics/Unity-SDK/commit/1d7eb08bb2ad87b4b9ee6885498e0b2ed243fa83))
-* Hold player RPCs that a predicted game start may cover ([f1771bc](https://github.com/Elympics/Unity-SDK/commit/f1771bc0e1996970bf0507fb6409df5d7f6b580d))
-* keep a non-absolute href out of the WebGL query warning ([65293e5](https://github.com/Elympics/Unity-SDK/commit/65293e5721536cfe1a3b7a49309a3cf71cfbf3c7))
-* keep a predicted start that has already run across a reconnect ([3386889](https://github.com/Elympics/Unity-SDK/commit/338688993e8817c1c59684f2a9f9e5cb4bedc301))
-* keep credentials out of SDK logs ([afc4ff7](https://github.com/Elympics/Unity-SDK/commit/afc4ff739eb985e0f9ed3318f391214512db84ba))
-* keep prefabs moved out of Resources registered across a domain reload ([cf397e5](https://github.com/Elympics/Unity-SDK/commit/cf397e5bc4628a4db95d089773d3d24efe403376))
-* keep saved custom endpoint URLs when switching to Custom ([a0320e3](https://github.com/Elympics/Unity-SDK/commit/a0320e318e97662149189a2efaf8fe0d870d7c5e))
-* keep sensitive values out of parameter parsing exceptions ([ce25808](https://github.com/Elympics/Unity-SDK/commit/ce25808ebab13b8075e599433cf36b60cf5091ad))
-* keep the boot scene path in step with its scene asset ([a5c5ccb](https://github.com/Elympics/Unity-SDK/commit/a5c5ccbe55a5b9edefc8f0f6776062e297a0d2ca))
-* keep the Elympics settings title fixed like built-in settings pages ([c1e5dac](https://github.com/Elympics/Unity-SDK/commit/c1e5dacf32aa938c2fea33b980e078bf46f17ed6))
-* keep the half-remote signaling server running after a bad request ([1841da5](https://github.com/Elympics/Unity-SDK/commit/1841da5b8e1aabd865892a5a27745fdf01026628))
-* leave the SDK's own prefab out of the prefab registry ([309208f](https://github.com/Elympics/Unity-SDK/commit/309208fb9ae0ebd74dc6745a81c8b7385934f54a))
-* let the platform URL parameter accept joyflick hosts and list each parameter's trusted domains ([86f47b7](https://github.com/Elympics/Unity-SDK/commit/86f47b734ce238339b622cc9492e9d939858f69c))
-* line up the game list columns in Project Settings > Elympics ([f393fe3](https://github.com/Elympics/Unity-SDK/commit/f393fe3b7f68b5a2d5545669e6846b7b2557e626))
-* listen on the half-remote port from the launch parameters and keep the Editor tests compiling without the pipeline package ([fade722](https://github.com/Elympics/Unity-SDK/commit/fade722680b2486e006e6abcf782b0720c82a332))
-* log only the ICE server URLs in the WebGL client ([c639d7d](https://github.com/Elympics/Unity-SDK/commit/c639d7d5e0940af815eaefc611acbe3c9800e749))
-* name each endpoint's own trusted domains in the URL-query rejection message ([431e3b2](https://github.com/Elympics/Unity-SDK/commit/431e3b2e8a49355461b18062bc1dca58260b8ec5))
-* name environment variables again in the build warning and refresh the config inspector once ([8cb8a7c](https://github.com/Elympics/Unity-SDK/commit/8cb8a7c0f2a72c4fb602743716161c14ffc928ef))
-* ping each region at its own health URL ([748ddeb](https://github.com/Elympics/Unity-SDK/commit/748ddebf9aef22b082c07dd5e8922112130ced7f))
-* point guest login at the JoyFlick platform API ([be9118e](https://github.com/Elympics/Unity-SDK/commit/be9118eb6b534a9f4a971e7cd5f08b61bcba4f5d))
-* point the precompiled-DLL hint at the listed members, which name no assembly ([d837aca](https://github.com/Elympics/Unity-SDK/commit/d837acae887c2d84e242c2f930f12ec9bfeb754e))
-* point the unregistered-prefab error at a rescan when Instantiable is already on ([a55d716](https://github.com/Elympics/Unity-SDK/commit/a55d716ce938098d95368dad7da2933f771c5176))
-* Predict the game start only where the server honours it ([bbecd8a](https://github.com/Elympics/Unity-SDK/commit/bbecd8a75597f49a30486527293866bfc49f2362))
-* queue prefabs moved out of Resources when the registry asset moves in the same batch ([e06e9ef](https://github.com/Elympics/Unity-SDK/commit/e06e9effb03be3fb407769e64763637ddc8ab2f3))
-* read each assembly the build report lists from its own path in the stripping check ([be1aee7](https://github.com/Elympics/Unity-SDK/commit/be1aee7199649771914a3277137a8de34b5a735c))
-* read the start tick of version 0.1.0 recordings ([ce0c817](https://github.com/Elympics/Unity-SDK/commit/ce0c817562d71785e7f55b807a3ebb47f2a0197a))
-* refresh the ElympicsConfig inspector when the endpoint preferences change ([7d3e09d](https://github.com/Elympics/Unity-SDK/commit/7d3e09d61bd9205dd84055a55068251eab8df0df))
-* reject the bare elympics.ai domain as a URL-query endpoint ([2b1d00d](https://github.com/Elympics/Unity-SDK/commit/2b1d00d801cc30c77610730362789408a4fd900f))
-* remove a client instance the server despawned while a later spawn kept failing ([88588ae](https://github.com/Elympics/Unity-SDK/commit/88588aeb1dcec929c7c7103665aa2f8cc9154108))
-* require a dotted-quad IPv4 for the half-remote server IP ([a5fe36c](https://github.com/Elympics/Unity-SDK/commit/a5fe36cc4c486be4ab9283605834c5e0f36f4e8f))
-* rescan the whole project when the prefab registry asset is deleted ([004c5cb](https://github.com/Elympics/Unity-SDK/commit/004c5cbe2711a47fe076601e4ee6c7f3e34e47e1))
-* resend the ready without a tick after a reconnect and resend start messages on a rejoin ([8ee7c83](https://github.com/Elympics/Unity-SDK/commit/8ee7c83e9c0d7d7ac38b0c8303a89c90d1d962c0))
-* restore the batch-mode uploads and StreamingAssets staging that games-build-pipeline uses ([7cd5ef6](https://github.com/Elympics/Unity-SDK/commit/7cd5ef6bfc75dc502e381818cb4029e3a6d8f90b))
-* retry a region's first ping once before dropping it ([918b040](https://github.com/Elympics/Unity-SDK/commit/918b040d25ccdd52724d975da4d310eed8755ee3))
-* rewrite only the exact localhost host in a half-remote signaling URL ([36dfd4d](https://github.com/Elympics/Unity-SDK/commit/36dfd4d7ffc7103f8a36c2d9cf82f24a42bb2f8f))
-* say that single-player runs the stubs in the stripping report, and hint at precompiled DLLs ([b3c69d7](https://github.com/Elympics/Unity-SDK/commit/b3c69d716414acd44fee4c5d8c07053b31c6608f))
-* send the client hello before applying snapshots ([1be2156](https://github.com/Elympics/Unity-SDK/commit/1be21561bdb256e0dfd5fa763f40a8a8fadf3bf3))
-* Send the start delay only to the player who isn't ready ([244d487](https://github.com/Elympics/Unity-SDK/commit/244d487b9be5d01b32f64059b3cfcbc028fc157e))
-* shorten the inspector's add-to-build buttons ([d591ca6](https://github.com/Elympics/Unity-SDK/commit/d591ca64773b862ca0f44caebf15f144255370b1))
-* show a region whose name isn't a host label as down in the game-servers check ([80cf2b5](https://github.com/Elympics/Unity-SDK/commit/80cf2b55e2ec77e6fa7e864fbfc0ff1a11d65b02))
-* size the Elympics settings section headers alike and show the scripting defines without a foldout ([81694cb](https://github.com/Elympics/Unity-SDK/commit/81694cba18a96107c423f181f7d26ba1083d35dc))
-* size the game ID column to the longest ID in Project Settings > Elympics ([ade9488](https://github.com/Elympics/Unity-SDK/commit/ade9488fe04ad24b5b5ef4b1b03592215bc96f52))
-* stop a disposed half-remote WebRTC server client from handling native callbacks ([4c418e5](https://github.com/Elympics/Unity-SDK/commit/4c418e52ca7faea1bfdea8dd5e4e84a2a2d1d2b1))
-* stop a failed client spawn from recreating instances on every snapshot ([e1b77fc](https://github.com/Elympics/Unity-SDK/commit/e1b77fc44c30e91f968f49fdbc95e2d25433b988))
-* stop define rows overlapping in Project Settings > Elympics ([17ee0c9](https://github.com/Elympics/Unity-SDK/commit/17ee0c9397fcfc3fc0015bc7c3d2ebd68d63f8a7))
-* stop handing the bundled NSubstitute.dll to every assembly ([b229d87](https://github.com/Elympics/Unity-SDK/commit/b229d873343f3791c6cd8438f530ca423000a4d7))
-* stop the WebRTC candidate-pair poll when the connection is disposed under it ([1065a13](https://github.com/Elympics/Unity-SDK/commit/1065a138e2c412a14c0d3b7f6051f93d4798414b))
-* TestIceServers compile error, GameServerClientConfig is a struct ([f75a126](https://github.com/Elympics/Unity-SDK/commit/f75a126ed3aaec72d03639a5546489c30eb62ea3))
-* throw a clear error when the regions request fails ([929a00a](https://github.com/Elympics/Unity-SDK/commit/929a00a87dc067fa23bc16e9871c3c8cfac6451d))
-* update a pending prefab registry before entering Play Mode ([7cfed66](https://github.com/Elympics/Unity-SDK/commit/7cfed662c7d156fc9df5b0f229dd06bbf630a0de))
-* wait for the half-remote server to answer before a client joins ([571eb1b](https://github.com/Elympics/Unity-SDK/commit/571eb1bb0ec78acb6905c87d0395abc9f691af1b))
-
-
-* fix!: accept only IPv4 for half-remote and let clients reach a server set to 0.0.0.0 ([dd98f5f](https://github.com/Elympics/Unity-SDK/commit/dd98f5f4188684b7cefa4bfc8522cba4414a7096))
-* fix!: listen for half-remote signaling on the configured IP ([6bf6fe4](https://github.com/Elympics/Unity-SDK/commit/6bf6fe469e787c353e0d3182d5d80b531af406d1))
-* refactor!: remove the batch-mode uploads that games-build-pipeline no longer calls ([8786cc6](https://github.com/Elympics/Unity-SDK/commit/8786cc6234dad620d1601b8d305977fd84dd099b))
-* feat!: make com.unity.pipeline optional again, with 1.0 as the minimum for the CLI commands ([b29ddcc](https://github.com/Elympics/Unity-SDK/commit/b29ddcc52b41a836836992c176df50224749448d))
-* feat!: require com.unity.pipeline 1.0 ([16c37ad](https://github.com/Elympics/Unity-SDK/commit/16c37ad5d0fe976eb6132c2ef8554fc9077e2434))
-* feat!: remove the TCP/UDP transport ([c49b424](https://github.com/Elympics/Unity-SDK/commit/c49b424753af03548c85c7365cbed34761553e7a))
-* feat!: remove the half-remote lag simulation ([f9a56a2](https://github.com/Elympics/Unity-SDK/commit/f9a56a2b198285f3fcb8f26065793bb76f0fcfac))
-* feat!: remove endpoint settings from ElympicsConfig ([a08ed78](https://github.com/Elympics/Unity-SDK/commit/a08ed784718e3a7640b674489438645ab3cce4e9))
-* feat!: remove developer-account features ([abdc52c](https://github.com/Elympics/Unity-SDK/commit/abdc52ced4c8b282fbfcdb0220643c7b882513de))
-* feat!: move game configs to Project Settings and remove the Manage Games window ([e310e0d](https://github.com/Elympics/Unity-SDK/commit/e310e0dbec0af8bb6fbde5ff181d86705ce5a73b))
-* feat!: Send the game start and the start delay in messages, not snapshots ([b4f73a7](https://github.com/Elympics/Unity-SDK/commit/b4f73a7ea301f597ea99c6969cf4398f4bd9ab61))
-* refactor!: Make IMatchClient internal ([f4b32bc](https://github.com/Elympics/Unity-SDK/commit/f4b32bcee7b9386b524c72f16f20ba5853089b63))
-* feat!: Let the last ready player predict the game start ([228c172](https://github.com/Elympics/Unity-SDK/commit/228c172fab21abb2fb8d18035f69e805b9d3adeb))
-
-
 ### Features
 
-* add build-only stripping attributes and launch checks ([9fc1a8e](https://github.com/Elympics/Unity-SDK/commit/9fc1a8ef019508a6df685122b7751653d13842a0))
-* check the endpoints in Preferences, remove games from the list and add missing scenes to Build Settings ([4dd58d9](https://github.com/Elympics/Unity-SDK/commit/4dd58d9c1f50c8870b72d37ea6e76e6cecd94a67))
-* fail player builds that would ship build-only code and list what was stripped ([bf1ec42](https://github.com/Elympics/Unity-SDK/commit/bf1ec4270fa492337793efc9314c6b3cd26405ef))
-* identify spawned prefabs by IDs derived from their asset GUIDs ([2258f55](https://github.com/Elympics/Unity-SDK/commit/2258f55847b8c57a81e8fc1ed8884e0b807bc5a7))
-* let a half-remote client reach the server's signaling at an http(s) URL ([c15af8d](https://github.com/Elympics/Unity-SDK/commit/c15af8dc2792dfa2f69afbcd9204089b40abcf44))
-* let client builds with stripped server code run single-player and half-remote server matches ([798931a](https://github.com/Elympics/Unity-SDK/commit/798931a850498e5ec330d15411772152d1e6f429))
-* let games check whether build-only code was stripped, to call a fallback ([af4c25d](https://github.com/Elympics/Unity-SDK/commit/af4c25dfc854251a7efeb3474f66a249a3b2f6ea))
-* let games-build-pipeline's Elympics.Editor.BuildPipeline assembly call the SDK build internals ([13c5d25](https://github.com/Elympics/Unity-SDK/commit/13c5d255927f0161f494fd39a468e80f7e3634c0))
-* let PlayPad pass per-match ICE servers and document the iceServers field ([41a52a7](https://github.com/Elympics/Unity-SDK/commit/41a52a79c78d2236510bdd602049deef529a1154))
-* move the SDK to the new Elympics clusters with an environment setting ([17fb659](https://github.com/Elympics/Unity-SDK/commit/17fb6599d58ce799f421d9668c039477933af2ba))
-* rename the Tools menu item to Elympics Settings and point documentation URLs at docs.elympics.ai ([2cee905](https://github.com/Elympics/Unity-SDK/commit/2cee905bb712489baff1aff15c781d04f0a7b94f))
-* resolve endpoints from launch parameters and an Editor preference ([a53be2d](https://github.com/Elympics/Unity-SDK/commit/a53be2db738287e431e2aa931d1126bcb8a2a588))
-* return an empty sequence from stubbed iterator methods instead of null ([797aa9d](https://github.com/Elympics/Unity-SDK/commit/797aa9d2c022590ad2835358dde2a676c37b745c))
-* send the join token to the game server when launch data has one ([363a39e](https://github.com/Elympics/Unity-SDK/commit/363a39e9c14734924e9205eeea260ee695229906))
-* spawn prefabs by reference through a networked prefab registry ([8f9f3d4](https://github.com/Elympics/Unity-SDK/commit/8f9f3d49dc0325eafa79a1dde66d721ade8622da))
-* strip build-only code from player builds ([fb8ef45](https://github.com/Elympics/Unity-SDK/commit/fb8ef45a3939fe625594b7423c674d6db9c14b78))
-* Tell clients when the server moves their predicted game start ([a1adba8](https://github.com/Elympics/Unity-SDK/commit/a1adba85add35edab8ba1ca3db25ac52b355199b))
-* use per-match ICE servers from the join data when present ([5f207d4](https://github.com/Elympics/Unity-SDK/commit/5f207d4a44c7eb07b0aa2df42178685dd13d84e8))
+* Let the last ready player predict the game start, and send the game start and the start delay in messages, not snapshots ([228c172](https://github.com/Elympics/Unity-SDK/commit/228c172fab21abb2fb8d18035f69e805b9d3adeb), [b4f73a7](https://github.com/Elympics/Unity-SDK/commit/b4f73a7ea301f597ea99c6969cf4398f4bd9ab61), [a1adba8](https://github.com/Elympics/Unity-SDK/commit/a1adba85add35edab8ba1ca3db25ac52b355199b))
+* Spawn prefabs by reference through a networked prefab registry, with prefab IDs derived from their asset GUIDs ([8f9f3d4](https://github.com/Elympics/Unity-SDK/commit/8f9f3d49dc0325eafa79a1dde66d721ade8622da), [2258f55](https://github.com/Elympics/Unity-SDK/commit/2258f55847b8c57a81e8fc1ed8884e0b807bc5a7))
+* Strip build-only code from player builds, and fail player builds that would ship it ([9fc1a8e](https://github.com/Elympics/Unity-SDK/commit/9fc1a8ef019508a6df685122b7751653d13842a0), [fb8ef45](https://github.com/Elympics/Unity-SDK/commit/fb8ef45a3939fe625594b7423c674d6db9c14b78), [bf1ec42](https://github.com/Elympics/Unity-SDK/commit/bf1ec4270fa492337793efc9314c6b3cd26405ef))
+* Let client builds with stripped server code run single-player and half-remote server matches ([798931a](https://github.com/Elympics/Unity-SDK/commit/798931a850498e5ec330d15411772152d1e6f429))
+* Let games check whether build-only code was stripped, to call a fallback ([af4c25d](https://github.com/Elympics/Unity-SDK/commit/af4c25dfc854251a7efeb3474f66a249a3b2f6ea))
+* Move the SDK to the new Elympics clusters with an environment setting ([17fb659](https://github.com/Elympics/Unity-SDK/commit/17fb6599d58ce799f421d9668c039477933af2ba))
+* Resolve endpoints from launch parameters and an Editor preference ([a53be2d](https://github.com/Elympics/Unity-SDK/commit/a53be2db738287e431e2aa931d1126bcb8a2a588))
+* Move game configs to Project Settings and remove the Manage Games window ([e310e0d](https://github.com/Elympics/Unity-SDK/commit/e310e0dbec0af8bb6fbde5ff181d86705ce5a73b))
+* Check the endpoints in Preferences, remove games from the list and add missing scenes to Build Settings ([4dd58d9](https://github.com/Elympics/Unity-SDK/commit/4dd58d9c1f50c8870b72d37ea6e76e6cecd94a67))
+* Rename the Tools menu item to Elympics Settings and point documentation URLs at docs.elympics.ai ([2cee905](https://github.com/Elympics/Unity-SDK/commit/2cee905bb712489baff1aff15c781d04f0a7b94f))
+* Send the join token to the game server when launch data has one ([363a39e](https://github.com/Elympics/Unity-SDK/commit/363a39e9c14734924e9205eeea260ee695229906))
+* Use per-match ICE servers from the join data when present, and let PlayPad pass them ([5f207d4](https://github.com/Elympics/Unity-SDK/commit/5f207d4a44c7eb07b0aa2df42178685dd13d84e8), [41a52a7](https://github.com/Elympics/Unity-SDK/commit/41a52a79c78d2236510bdd602049deef529a1154))
+* Let a half-remote client reach the server's signaling at an http(s) URL ([c15af8d](https://github.com/Elympics/Unity-SDK/commit/c15af8dc2792dfa2f69afbcd9204089b40abcf44))
+* Let games-build-pipeline's Elympics.Editor.BuildPipeline assembly call the SDK build internals ([13c5d25](https://github.com/Elympics/Unity-SDK/commit/13c5d255927f0161f494fd39a468e80f7e3634c0))
+* Make com.unity.pipeline optional, with 1.0 as the minimum for the CLI commands ([b29ddcc](https://github.com/Elympics/Unity-SDK/commit/b29ddcc52b41a836836992c176df50224749448d))
+* Remove developer-account features ([abdc52c](https://github.com/Elympics/Unity-SDK/commit/abdc52ced4c8b282fbfcdb0220643c7b882513de))
+* Remove endpoint settings from ElympicsConfig ([a08ed78](https://github.com/Elympics/Unity-SDK/commit/a08ed784718e3a7640b674489438645ab3cce4e9))
+* Remove the TCP/UDP transport ([c49b424](https://github.com/Elympics/Unity-SDK/commit/c49b424753af03548c85c7365cbed34761553e7a))
+* Remove the half-remote lag simulation ([f9a56a2](https://github.com/Elympics/Unity-SDK/commit/f9a56a2b198285f3fcb8f26065793bb76f0fcfac))
+
+
+### Bug Fixes 🪲
+
+* Keep credentials out of SDK logs ([afc4ff7](https://github.com/Elympics/Unity-SDK/commit/afc4ff739eb985e0f9ed3318f391214512db84ba))
+* Keep sensitive values out of parameter parsing exceptions ([ce25808](https://github.com/Elympics/Unity-SDK/commit/ce25808ebab13b8075e599433cf36b60cf5091ad))
+* Handle an empty string response body in ElympicsUnityWebClient ([d37ba1a](https://github.com/Elympics/Unity-SDK/commit/d37ba1a3c50d2c15e00b304e56485c5ba0a530e0))
+* Stop handing the bundled NSubstitute.dll to every assembly ([b229d87](https://github.com/Elympics/Unity-SDK/commit/b229d873343f3791c6cd8438f530ca423000a4d7))
+* Stop the WebRTC candidate-pair poll when the connection is disposed under it ([1065a13](https://github.com/Elympics/Unity-SDK/commit/1065a138e2c412a14c0d3b7f6051f93d4798414b))
+* Stop a failed client spawn from recreating instances on every snapshot ([e1b77fc](https://github.com/Elympics/Unity-SDK/commit/e1b77fc44c30e91f968f49fdbc95e2d25433b988))
+* Remove a client instance the server despawned while a later spawn kept failing ([88588ae](https://github.com/Elympics/Unity-SDK/commit/88588aeb1dcec929c7c7103665aa2f8cc9154108))
+* Retry a region's first ping once before dropping it ([918b040](https://github.com/Elympics/Unity-SDK/commit/918b040d25ccdd52724d975da4d310eed8755ee3))
+* Keep the boot scene path in step with its scene asset ([a5c5ccb](https://github.com/Elympics/Unity-SDK/commit/a5c5ccbe55a5b9edefc8f0f6776062e297a0d2ca))
+* Lay out Project Settings > Elympics like built-in settings pages: no overlapping define rows, a fixed title, aligned define toggles, alike section headers and the scripting defines without a foldout ([17ee0c9](https://github.com/Elympics/Unity-SDK/commit/17ee0c9397fcfc3fc0015bc7c3d2ebd68d63f8a7), [c1e5dac](https://github.com/Elympics/Unity-SDK/commit/c1e5dacf32aa938c2fea33b980e078bf46f17ed6), [1f756a2](https://github.com/Elympics/Unity-SDK/commit/1f756a237ba3d6163937804d1d23b46052762083), [81694cb](https://github.com/Elympics/Unity-SDK/commit/81694cba18a96107c423f181f7d26ba1083d35dc))
+* Listen for half-remote signaling on the configured IP ([6bf6fe4](https://github.com/Elympics/Unity-SDK/commit/6bf6fe469e787c353e0d3182d5d80b531af406d1))
+* Accept only IPv4 for half-remote and let clients reach a server set to 0.0.0.0 ([dd98f5f](https://github.com/Elympics/Unity-SDK/commit/dd98f5f4188684b7cefa4bfc8522cba4414a7096))
+* Listen on the half-remote port from the launch parameters ([fade722](https://github.com/Elympics/Unity-SDK/commit/fade722680b2486e006e6abcf782b0720c82a332))
+* Wait for the half-remote server to answer before a client joins ([571eb1b](https://github.com/Elympics/Unity-SDK/commit/571eb1bb0ec78acb6905c87d0395abc9f691af1b))
+* Keep the half-remote signaling server running after a bad request, and answer a failed request with 500 instead of an empty 200 ([1841da5](https://github.com/Elympics/Unity-SDK/commit/1841da5b8e1aabd865892a5a27745fdf01026628), [9baefda](https://github.com/Elympics/Unity-SDK/commit/9baefda7b4dd0c7cedc107aa64d6e92be6c21058), [b825e8d](https://github.com/Elympics/Unity-SDK/commit/b825e8dcfc62ff89e6a08b59ebf674c698c6d6d5))
+* Don't log a half-remote signaling request that fails because the server is stopping ([c8f7254](https://github.com/Elympics/Unity-SDK/commit/c8f7254eb1a228d93c3ae44f1037d2db651ca7c2))
+* Stop a disposed half-remote WebRTC server client from handling native callbacks ([4c418e5](https://github.com/Elympics/Unity-SDK/commit/4c418e52ca7faea1bfdea8dd5e4e84a2a2d1d2b1))
+* Fail a half-remote client at once with a fix when Unity refuses plain HTTP to its server ([9ea2609](https://github.com/Elympics/Unity-SDK/commit/9ea26091a072c5de571f3990e59e20cb0ca530ab))
+
+
+### Code Refactoring
+
+* Make IMatchClient internal ([f4b32bc](https://github.com/Elympics/Unity-SDK/commit/f4b32bcee7b9386b524c72f16f20ba5853089b63))
+* Remove the batch-mode uploads that games-build-pipeline no longer calls ([8786cc6](https://github.com/Elympics/Unity-SDK/commit/8786cc6234dad620d1601b8d305977fd84dd099b))
 
 
 ### BREAKING CHANGES :warning:
 
-* spawning by reference through the prefab registry changes
-the wire format and several APIs, so server and client builds must use
-this SDK version together.
-- DynamicElympicsBehaviourInstanceData [Key(2)] is an int prefab ID
-  (PrefabId) instead of the Resources path (InstanceType), and its
-  constructor changed.
-- IMatchClient has new members: ServerHelloReceived and SendClientHello.
-- ElympicsBehaviour.PrefabName holds the prefab's name, not its path.
-- A prefab in Resources without an ElympicsBehaviour can no longer be
-  spawned with the obsolete path overloads: add one to its root.
-- Every registered prefab, Resources prefabs included, is loaded when a
-  match starts instead of on its first spawn.
-- Snapshot-analysis files use format 0.2.0. Files in 0.1.0 can't be loaded.
-* ServerHostname and the config's Server IP must be IPv4 addresses; IPv6 ones are rejected.
-* the half-remote server listens on ServerHostname / ELYMPICS_HALF_REMOTE_IP, which defaults to 127.0.0.1 (this machine only). Set 0.0.0.0 or the machine's LAN address for clients on other machines.
-* ElympicsWebIntegration (BuildAndUploadServerInBatchmode, UploadClientBuildInBatchmode, UploadStreamingAssetsInBatchmode) is removed, and WebGLUploader is internal. games-build-pipeline 2.x's BuildCommand.cs calls them and no longer compiles: use the games-build-pipeline release with the trimmed BuildCommand.cs.
-* the SDK no longer installs com.unity.pipeline. Games that use the Elympics CLI commands or other unity command tooling must add "com.unity.pipeline": "1.0.0" (or newer) to their Packages/manifest.json; without it, updating the SDK uninstalls pipeline and the commands disappear. Pipeline 1.0 needs this SDK release or newer.
-* com.unity.pipeline 1.0.0 is the minimum.
-* the TCP/UDP transport is removed. ElympicsGameConfig drops UseWeb and the half-remote TCP port, ELYMPICS_USE_WEBRTC and ELYMPICS_USE_TCP_UDP are no longer read, and the launch protocol drops transport (online and half-remote client) and protocols/tcpUdpPort (half-remote server). OnlineLaunchData, HalfRemoteClientLaunchData, HalfRemoteServerLaunchData and ElympicsLaunchPlatform lose their TCP/UDP members and constructor parameters.
-* ElympicsCloudPing.ChooseClosestRegion and GetLatencyDataForRegions(IList<string>) now fetch the current game's regions and rank only those with a ping URL by the minimum game-server health latency, skipping unknown names instead of throwing; pass names from ElympicsRegions.GetAvailableRegions().
-* the half-remote lag simulation is removed; simulate network conditions with clumsy (Windows), tc netem (Linux) or Network Link Conditioner (macOS); see Documentation~/MatchLauncher.md.
-* ElympicsConfig no longer holds endpoints (environment, custom*Endpoint, Environment, GetV2Endpoint); endpoints come from Preferences > Elympics in the Editor and ELYMPICS_* parameters in builds, and ELYMPICS_AUTH and ELYMPICS_CLIENT_SECRET are gone.
-* the whole ElympicsWebIntegration class is removed, including
-BuildAndUploadGame, BuildAndUploadServerInBatchmode,
-BuildAndUploadServerInBatchmodeWithBuildReport, UploadClientBuildInBatchmode,
-UploadStreamingAssetsInBatchmode and the *UsingCurrentLogin* variants. The
-ElympicsConfig login statics and the elympics_* game, queue, fleet, version and
-upload CLI commands are removed. The "Build and Upload Server" and "Trust
-Custom API Host on This Machine" menu items and the
-ELYMPICS_DISABLE_USAGE_STATISTICS define are gone. The SDK can no longer upload
-anything; to build a server use the elympics_build_server CLI command or
-Tools > Elympics > Build Linux Server.
-* the "Manage games in Elympics" window is removed, together with
-IManageGameSection and ManageGamesWindowSections. Edit game configs in Project Settings >
-Elympics (the Tools > Elympics menu item opens it) and set endpoints in Preferences >
-Elympics. The window's developer login and game upload are removed because developer
-accounts no longer exist.
-* ElympicsSnapshot no longer has GameStartTick,
-LastReadyStartDelayTicks and LastNotReadyPlayer, and loses the constructor that
-took the start tick. IMatchClient is internal. Snapshot recordings in format
-0.1.0 can't be loaded.
+* The game start and the start delay travel in messages instead of snapshots. ElympicsSnapshot no longer has GameStartTick and loses the constructor that took the start tick. gameStartDelaySeconds is replaced by startDelayAfterReadySeconds (default 0); a value other than the old default (1 s) is carried over. The public ElympicsGameConfig.GameStartDelaySeconds is removed.
+* Spawning by reference through the prefab registry changes the wire format and several APIs, so server and client builds must use this SDK version together.
+  - DynamicElympicsBehaviourInstanceData [Key(2)] is an int prefab ID (PrefabId) instead of the Resources path (InstanceType), and its constructor changed.
+  - ElympicsBehaviour.PrefabName holds the prefab's name, not its path.
+  - A prefab in Resources without an ElympicsBehaviour can no longer be spawned with the obsolete path overloads: add one to its root.
+  - Every registered prefab, Resources prefabs included, is loaded when a match starts instead of on its first spawn.
+  - Snapshot-analysis files use format 0.2.0. Files in 0.1.0 can't be loaded.
 * IMatchClient is internal.
-* gameStartDelaySeconds is replaced by
-startDelayAfterReadySeconds (default 0). A value other than the old
-default (1 s) is carried over. The public
-ElympicsGameConfig.GameStartDelaySeconds is removed.
-IMatchClient.SendReady() becomes SendReady(long? tick). Older clients
-and servers still work together, without the predicted start.
+* ElympicsConfig no longer holds endpoints (environment, custom*Endpoint, Environment, GetV2Endpoint). Endpoints come from Preferences > Elympics in the Editor and ELYMPICS_* parameters in builds, and ELYMPICS_AUTH, ELYMPICS_REPLAY and ELYMPICS_CLIENT_SECRET are gone.
+* ElympicsCloudPing.ChooseClosestRegion and GetLatencyDataForRegions(IList<string>) now fetch the current game's regions and rank only those with a ping URL by the minimum game-server health latency, skipping unknown names instead of throwing; pass names from ElympicsRegions.GetAvailableRegions().
+* The "Manage games in Elympics" window is removed, together with IManageGameSection and ManageGamesWindowSections. Edit game configs in Project Settings > Elympics (the Tools > Elympics menu item opens it) and set endpoints in Preferences > Elympics. The window's developer login and game upload are removed because developer accounts no longer exist.
+* The whole ElympicsWebIntegration class is removed, including BuildAndUploadGame, BuildAndUploadServerInBatchmode, BuildAndUploadServerInBatchmodeWithBuildReport, UploadClientBuildInBatchmode, UploadStreamingAssetsInBatchmode and the *UsingCurrentLogin* variants, and WebGLUploader is internal. The ElympicsConfig login statics and the elympics_* game, queue, fleet, version and upload CLI commands are removed. The "Build and Upload Server" and "Trust Custom API Host on This Machine" menu items and the ELYMPICS_DISABLE_USAGE_STATISTICS define are gone. The SDK can no longer upload anything; to build a server use the elympics_build_server CLI command or Tools > Elympics > Build Linux Server. games-build-pipeline 2.x's BuildCommand.cs no longer compiles: use games-build-pipeline 3.0.0 or newer.
+* The TCP/UDP transport is removed. ElympicsGameConfig drops UseWeb and the half-remote TCP port, ELYMPICS_USE_WEBRTC and ELYMPICS_USE_TCP_UDP are no longer read, and the launch protocol drops transport (online and half-remote client) and protocols/tcpUdpPort (half-remote server). OnlineLaunchData, HalfRemoteClientLaunchData, HalfRemoteServerLaunchData and ElympicsLaunchPlatform lose their TCP/UDP members and constructor parameters.
+* The half-remote lag simulation is removed; simulate network conditions with clumsy (Windows), tc netem (Linux) or Network Link Conditioner (macOS); see Documentation~/MatchLauncher.md.
+* The half-remote server listens on ServerHostname / ELYMPICS_HALF_REMOTE_IP, which defaults to 127.0.0.1 (this machine only). Set 0.0.0.0 or the machine's LAN address for clients on other machines. ServerHostname and the config's Server IP must be IPv4 addresses; IPv6 ones are rejected.
+* The SDK no longer installs com.unity.pipeline. Games that use the Elympics CLI commands or other unity command tooling must add "com.unity.pipeline": "1.0.0" (or newer) to their Packages/manifest.json; without it, updating the SDK uninstalls pipeline and the commands disappear. Pipeline 1.0 needs this SDK release or newer.
 
 
 

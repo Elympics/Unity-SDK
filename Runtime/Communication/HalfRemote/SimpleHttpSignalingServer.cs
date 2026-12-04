@@ -132,15 +132,25 @@ namespace Plugins.Elympics.Runtime.Communication.HalfRemote
 
                 response.Close();
             }
-            catch (IOException e)
-            {
-                ElympicsLogger.LogException(e);
-                response?.Abort();
-            }
             // One bad request, such as a body that isn't an offer, mustn't stop the server.
-            catch (Exception e) when (response != null && !ct.IsCancellationRequested && _listener.IsListening)
+            catch (Exception e) when ((response != null || e is IOException) && !ct.IsCancellationRequested && _listener.IsListening)
             {
                 ElympicsLogger.LogException(e);
+                if (response != null)
+                    FailResponse(response);
+            }
+        }
+
+        // Mono's Abort() sends the default 200 when no headers went out yet.
+        private static void FailResponse(HttpListenerResponse response)
+        {
+            try
+            {
+                response.StatusCode = (int)HttpStatusCode.InternalServerError;
+                response.Close();
+            }
+            catch (Exception)
+            {
                 response.Abort();
             }
         }

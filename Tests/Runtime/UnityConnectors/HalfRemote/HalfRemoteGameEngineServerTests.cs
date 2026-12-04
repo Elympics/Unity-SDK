@@ -333,6 +333,7 @@ namespace Elympics.Tests.UnityConnectors.HalfRemote
             {
                 var operation = request.SendWebRequest();
                 await UniTask.WaitUntil(() => operation.isDone);
+                Assert.AreNotEqual(UnityWebRequest.Result.Success, request.result);
             }
 
             player.Client = await player.ConnectAnotherClientAsync();

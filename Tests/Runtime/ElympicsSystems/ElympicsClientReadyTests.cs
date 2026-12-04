@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using System.Threading;
 using Elympics.Communication.Models.Public;
 using Elympics.Cysharp.Threading.Tasks;
@@ -262,6 +263,31 @@ namespace Elympics.Tests
         }
 
         [Test]
+        public void ClientHelloIsSentOnceWithTheRegistryHash()
+        {
+            _client.SendClientHelloIfPending();
+            _client.SendClientHelloIfPending();
+
+            Assert.That(_matchClient.SentClientHellos, Is.EqualTo(new[] { _client.PrefabRegistry.Hash.ToString() }));
+        }
+
+        [Test]
+        public void MatchingServerHelloLogsNothing()
+        {
+            _matchClient.ReceiveServerHello(_client.PrefabRegistry.Hash.ToString());
+
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [Test]
+        public void MismatchedServerHelloLogsAnError()
+        {
+            _matchClient.ReceiveServerHello(new Hash128(5, 6, 7, 8).ToString());
+
+            LogAssert.Expect(LogType.Error, new Regex("server's prefab registry .* differs from this client's.*Fix:"));
+        }
+
+        [Test]
         public void GameStartUtcIsServerOnly() => _ = Assert.Throws<SupportedOnlyByServerException>(() => _ = _client.GameStartUtc);
 
         [Test]
@@ -313,6 +339,14 @@ namespace Elympics.Tests
             public event Action<ElympicsGameStartMessage> GameStartReceived;
             public event Action<ElympicsStartDelayMessage> StartDelayReceived;
 #pragma warning restore CS0067
+            public event Action<ElympicsServerHelloMessage> ServerHelloReceived;
+
+            public List<string> SentClientHellos { get; } = new();
+
+            public void SendClientHello(string prefabRegistryHash) => SentClientHellos.Add(prefabRegistryHash);
+
+            public void ReceiveServerHello(string prefabRegistryHash) =>
+                ServerHelloReceived?.Invoke(new ElympicsServerHelloMessage { PrefabRegistryHash = prefabRegistryHash });
 
             public void RaiseGameStart(ElympicsGameStartMessage message) => GameStartReceived?.Invoke(message);
             public void RaiseStartDelay(ElympicsStartDelayMessage message) => StartDelayReceived?.Invoke(message);

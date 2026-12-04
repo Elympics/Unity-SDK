@@ -15,6 +15,7 @@ namespace Elympics
         public event Action<TimeSynchronizationData> Synchronized;
         public event Action<ElympicsSnapshot> SnapshotReceived;
         public event Action<ElympicsRpcMessageList> RpcMessageListReceived;
+        public event Action<ElympicsServerHelloMessage> ServerHelloReceived;
         public event Action<ElympicsGameStartMessage> GameStartReceived;
         public event Action<ElympicsStartDelayMessage> StartDelayReceived;
         public event Action<Guid> MatchEnded;
@@ -115,6 +116,9 @@ namespace Elympics
         public void SendReady(long? tick) =>
             SendRawDataToServer(MessagePackSerializer.Serialize<IToServer>(new ElympicsReadyMessage { Tick = tick }), true);
 
+        public void SendClientHello(string prefabRegistryHash) =>
+            SendRawDataToServer(MessagePackSerializer.Serialize<IToServer>(new ElympicsClientHelloMessage { PrefabRegistryHash = prefabRegistryHash }), true);
+
         public void SendRawDataToServer(byte[] rawData, bool reliable)
         {
             if (reliable)
@@ -150,6 +154,9 @@ namespace Elympics
                 }
                 case ElympicsRpcMessageList rpcMessageList:
                     RpcMessageListReceived?.Invoke(rpcMessageList);
+                    break;
+                case ElympicsServerHelloMessage serverHello:
+                    ServerHelloReceived?.Invoke(serverHello);
                     break;
                 case ElympicsGameStartMessage gameStart:
                     GameStartReceived?.Invoke(gameStart);

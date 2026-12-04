@@ -66,6 +66,7 @@ namespace Elympics
         internal HashSet<ElympicsPlayer> HumanPlayers { get; } = new();
         internal HashSet<ElympicsPlayer> ReadyPlayers { get; } = new();
         internal HashSet<ElympicsPlayer> ConnectedHumans { get; } = new();
+        private readonly HashSet<ElympicsPlayer> _playersGreeted = new();
 
         internal void InitializeInternal(
             ElympicsGameConfig elympicsGameConfig,
@@ -97,6 +98,7 @@ namespace Elympics
             _gameEngineAdapter.PlayerConnected += OnPlayerConnected;
             _gameEngineAdapter.PlayerDisconnected += OnPlayerDisconnected;
             _gameEngineAdapter.PlayerReadyReceived += OnPlayerReadyReceived;
+            _gameEngineAdapter.ClientHelloReceived += OnClientHelloReceived;
             _gameEngineAdapter.ReceivedInitialMatchPlayerDatas += args => Enqueue(() =>
             {
                 _playerData = args.Data;
@@ -341,8 +343,34 @@ namespace Elympics
                 : $"Player {player} is ready (no tick: its client doesn't predict the game start, hadn't received the start delay yet, or resent it after a reconnect).");
         }
 
+        /// <remarks>Answered once per connection, so a client can't flood the log or the channel.</remarks>
+        private void OnClientHelloReceived(ElympicsPlayer player, ElympicsClientHelloMessage clientHello) => Enqueue(() =>
+        {
+            if (!_playersGreeted.Add(player))
+                return;
+            var serverHash = PrefabRegistry.Hash.ToString();
+            var clientHash = clientHello.PrefabRegistryHash;
+            if (clientHash != serverHash)
+                _logger.LogError($"The prefab registry of player {player} ({(IsHash128String(clientHash) ? $"hash {clientHash}" : "an invalid hash")}) "
+                    + $"differs from the server's (hash {serverHash}), so spawning a prefab that player doesn't know throws an \"unknown prefab ID\" exception "
+                    + $"on their client. {PrefabRegistryLookup.RebuildFix}");
+            _gameEngineAdapter!.SendServerHelloToPlayer(new ElympicsServerHelloMessage { PrefabRegistryHash = serverHash }, player);
+        });
+
+        private static bool IsHash128String(string? value)
+        {
+            if (value is not { Length: 32 })
+                return false;
+            foreach (var character in value)
+                if (!Uri.IsHexDigit(character))
+                    return false;
+            return true;
+        }
+
         private void OnPlayerConnected(ElympicsPlayer player) => Enqueue(() =>
         {
+            // A rejoin from another client (e.g. a refreshed browser tab) can arrive without a disconnect.
+            _ = _playersGreeted.Remove(player);
             ElympicsBehavioursManager.OnPlayerConnected(player);
             if (!HumanPlayers.Contains(player))
                 return;
@@ -357,6 +385,7 @@ namespace Elympics
         {
             ElympicsBehavioursManager.OnPlayerDisconnected(player);
             _ = ConnectedHumans.Remove(player);
+            _ = _playersGreeted.Remove(player);
             _ = _gameStartSentTo.Remove(player);
             _ = _startDelaySentTo.Remove(player);
         });
@@ -486,6 +515,7 @@ namespace Elympics
             _gameEngineAdapter.PlayerConnected -= OnPlayerConnected;
             _gameEngineAdapter.PlayerDisconnected -= OnPlayerDisconnected;
             _gameEngineAdapter.PlayerReadyReceived -= OnPlayerReadyReceived;
+            _gameEngineAdapter.ClientHelloReceived -= OnClientHelloReceived;
             _gameEngineAdapter.RpcMessageListReceived -= QueueRpcMessagesToInvoke;
         }
     }

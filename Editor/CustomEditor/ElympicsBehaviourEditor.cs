@@ -31,6 +31,7 @@ namespace Elympics
 
         private SerializedProperty _replicationPriority;
         private SerializedProperty _netUpdateIntervalInTicks;
+        private SerializedProperty _instantiable;
 
         private StringBuilder _stringBuilder;
 
@@ -57,7 +58,26 @@ namespace Elympics
             _visibleToPlayers = serializedObject.FindProperty(nameof(_behaviour.visibleFor));
             _replicationPriority = serializedObject.FindProperty(nameof(_behaviour.replicationPriority));
             _netUpdateIntervalInTicks = serializedObject.FindProperty(nameof(_behaviour.netUpdateIntervalInTicks));
+            _instantiable = serializedObject.FindProperty(nameof(_behaviour.instantiable));
             _stringBuilder = new StringBuilder();
+        }
+
+        private void DrawInstantiable()
+        {
+            if (serializedObject.isEditingMultipleObjects || !PrefabRegistryCollector.TryGetPrefabRootAssetPath(_behaviour, out var prefabPath))
+                return;
+
+            var label = new GUIContent("Instantiable", "Lets ElympicsInstantiate spawn this prefab. Includes the prefab in every build and loads it at match start.");
+            if (PrefabRegistryCollector.IsInPlayerResources(prefabPath))
+            {
+                EditorGUI.BeginDisabledGroup(true);
+                _ = EditorGUILayout.Toggle(label, true);
+                EditorGUI.EndDisabledGroup();
+                EditorGUILayout.LabelField("Registered because it is in Resources.", summaryLabelStyle);
+            }
+            else
+                _ = EditorGUILayout.PropertyField(_instantiable, label);
+            EditorGUILayout.Space();
         }
 
         public override void OnInspectorGUI()
@@ -73,6 +93,7 @@ namespace Elympics
             }
 
             DrawNetworkId();
+            DrawInstantiable();
             DrawPredictability();
             DrawVisibility();
             DrawReplicationPriority();

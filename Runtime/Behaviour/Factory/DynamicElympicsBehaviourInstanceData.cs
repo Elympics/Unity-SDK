@@ -12,21 +12,22 @@ namespace Elympics
         /// Stored by reference — callers must not mutate the array after construction.
         /// </summary>
         [Key(1)] public readonly int[] NetworkIds;
-        [Key(2)] public readonly string InstanceType;
+        /// <summary>ID of the instantiated prefab, from <see cref="ElympicsPrefabRegistry.ComputeId"/>.</summary>
+        [Key(2)] public readonly int PrefabId;
 
         [SerializationConstructor]
-        public DynamicElympicsBehaviourInstanceData(int id, int[] networkIds, string instanceType)
+        public DynamicElympicsBehaviourInstanceData(int id, int[] networkIds, int prefabId)
         {
             ID = id;
             NetworkIds = networkIds ?? throw new ArgumentNullException(nameof(networkIds));
-            InstanceType = instanceType;
+            PrefabId = prefabId;
         }
 
         public override bool Equals(object obj) => obj is DynamicElympicsBehaviourInstanceData data && Equals(data);
 
         public bool Equals(DynamicElympicsBehaviourInstanceData other)
         {
-            if (ID != other.ID || InstanceType != other.InstanceType)
+            if (ID != other.ID || PrefabId != other.PrefabId)
                 return false;
             if (NetworkIds == other.NetworkIds)
                 return true;
@@ -40,13 +41,13 @@ namespace Elympics
 
         public override int GetHashCode()
         {
-            var hash = HashCode.Combine(ID, InstanceType);
+            var hash = HashCode.Combine(ID, PrefabId);
             for (var i = 0; i < NetworkIds.Length; i++)
                 hash = HashCode.Combine(hash, NetworkIds[i]);
             return hash;
         }
 
-        public override string ToString() => $"({nameof(ID)}: {ID}, {nameof(NetworkIds)}: [{string.Join(", ", NetworkIds)}], {nameof(InstanceType)}: {InstanceType})";
+        public override string ToString() => $"({nameof(ID)}: {ID}, {nameof(NetworkIds)}: [{string.Join(", ", NetworkIds)}], {nameof(PrefabId)}: {PrefabId})";
 
         public static bool operator ==(DynamicElympicsBehaviourInstanceData left, DynamicElympicsBehaviourInstanceData right) => left.Equals(right);
         public static bool operator !=(DynamicElympicsBehaviourInstanceData left, DynamicElympicsBehaviourInstanceData right) => !(left == right);

@@ -459,18 +459,18 @@ namespace Elympics.Tests
         [Test]
         public void DynamicElympicsBehaviourInstanceData_Equality_SameNetworkIds_AreEqual()
         {
-            var a = new DynamicElympicsBehaviourInstanceData(1, new[] { 100, 200 }, "prefab/path");
-            var b = new DynamicElympicsBehaviourInstanceData(1, new[] { 100, 200 }, "prefab/path");
+            var a = new DynamicElympicsBehaviourInstanceData(1, new[] { 100, 200 }, 3);
+            var b = new DynamicElympicsBehaviourInstanceData(1, new[] { 100, 200 }, 3);
 
-            Assert.That(a.Equals(b), Is.True, "Instances with same ID, NetworkIds, and InstanceType must be equal");
+            Assert.That(a.Equals(b), Is.True, "Instances with same ID, NetworkIds, and PrefabId must be equal");
             Assert.That(a == b, Is.True, "== operator must return true for equal instances");
         }
 
         [Test]
         public void DynamicElympicsBehaviourInstanceData_Equality_DifferentNetworkIds_AreNotEqual()
         {
-            var a = new DynamicElympicsBehaviourInstanceData(1, new[] { 100, 200 }, "prefab/path");
-            var b = new DynamicElympicsBehaviourInstanceData(1, new[] { 100, 999 }, "prefab/path");
+            var a = new DynamicElympicsBehaviourInstanceData(1, new[] { 100, 200 }, 3);
+            var b = new DynamicElympicsBehaviourInstanceData(1, new[] { 100, 999 }, 3);
 
             Assert.That(a.Equals(b), Is.False, "Instances with different NetworkIds must not be equal");
             Assert.That(a != b, Is.True, "!= operator must return true for non-equal instances");
@@ -479,8 +479,8 @@ namespace Elympics.Tests
         [Test]
         public void DynamicElympicsBehaviourInstanceData_Equality_DifferentLengths_AreNotEqual()
         {
-            var a = new DynamicElympicsBehaviourInstanceData(1, new[] { 100 }, "prefab/path");
-            var b = new DynamicElympicsBehaviourInstanceData(1, new[] { 100, 200 }, "prefab/path");
+            var a = new DynamicElympicsBehaviourInstanceData(1, new[] { 100 }, 3);
+            var b = new DynamicElympicsBehaviourInstanceData(1, new[] { 100, 200 }, 3);
 
             Assert.That(a.Equals(b), Is.False, "Instances with different NetworkIds lengths must not be equal");
         }
@@ -488,8 +488,8 @@ namespace Elympics.Tests
         [Test]
         public void DynamicElympicsBehaviourInstanceData_GetHashCode_EqualInstances_SameHash()
         {
-            var a = new DynamicElympicsBehaviourInstanceData(1, new[] { 100, 200 }, "prefab/path");
-            var b = new DynamicElympicsBehaviourInstanceData(1, new[] { 100, 200 }, "prefab/path");
+            var a = new DynamicElympicsBehaviourInstanceData(1, new[] { 100, 200 }, 3);
+            var b = new DynamicElympicsBehaviourInstanceData(1, new[] { 100, 200 }, 3);
 
             Assert.That(a.GetHashCode(),
                 Is.EqualTo(b.GetHashCode()),
@@ -500,7 +500,7 @@ namespace Elympics.Tests
         public void DynamicElympicsBehaviourInstanceData_NullNetworkIds_ThrowsArgumentNullException()
         {
             _ = Assert.Throws<ArgumentNullException>(() =>
-                    _ = new DynamicElympicsBehaviourInstanceData(1, null, "prefab/path"),
+                    _ = new DynamicElympicsBehaviourInstanceData(1, null, 3),
                 "Passing null for NetworkIds must throw ArgumentNullException");
         }
 
@@ -508,11 +508,11 @@ namespace Elympics.Tests
         public void DynamicElympicsBehaviourInstanceData_NetworkIds_AreStoredCorrectly()
         {
             var networkIds = new[] { 111, 222, 333 };
-            var data = new DynamicElympicsBehaviourInstanceData(42, networkIds, "some/prefab");
+            var data = new DynamicElympicsBehaviourInstanceData(42, networkIds, 5);
 
             Assert.That(data.ID, Is.EqualTo(42));
             Assert.That(data.NetworkIds, Is.EqualTo(networkIds));
-            Assert.That(data.InstanceType, Is.EqualTo("some/prefab"));
+            Assert.That(data.PrefabId, Is.EqualTo(5));
         }
 
         // =====================================================================
@@ -522,13 +522,13 @@ namespace Elympics.Tests
         [Test]
         public void DynamicElympicsBehaviourInstanceData_MessagePackRoundTrip_PreservesNetworkIds()
         {
-            var original = new DynamicElympicsBehaviourInstanceData(7, new[] { 1001, 1002, 1003 }, "my/prefab");
+            var original = new DynamicElympicsBehaviourInstanceData(7, new[] { 1001, 1002, 1003 }, 2);
 
             var bytes = MessagePackSerializer.Serialize(original);
             var deserialized = MessagePackSerializer.Deserialize<DynamicElympicsBehaviourInstanceData>(bytes);
 
             Assert.That(deserialized.ID, Is.EqualTo(original.ID));
-            Assert.That(deserialized.InstanceType, Is.EqualTo(original.InstanceType));
+            Assert.That(deserialized.PrefabId, Is.EqualTo(original.PrefabId));
             Assert.That(deserialized.NetworkIds,
                 Is.EqualTo(original.NetworkIds),
                 "NetworkIds must survive a MessagePack round-trip");

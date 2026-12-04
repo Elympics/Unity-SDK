@@ -12,6 +12,7 @@ namespace Elympics.Editor
         public const string OpenElympicsSettings = ToolsMenuPath + "Elympics Settings";
         public const string MatchLauncher = ToolsMenuPath + MatchLauncherWindow.EditorTitle;
         public const string AddPhysics2DSimulator = ToolsMenuPath + "Add 2D Physics Simulator";
+        public const string RescanPrefabRegistry = ToolsMenuPath + "Rescan Prefab Registry";
 
         private const string GameObjectMenuPath = "GameObject/Elympics/";
         public const string MouseActionCreateElympicsSystem = GameObjectMenuPath + "ElympicsSystem";

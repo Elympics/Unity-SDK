@@ -44,6 +44,15 @@ namespace Elympics
         internal DateTime TickLastAdvancedUtc { get; private set; }
         internal ElympicsGameConfig Config { get; private set; }
 
+        private ElympicsPrefabRegistry _prefabRegistry;
+
+        /// <summary>The prefabs this match can instantiate. Loaded on first use, unless set before.</summary>
+        internal ElympicsPrefabRegistry PrefabRegistry
+        {
+            get => _prefabRegistry ? _prefabRegistry : _prefabRegistry = ElympicsPrefabRegistry.LoadOrCreateEmpty();
+            set => _prefabRegistry = value;
+        }
+
         internal CallContext CurrentCallContext { get; private set; } = CallContext.None;
         internal double ElympicsUpdateDuration { get; private protected set; }
 

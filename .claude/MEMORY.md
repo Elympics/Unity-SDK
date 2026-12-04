@@ -162,6 +162,12 @@ Important, non-obvious knowledge about this package. Use this file as your memor
 - **Example:** nine `Has.One` asserts in `Tests/Editor/BuildOnly/` failed to compile on 2026-11-06.
 - **Time scope:** If `com.unity.test-framework` moves to an NUnit with `Has.One`, remove this.
 
+### Run dotnet format on CI's SDK version
+- **Rule:** run the formatting check with the SDK major in `.gitlab-ci.yml` (`DOTNET_VERSION`): put a temporary `global.json` (`{"sdk":{"version":"<installed 8.0.x>","rollForward":"disable"}}`) in the host dir, run, then delete it. For a `UnityEngine.Object`, satisfy IDE0029 with Unity's bool operator (`x ? x : y`), not `??`, which skips the destroyed-object check.
+- **Reason:** newer SDKs report a different rule set: SDK 10 missed IDE0029 on `x != null ? x : y` and flagged an IDE0032 that SDK 8 doesn't.
+- **Example (2026-11-17):** `verify-formatting` failed on two `prefabRegistry != null ? prefabRegistry : …` lines that passed locally on SDK 10; the bool-operator fix passed with SDK 8 pinned.
+- **Time scope:** If CI's `DOTNET_VERSION` changes, update the version; if local and CI SDKs report the same rules, remove this.
+
 ### Compile and test evidence
 - **Rule:** compile with the redirected `dotnet build` from the host project dir (see CLAUDE.md), never a plain one. For tests:
   - Drive the running Editor with the Unity CLI (`unity command`; this package depends on `com.unity.pipeline`). See "Driving the Editor through the pipeline CLI".
@@ -256,6 +262,12 @@ Important, non-obvious knowledge about this package. Use this file as your memor
 - **Example (2026-11-03):** a new test file failed to compile (CS0103). The Editor refused to enter play mode ("All compiler errors have to be fixed before you can enter playmode!"), yet `run_tests` reported "started" and `test_status` said `running` for over 25 minutes, while `recompile_status` still showed the earlier clean compile. These are `com.unity.pipeline` commands, so the SDK can't fix this.
 - **Example (2026-10-30):** an EditMode `run_tests` left `test_status` showing the earlier PlayMode run. `unity --json command --timeout 120 run_tests …` printed the per-test results.
 - **Time scope:** If the pipeline CLI changes its argument handling or limits, update this.
+
+### A background Editor runs no EditorApplication.delayCall until its window is activated
+- **Rule:** in an Editor started in the background (e.g. `unity open` while you work elsewhere), expect nothing queued on `EditorApplication.delayCall` to run in Edit mode until its window has been activated: the prefab registry collector, `elympics_launch`, `run_script` work scheduled that way. Activate it once by minimizing and restoring the window (the elympics-unity plugin's `focus-unity-editor` `focus-editor.mjs`), then check again. To see what's stuck, read the `delayCall` field through reflection in `eval` and list its invocation list.
+- **Reason:** `EditorApplication.update` keeps ticking (~20 times a second), so the Editor looks alive, but the delay functions aren't called. Neither `RepaintAllViews` nor `unity command editor_focus` (it hands focus straight back) drained the queue; one minimize/restore drained all of it. Play mode runs them.
+- **Example (2026-11-18, 6000.3.10f1):** a freshly opened scratch Editor still held its whole startup queue (toolbar and shortcut setup, `SearchInit.IndexationOnStartup`, a probe) after minutes. A deleted prefab registry stayed missing with `PrefabRegistryCollector.RunScheduledUpdate` queued until a window restore rebuilt it. In an earlier session of that Editor, a launch stayed `pending` until it was repeated in Play mode, and a Unity Search `ArgumentOutOfRangeException` from `IndexationOnStartup` looked like the cause; it didn't reproduce over 14 domain reloads in a fresh session.
+- **Time scope:** If Unity runs delay functions in unactivated Editors, remove this.
 
 ### Driving Multiplayer Play Mode virtual players
 - **Rule:** each virtual player runs its own pipeline server. Reach it with `UNITY_PROJECT_PATH=<host>/Library/VP/<id>` (ids in `Library/VP/SystemData.json`); `eval` works there, e.g. to call a sample's click handler or set `EditorApplication.isPlaying = false` so a client leaves. Find a virtual player's log with `eval` returning `Application.consoleLogPath`: `Library/VP/<id>/Logs/Editor.log` by default, `<path>-<id>.txt` when the main Editor was started with `-logFile <path>`. Half-remote servers and clients turn Run In Background on themselves (with a warning), so nothing needs saving in the host first. If `elympics_set_virtual_players` just started them, relaunch once they have booted.

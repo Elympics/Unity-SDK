@@ -2,6 +2,8 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Net;
+using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using Elympics.Communication.Models;
 using Elympics.Cysharp.Threading.Tasks;
@@ -11,6 +13,7 @@ using NUnit.Framework;
 using Plugins.Elympics.Runtime.Communication.HalfRemote;
 using UnityConnectors.HalfRemote;
 using UnityEngine;
+using UnityEngine.Networking;
 using UnityEngine.TestTools;
 using WebRtcWrapper;
 
@@ -310,6 +313,31 @@ namespace Elympics.Tests.UnityConnectors.HalfRemote
             await UniTask.Delay(500, DelayType.Realtime);
 
             Assert.AreEqual(0, disconnected);
+        });
+
+        [UnityTest]
+        public IEnumerator MalformedOffer_DoesNotStopTheSignalingServer() => UniTask.ToCoroutine(async () =>
+        {
+            using var player = new WebRtcPlayer(7902);
+            var connected = false;
+            player.GameEngine.PlayerConnected += _ => connected = true;
+            await player.StartAsync();
+
+            LogAssert.Expect(LogType.Exception, new Regex(nameof(ArgumentException)));
+            using (var request = new UnityWebRequest($"http://{IPAddress.Loopback}:7902/v2/doSignaling/{Guid.Empty}", UnityWebRequest.kHttpVerbPOST)
+            {
+                uploadHandler = new UploadHandlerRaw(Encoding.ASCII.GetBytes("not an offer")),
+                downloadHandler = new DownloadHandlerBuffer(),
+            })
+            {
+                var operation = request.SendWebRequest();
+                await UniTask.WaitUntil(() => operation.isDone);
+            }
+
+            player.Client = await player.ConnectAnotherClientAsync();
+            player.Client.PlayerConnected();
+            await WaitUntilOrTimeout(() => connected);
+            Assert.IsTrue(connected);
         });
 
         private static async UniTask<WebRtcPlayer> ConnectWebRtcPlayer(int webPort)

@@ -74,12 +74,13 @@ namespace Plugins.Elympics.Runtime.Communication.HalfRemote
 
         private async UniTask HandleRequest(CancellationToken ct)
         {
+            HttpListenerResponse response = null;
             try
             {
                 var ctx = await _listener.GetContextAsync().AsUniTask().AttachExternalCancellation(ct);
 
                 var request = ctx.Request;
-                var response = ctx.Response;
+                response = ctx.Response;
 
                 Debug.Log($"Received {request.HttpMethod} request at path {request.Url.AbsolutePath}");
                 switch (request.HttpMethod)
@@ -129,6 +130,12 @@ namespace Plugins.Elympics.Runtime.Communication.HalfRemote
             catch (IOException e)
             {
                 ElympicsLogger.LogException(e);
+            }
+            // One bad request, such as a body that isn't an offer, mustn't stop the server.
+            catch (Exception e) when (response != null && e is not (ObjectDisposedException or OperationCanceledException) && !ct.IsCancellationRequested)
+            {
+                ElympicsLogger.LogException(e);
+                response.Abort();
             }
         }
     }

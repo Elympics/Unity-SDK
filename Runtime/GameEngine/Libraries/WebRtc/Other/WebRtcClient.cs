@@ -245,6 +245,8 @@ namespace Elympics.GameEngine.Libraries.WebRtc
                 {
                     return;
                 }
+                if (ct.IsCancellationRequested)
+                    return;
                 var nominatedPair = report.Stats.Values.Where(s => s.Type == RTCStatsType.CandidatePair)
                     .Cast<RTCIceCandidatePairStats>()
                     .FirstOrDefault(s => s.nominated);

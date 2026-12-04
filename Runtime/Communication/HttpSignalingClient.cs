@@ -142,9 +142,9 @@ namespace Elympics
     {
         public InsecureHttpNotAllowedException(Uri uri, Exception innerException)
             : base($"Unity blocked the HTTP request to {uri.Host}:{uri.Port}: Player Settings > Other Settings > \"Allow downloads over HTTP\" "
-                + "allows plain HTTP only to localhost in this Editor or build, and the half-remote server signals over HTTP. "
+                + "allows plain HTTP only to localhost in this Editor or build, and this signaling server is reached over HTTP. "
                 + "Fix: set \"Allow downloads over HTTP\" to \"Always allowed\" (or \"Allowed in development builds\" for development builds), "
-                + "or run the half-remote server on this machine and connect to 127.0.0.1.", innerException)
+                + "give the server an https:// address, or run it on this machine and connect to 127.0.0.1.", innerException)
         { }
     }
 }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Net;
 using System.Threading;
 using Elympics.Communication.Models;
@@ -11,6 +12,7 @@ using Plugins.Elympics.Runtime.Communication.HalfRemote;
 using UnityConnectors.HalfRemote;
 using UnityEngine;
 using UnityEngine.TestTools;
+using WebRtcWrapper;
 
 namespace Elympics.Tests.UnityConnectors.HalfRemote
 {
@@ -341,7 +343,7 @@ namespace Elympics.Tests.UnityConnectors.HalfRemote
             private readonly HalfRemoteGameEngineProtoConnector _connector;
             private readonly CancellationTokenSource _signalingServerCts = new();
             private readonly SimpleHttpSignalingServer _signalingServer;
-            private readonly System.Collections.Generic.List<Action> _closeActions = new();
+            private readonly List<IWebRtcClient> _clients = new();
             private int _endedClients;
 
             public WebRtcPlayer(int webPort)
@@ -363,6 +365,7 @@ namespace Elympics.Tests.UnityConnectors.HalfRemote
             {
                 var httpClient = new SimpleHttpSignalingClient(new Uri($"http://{IPAddress.Loopback}:{_endPoint.Port}/v2/doSignaling/{Guid.Empty}"));
                 var webRtcClient = WebRtcFactory.CreateClient(WebRtcConfig.Default);
+                _clients.Add(webRtcClient);
                 var reliableChannel = webRtcClient.CreateDataChannel(INetworkClient.ReliableLabel, true);
                 var unreliableChannel = webRtcClient.CreateDataChannel(INetworkClient.UnreliableLabel, false);
 
@@ -374,7 +377,6 @@ namespace Elympics.Tests.UnityConnectors.HalfRemote
                 });
                 await webRtcClient.OnAnswer(answer.answer);
 
-                _closeActions.Add(webRtcClient.Close);
                 // PlayerConnected is lost until the data channels are open.
                 await WaitUntilOrTimeout(() => reliableChannel.IsConnected && unreliableChannel.IsConnected);
                 Assert.IsTrue(reliableChannel.IsConnected && unreliableChannel.IsConnected, "The data channels didn't open.");
@@ -391,14 +393,15 @@ namespace Elympics.Tests.UnityConnectors.HalfRemote
 
             public void Close()
             {
-                if (_closeActions.Count > 0)
-                    _closeActions[0]();
+                if (_clients.Count > 0)
+                    _clients[0].Close();
             }
 
             public void Dispose()
             {
-                foreach (var close in _closeActions)
-                    close();
+                // Dispose, not just Close: it stops the client's GetStats() poll before the context below frees the connection.
+                foreach (var client in _clients)
+                    client.Dispose();
                 _connector.Dispose();
                 _signalingServerCts.Cancel();
                 _signalingServer.Dispose();

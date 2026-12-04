@@ -10,6 +10,7 @@ using MatchTcpClients.Synchronizer;
 using MatchTcpLibrary;
 using MatchTcpLibrary.TransportLayer.Interfaces;
 using UnityConnectors.HalfRemote;
+using UnityConnectors.HalfRemote.Ntp;
 using UnityEngine;
 using WebRtcWrapper;
 
@@ -20,6 +21,7 @@ namespace Elympics
         private const int ConnectMaxRetries = 50;
         private const int WaitTimeToRetryConnectInSeconds = 1;
         private static readonly TimeSpan ChannelsOpeningTimeout = TimeSpan.FromSeconds(10);
+        private static readonly TimeSpan ServerAnswerRetryInterval = TimeSpan.FromMilliseconds(100);
 
         public event Action<TimeSynchronizationData> ConnectedWithSynchronizationData;
         public event Action ConnectingFailed;
@@ -164,7 +166,36 @@ namespace Elympics
             }
 
             ElympicsLogger.LogInfo("WebRTC data channels opened.");
+
+            // The server drops what arrives before it binds its handlers, which can happen after the channels open here.
+            if (!await WaitUntilServerAnswersAsync(client, ct))
+            {
+                _webRtcClient.Dispose();
+                _webRtcClient = null;
+                throw new ElympicsException($"The half-remote server didn't answer within {ChannelsOpeningTimeout.TotalSeconds} s of the WebRTC data channels opening.");
+            }
             return client;
+        }
+
+        private static async UniTask<bool> WaitUntilServerAnswersAsync(HalfRemoteMatchClient client, CancellationToken ct)
+        {
+            var answered = false;
+            void OnNtpReceived(NtpData _) => answered = true;
+            client.NtpReceived += OnNtpReceived;
+            try
+            {
+                var deadline = DateTime.UtcNow + ChannelsOpeningTimeout;
+                while (!answered && DateTime.UtcNow < deadline)
+                {
+                    client.SendNtp();
+                    await UniTask.Delay(ServerAnswerRetryInterval, DelayType.Realtime, cancellationToken: ct);
+                }
+                return answered;
+            }
+            finally
+            {
+                client.NtpReceived -= OnNtpReceived;
+            }
         }
 
         public UniTask ConnectAndJoinAsSpectatorAsync(CancellationToken ct) =>

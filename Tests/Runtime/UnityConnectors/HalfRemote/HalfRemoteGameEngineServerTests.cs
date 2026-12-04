@@ -12,6 +12,7 @@ using MatchTcpLibrary.TransportLayer.Interfaces;
 using NUnit.Framework;
 using Plugins.Elympics.Runtime.Communication.HalfRemote;
 using UnityConnectors.HalfRemote;
+using UnityConnectors.HalfRemote.Ntp;
 using UnityEngine;
 using UnityEngine.Networking;
 using UnityEngine.TestTools;
@@ -411,7 +412,30 @@ namespace Elympics.Tests.UnityConnectors.HalfRemote
                 // PlayerConnected is lost until the data channels are open.
                 await WaitUntilOrTimeout(() => reliableChannel.IsConnected && unreliableChannel.IsConnected);
                 Assert.IsTrue(reliableChannel.IsConnected && unreliableChannel.IsConnected, "The data channels didn't open.");
-                return new HalfRemoteMatchClient(UserId, reliableChannel, unreliableChannel);
+                var client = new HalfRemoteMatchClient(UserId, reliableChannel, unreliableChannel);
+                await WaitUntilServerReceivesAsync(client);
+                return client;
+            }
+
+            // The client's channels can open before the server binds its message handler, which drops what arrives in between.
+            private static async UniTask WaitUntilServerReceivesAsync(HalfRemoteMatchClient client)
+            {
+                var answered = false;
+                void OnNtpReceived(NtpData _) => answered = true;
+                client.NtpReceived += OnNtpReceived;
+                try
+                {
+                    for (var i = 0; i < 50 && !answered; i++)
+                    {
+                        client.SendNtp();
+                        await UniTask.Delay(100, DelayType.Realtime);
+                    }
+                }
+                finally
+                {
+                    client.NtpReceived -= OnNtpReceived;
+                }
+                Assert.IsTrue(answered, "The server didn't answer an NTP request.");
             }
 
             public async UniTask WaitUntilServerNoticesCloseAsync()

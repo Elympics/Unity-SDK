@@ -101,12 +101,13 @@ The player list itself always comes from `TestPlayers`, as the server derives th
 The client doesn't receive the server's custom matchmaking data, so give both of them the same value.
 The client signals over plain HTTP, which Unity allows only to localhost unless Player Settings > "Allow downloads over HTTP" permits it.
 A client given another machine's address fails at once with `InsecureHttpNotAllowedException`, and client builds warn about it.
-A server bound to an address other than `0.0.0.0` answers 400 to requests whose Host header names anything else, so a reverse proxy in front of it must forward the bound IP as the Host (some proxies, such as Caddy, pass the client's Host by default), or the server should listen on `0.0.0.0`.
+A server bound to an address other than `0.0.0.0` answers 400 to requests whose Host header names anything else, which is why the client turns an `http://localhost` URL into `127.0.0.1`.
 
 To signal over HTTPS instead, put a TLS reverse proxy in front of the server (which stays on plain HTTP) and give the client its URL,
 e.g. `--half-remote-url=https://dev.example`, or `index.html?halfRemoteUrl=https://dev.example` in a WebGL build.
 The client posts to `<url>/v2/doSignaling/…`, and the server answers only `/v2/doSignaling/`, so a proxy serving it under a path
-(`https://dev.example/signaling`) must strip that prefix. HTTPS covers signaling only: the match's WebRTC traffic still needs
+(`https://dev.example/signaling`) must strip that prefix. Unless the server listens on `0.0.0.0`, the proxy must also send the server's IP
+as the Host (some proxies, such as Caddy, pass the client's Host by default). HTTPS covers signaling only: the match's WebRTC traffic still needs
 a direct UDP route to the server (LAN or VPN) or a TURN server.
 
 **`HalfRemoteServerLaunchData`**: every field is optional.

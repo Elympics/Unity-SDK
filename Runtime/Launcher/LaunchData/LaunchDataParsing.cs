@@ -72,7 +72,7 @@ namespace Elympics
         private static bool IsAnyAddress(Uri url) => url.HostNameType == UriHostNameType.IPv4 && IPAddress.Parse(url.Host).Equals(IPAddress.Any);
 
         // The server's HttpListener answers 400 to a Host header other than its bound IP. https://localhost is a TLS proxy, whose certificate names localhost.
-        private static bool IsPlainHttpLocalhost(Uri url) => url.Scheme == Uri.UriSchemeHttp && url.IsLoopback && url.HostNameType == UriHostNameType.Dns;
+        private static bool IsPlainHttpLocalhost(Uri url) => url.Scheme == Uri.UriSchemeHttp && string.Equals(url.Host, "localhost", StringComparison.OrdinalIgnoreCase);
 
         private static bool IsHttpScheme(Uri uri) => uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps;
 

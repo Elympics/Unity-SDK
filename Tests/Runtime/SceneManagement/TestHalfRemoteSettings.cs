@@ -99,6 +99,14 @@ namespace Elympics.Tests
             Assert.That(settings.ServerUrl, Is.EqualTo(new Uri("http://127.0.0.1:9101/signaling")));
         }
 
+        [Test]
+        public void ClientUrlToLocalhostKeepsTheDefaultPort()
+        {
+            var settings = HalfRemoteClientSettings.Resolve(new HalfRemoteClientLaunchData("http://localhost"), null, _config);
+
+            Assert.That(settings.ServerUrl, Is.EqualTo(new Uri("http://127.0.0.1/")));
+        }
+
         [TestCase("localhost:9101")]
         [TestCase("dev.example")]
         [TestCase("ftp://dev.example")]

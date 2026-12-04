@@ -50,6 +50,9 @@ namespace Plugins.Elympics.Runtime.Communication.HalfRemote
             { }
             catch (OperationCanceledException)
             { }
+            // A request in flight when the server stops fails with whatever the closed connection throws.
+            catch (Exception) when (ct.IsCancellationRequested)
+            { }
             catch (Exception e)
             {
                 ElympicsLogger.LogException(e);

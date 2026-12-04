@@ -81,6 +81,7 @@ namespace Elympics.Tests
         [TestCase("https://dev.example")]
         [TestCase("https://dev.example:8443/signaling")]
         [TestCase("http://192.168.1.5:9101")]
+        [TestCase("https://localhost:8443/")]
         public void ClientUrlAddressIsTheSignalingUrl(string address)
         {
             var settings = HalfRemoteClientSettings.Resolve(new HalfRemoteClientLaunchData(address), null, _config);
@@ -88,10 +89,12 @@ namespace Elympics.Tests
             Assert.That(settings.ServerUrl, Is.EqualTo(new Uri(address)));
         }
 
-        [Test]
-        public void ClientUrlToAnyAddressConnectsToLoopback()
+        [TestCase("http://0.0.0.0:9101/signaling")]
+        [TestCase("http://localhost:9101/signaling")]
+        [TestCase("http://LocalHost:9101/signaling")]
+        public void ClientUrlToAnyAddressOrLocalhostConnectsToLoopback(string address)
         {
-            var settings = HalfRemoteClientSettings.Resolve(new HalfRemoteClientLaunchData("http://0.0.0.0:9101/signaling"), null, _config);
+            var settings = HalfRemoteClientSettings.Resolve(new HalfRemoteClientLaunchData(address), null, _config);
 
             Assert.That(settings.ServerUrl, Is.EqualTo(new Uri("http://127.0.0.1:9101/signaling")));
         }

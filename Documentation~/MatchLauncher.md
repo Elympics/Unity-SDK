@@ -91,7 +91,7 @@ otherwise `ElympicsGameConfig`.
 
 | Field | Falls back to |
 |---|---|
-| `ServerAddress`: `ip:port` (IPv4), or the `http://`/`https://` URL the server's signaling is reached at, with an optional port and path but no user info, query or fragment. A `0.0.0.0` host connects to `127.0.0.1` | `ELYMPICS_HALF_REMOTE_URL` (same URL form), else `ELYMPICS_HALF_REMOTE_IP` / `_PORT`, else the config IP and web port |
+| `ServerAddress`: `ip:port` (IPv4), or the `http://`/`https://` URL the server's signaling is reached at, with an optional port and path but no user info, query or fragment. A `0.0.0.0` host, or `localhost` over `http://`, connects to `127.0.0.1` | `ELYMPICS_HALF_REMOTE_URL` (same URL form), else `ELYMPICS_HALF_REMOTE_IP` / `_PORT`, else the config IP and web port |
 | `PlayerIndex` | `ELYMPICS_HALF_REMOTE_PLAYER_INDEX`, else the config player index |
 | `RegionName`, `QueueName` | the config's test match data |
 | `GameEngineData`, `MatchmakerData` of the local player | its entry in the config's test players |
@@ -101,6 +101,7 @@ The player list itself always comes from `TestPlayers`, as the server derives th
 The client doesn't receive the server's custom matchmaking data, so give both of them the same value.
 The client signals over plain HTTP, which Unity allows only to localhost unless Player Settings > "Allow downloads over HTTP" permits it.
 A client given another machine's address fails at once with `InsecureHttpNotAllowedException`, and client builds warn about it.
+A server bound to an address other than `0.0.0.0` answers 400 to requests whose Host header names anything else, so a reverse proxy in front of it must forward the bound IP as the Host (some proxies, such as Caddy, pass the client's Host by default), or the server should listen on `0.0.0.0`.
 
 To signal over HTTPS instead, put a TLS reverse proxy in front of the server (which stays on plain HTTP) and give the client its URL,
 e.g. `--half-remote-url=https://dev.example`, or `index.html?halfRemoteUrl=https://dev.example` in a WebGL build.

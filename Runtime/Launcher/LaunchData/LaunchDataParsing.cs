@@ -44,7 +44,7 @@ namespace Elympics
             return true;
         }
 
-        /// <summary>An http(s) URL with a host and no user info, query or fragment. A 0.0.0.0 host connects to 127.0.0.1.</summary>
+        /// <summary>An http(s) URL with a host and no user info, query or fragment. A 0.0.0.0 host, or localhost over http, connects to 127.0.0.1.</summary>
         public static bool TryParseSignalingUrl(string value, out Uri? url)
         {
             url = Uri.TryCreate(value, UriKind.Absolute, out var parsed)
@@ -54,7 +54,7 @@ namespace Elympics
                 && value.IndexOfAny(QueryOrFragmentStart) < 0
                     ? parsed
                     : null;
-            if (url is { HostNameType: UriHostNameType.IPv4 } && IPAddress.Parse(url.Host).Equals(IPAddress.Any))
+            if (url != null && (IsAnyAddress(url) || IsPlainHttpLocalhost(url)))
                 url = new UriBuilder(url) { Host = IPAddress.Loopback.ToString() }.Uri;
             return url != null;
         }
@@ -68,6 +68,11 @@ namespace Elympics
         }
 
         private static readonly char[] QueryOrFragmentStart = { '?', '#' };
+
+        private static bool IsAnyAddress(Uri url) => url.HostNameType == UriHostNameType.IPv4 && IPAddress.Parse(url.Host).Equals(IPAddress.Any);
+
+        // The server's HttpListener answers 400 to a Host header other than its bound IP. https://localhost is a TLS proxy, whose certificate names localhost.
+        private static bool IsPlainHttpLocalhost(Uri url) => url.Scheme == Uri.UriSchemeHttp && url.IsLoopback && url.HostNameType == UriHostNameType.Dns;
 
         private static bool IsHttpScheme(Uri uri) => uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps;
 

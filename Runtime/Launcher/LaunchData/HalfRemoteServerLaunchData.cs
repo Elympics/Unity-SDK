@@ -10,7 +10,7 @@ namespace Elympics
     [PublicAPI]
     public sealed class HalfRemoteServerLaunchData : LaunchData
     {
-        /// <summary>IP address to listen on. Null means <see cref="ElympicsGameConfig.IpForHalfRemoteMode"/>.</summary>
+        /// <summary>IP address to listen on; 0.0.0.0 means every interface. Null means <see cref="ElympicsGameConfig.IpForHalfRemoteMode"/>.</summary>
         public string? ServerHostname { get; }
         /// <summary>Null means <see cref="ElympicsGameConfig.PortForHalfRemoteMode"/>.</summary>
         public int? SignalingPort { get; }

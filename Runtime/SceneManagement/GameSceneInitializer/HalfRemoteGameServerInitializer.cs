@@ -62,7 +62,7 @@ namespace Elympics
             ElympicsLogger.LogInfo($"Half-remote server custom matchmaking data: {customData}.");
 
             _halfRemoteGameEngineProtoConnector.Listen();
-            ElympicsLogger.LogInfo($"Half-remote server listening on WebRTC signaling {settings.WebEndPoint}, for {players.Count} players.");
+            ElympicsLogger.LogInfo($"Half-remote server listening for WebRTC signaling on {settings.WebEndPoint}, for {players.Count} players.");
             _signalingServer = new SimpleHttpSignalingServer(_halfRemoteGameEngineProtoConnector, settings.WebEndPoint);
             _signalingServerCts = new CancellationTokenSource();
             _signalingServer.RunAsync(_signalingServerCts.Token).Forget();

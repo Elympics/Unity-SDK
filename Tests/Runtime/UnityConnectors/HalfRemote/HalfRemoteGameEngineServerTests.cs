@@ -19,6 +19,14 @@ namespace Elympics.Tests.UnityConnectors.HalfRemote
     {
         private const string UserId = "p0";
 
+        [TestCase("127.0.0.1", ExpectedResult = "http://127.0.0.1:9200/")]
+        [TestCase("192.168.1.5", ExpectedResult = "http://192.168.1.5:9200/")]
+        [TestCase("0.0.0.0", ExpectedResult = "http://*:9200/")]
+        [TestCase("::", ExpectedResult = "http://*:9200/")]
+        [TestCase("::1", ExpectedResult = "http://[::1]:9200/")]
+        public string SignalingServerListensOnTheConfiguredAddress(string address) =>
+            SimpleHttpSignalingServer.FormatPrefix(new IPEndPoint(IPAddress.Parse(address), 9200));
+
         [UnityTest]
         public IEnumerator WebRtcTest() => UniTask.ToCoroutine(async () =>
         {

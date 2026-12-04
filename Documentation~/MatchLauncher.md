@@ -65,7 +65,7 @@ only stops waiting. It does not cancel the launch: use `ReturnToBootAsync` for t
 
 All launch data is immutable and validated at launch.
 
-**`OnlineLaunchData`**: every field is required, except the region, the transport and the player data. Of
+**`OnlineLaunchData`**: every field is required, except the region and the player data. Of
 `UserSecret` and `JoinToken`, one is enough.
 
 | Field | Meaning |
@@ -104,7 +104,7 @@ The client doesn't receive the server's custom matchmaking data, so give both of
 
 | Field | Meaning | Default |
 |---|---|---|
-| `ServerHostname` | IP address to listen on | `ELYMPICS_HALF_REMOTE_IP`, else the config IP |
+| `ServerHostname` | IP address of the server. The WebRTC signaling server listens on every interface, so it doesn't restrict where the server listens | `ELYMPICS_HALF_REMOTE_IP`, else the config IP |
 | `SignalingPort` | the web port to listen on | `ELYMPICS_HALF_REMOTE_PORT`, else the config web port |
 | `MaxPlayers` | how many test players the match uses, at most `ElympicsGameConfig.MaxPlayers` | all of them |
 | `CustomMatchmakingData` | string pairs of the match, e.g. `:pub:seed` for `InitialMatchPlayerDatasGuid.Seed`. An empty dictionary means none (an empty array on the wire means unset) | `ELYMPICS_CUSTOM_MATCHMAKING_DATA`, else the config's test match data |
@@ -234,7 +234,7 @@ bearer token. Those are never part of launch data, and no account bearer token e
 
 `joinToken` is the signed successor of `userSecret`: a short-lived JWT for one match and one user,
 issued by the backend. When launch data carries one, the SDK sends it to the game server in place of `userSecret`,
-on every transport and on every reconnect. With a join token, `userSecret` is sent empty, so the launch can join only
+on every connect and reconnect. With a join token, `userSecret` is sent empty, so the launch can join only
 a game server in a join-token mode (`jwt_or_user_secret` or `jwt`). An older game server, or one in the `user_secret`
 mode, can't authenticate it. Like `userSecret`, it is never logged.
 

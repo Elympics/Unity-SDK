@@ -211,7 +211,7 @@ namespace Elympics.Tests
         [Test]
         public void OnlineWireDataCarriesJoinToken()
         {
-            var json = "{\"serverAddress\":\"gs.example\",\"transport\":\"webRtc\",\"matchId\":\"" + MatchId + "\",\"userId\":\"" + UserId + "\",\"matchedPlayers\":[\"" + UserId
+            var json = "{\"serverAddress\":\"gs.example\",\"matchId\":\"" + MatchId + "\",\"userId\":\"" + UserId + "\",\"matchedPlayers\":[\"" + UserId
                 + "\"],\"joinToken\":\"" + FakeJoinToken + "\"}";
 
             var data = (OnlineLaunchData)ParseData(ElympicsHostLaunchKind.Online, json);

@@ -27,7 +27,7 @@ namespace Elympics.Tests
         }
 
         private static string CreateJoinJson(string extra) =>
-            $"{{\"serverAddress\":\"/gs\",\"transport\":\"\",\"matchId\":\"{Guid.NewGuid()}\",\"userSecret\":\"s\",\"userId\":\"{UserId}\",\"matchedPlayers\":[\"{UserId}\"]{extra}}}";
+            $"{{\"serverAddress\":\"/gs\",\"matchId\":\"{Guid.NewGuid()}\",\"userSecret\":\"s\",\"userId\":\"{UserId}\",\"matchedPlayers\":[\"{UserId}\"]{extra}}}";
 
         [Test]
         public void JoinDataCarriesIceServers()

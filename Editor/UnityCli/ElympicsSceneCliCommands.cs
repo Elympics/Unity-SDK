@@ -241,15 +241,9 @@ namespace Elympics.Editor.UnityCli
 
         private static bool AddToBuildSettings(string scenePath)
         {
-            var scenes = EditorBuildSettings.scenes.ToList();
-            var existing = scenes.FindIndex(buildScene => buildScene.path == scenePath);
-            if (existing >= 0 && scenes[existing].enabled)
+            if (ElympicsLauncherBuildValidation.GetEnabledBuildScenes().Contains(scenePath))
                 return false;
-            if (existing >= 0)
-                scenes[existing] = new EditorBuildSettingsScene(scenePath, true);
-            else
-                scenes.Add(new EditorBuildSettingsScene(scenePath, true));
-            EditorBuildSettings.scenes = scenes.ToArray();
+            ElympicsLauncherBuildValidation.AddToBuildSettings(scenePath, asFirst: false);
             return true;
         }
 

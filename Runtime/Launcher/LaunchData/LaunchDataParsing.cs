@@ -79,7 +79,7 @@ namespace Elympics
         public static IPAddress ParseHalfRemoteIPv4(string value) =>
             TryParseIPv4(value, out var address)
                 ? address!
-                : throw new ElympicsException($"Half-remote server IP must be an IPv4 address, got \"{value}\".");
+                : throw new ElympicsException($"Half-remote server IP must be an IPv4 address, got \"{value}\". Fix: set it (in the game config, ELYMPICS_HALF_REMOTE_IP or the launch data) to a dotted IPv4 address such as 127.0.0.1 or 0.0.0.0.");
 
         public static bool IsValidPort(int port) => port is > IPEndPoint.MinPort and <= IPEndPoint.MaxPort;
     }

@@ -81,6 +81,20 @@ namespace Elympics.Editor.Tests
         public void ValidBootSceneHasNoWarnings() =>
             Assert.That(ElympicsLauncherBuildValidation.FindWarnings(_config), Is.Empty);
 
+        [TestCase(InsecureHttpOption.NotAllowed, false)]
+        [TestCase(InsecureHttpOption.NotAllowed, true)]
+        [TestCase(InsecureHttpOption.DevelopmentOnly, false)]
+        public void RemoteServerIpOverRefusedHttpIsAWarningWithTheFix(InsecureHttpOption option, bool developmentBuild) =>
+            Assert.That(ElympicsLauncherBuildValidation.FindInsecureHttpWarning("A", "192.168.1.5", option, developmentBuild),
+                Does.Contain("192.168.1.5").And.Contain("Allow downloads over HTTP").And.Contain("Fix:"));
+
+        [TestCase("192.168.1.5", InsecureHttpOption.AlwaysAllowed, false)]
+        [TestCase("192.168.1.5", InsecureHttpOption.DevelopmentOnly, true)]
+        [TestCase("127.0.0.1", InsecureHttpOption.NotAllowed, false)]
+        [TestCase("0.0.0.0", InsecureHttpOption.NotAllowed, false)]
+        public void AllowedHttpOrLocalServerIpHasNoHttpWarning(string serverIp, InsecureHttpOption option, bool developmentBuild) =>
+            Assert.That(ElympicsLauncherBuildValidation.FindInsecureHttpWarning("A", serverIp, option, developmentBuild), Is.Null);
+
         [Test]
         public void BootSceneNotInBuildIsReportedWithOptOut()
         {

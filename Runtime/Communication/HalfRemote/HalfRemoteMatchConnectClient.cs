@@ -140,6 +140,7 @@ namespace Elympics
                     break;
                 }
                 catch (OperationCanceledException) { throw; }
+                catch (InsecureHttpNotAllowedException) { throw; }
                 catch (Exception e)
                 {
                     lastError = e;

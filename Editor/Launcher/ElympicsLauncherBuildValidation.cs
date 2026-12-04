@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
 using UnityEditor;
 #if !ELYMPICS_DISABLE_BUILD_SCENE_VALIDATION
 using UnityEditor.Build;
@@ -49,6 +50,19 @@ namespace Elympics.Editor.Launcher
             if (string.IsNullOrEmpty(config.BootScene))
                 warnings.Add(ElympicsBootScene.NotSetWarning);
             return warnings;
+        }
+
+        /// <returns>Null unless a half-remote client of this build would be refused plain HTTP to <paramref name="serverIp"/>.</returns>
+        public static string? FindInsecureHttpWarning(string gameName, string serverIp, InsecureHttpOption option, bool developmentBuild)
+        {
+            if (option == InsecureHttpOption.AlwaysAllowed || (option == InsecureHttpOption.DevelopmentOnly && developmentBuild))
+                return null;
+            // A client given 0.0.0.0 connects to 127.0.0.1.
+            if (!IPAddress.TryParse(serverIp, out var ip) || IPAddress.IsLoopback(ip) || ip.Equals(IPAddress.Any))
+                return null;
+            return $"Half-remote clients in this build can't reach {gameName}'s server at {ip}: \"Allow downloads over HTTP\" in Player Settings allows plain HTTP only to localhost. "
+                + "Fix: set it to \"Always allowed\" (or \"Allowed in development builds\" and make a development build), "
+                + "or set Server IP to 127.0.0.1 if the server runs on the same machine.";
         }
 
         public static IReadOnlyCollection<string> GetEnabledBuildScenes() =>
@@ -104,6 +118,10 @@ namespace Elympics.Editor.Launcher
             // and the launcher requirement is stated against Build Settings.
             foreach (var warning in ElympicsLauncherBuildValidation.FindWarnings(config))
                 Debug.LogWarning($"Elympics match launcher: {warning}");
+            if (config.GetCurrentGameConfig() is { } game
+                && ElympicsLauncherBuildValidation.FindInsecureHttpWarning(game.GameName, game.IpForHalfRemoteMode, PlayerSettings.insecureHttpOption,
+                    (report.summary.options & BuildOptions.Development) != 0) is { } httpWarning)
+                Debug.LogWarning($"Elympics half-remote: {httpWarning}");
             var problems = ElympicsLauncherBuildValidation.FindProblems(config);
             if (problems.Count > 0)
                 throw new BuildFailedException("Elympics match launcher configuration is invalid:\n- " + string.Join("\n- ", problems));

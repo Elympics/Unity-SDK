@@ -99,6 +99,8 @@ otherwise `ElympicsGameConfig`.
 
 The player list itself always comes from `TestPlayers`, as the server derives the same player IDs from its own config.
 The client doesn't receive the server's custom matchmaking data, so give both of them the same value.
+The client signals over plain HTTP, which Unity allows only to localhost unless Player Settings > "Allow downloads over HTTP" permits it.
+A client given another machine's address fails at once with `InsecureHttpNotAllowedException`, and client builds warn about it.
 
 **`HalfRemoteServerLaunchData`**: every field is optional.
 

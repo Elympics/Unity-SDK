@@ -11,6 +11,7 @@
         "Elympics.Tests",
         "Elympics.Editor.Weaving",
         "Elympics.Core",
+        "Elympics.WebRtc.Common",
         "Elympics.WebRtc.Other",
         "Elympics.Physics2D",
         "Elympics.Editor.UnityCli"

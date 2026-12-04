@@ -6,7 +6,7 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("Elympics.WebRtc.Other")]
 [assembly: InternalsVisibleTo("Elympics.WebRtc.WebGl")]
 [assembly: InternalsVisibleTo("Elympics.Tests")]
-[assembly: InternalsVisibleTo("Elympics.Tests.Editor")]
+[assembly: InternalsVisibleTo("Elympics.Editor.Tests")]
 [assembly: InternalsVisibleTo("UnityConnectors")]
 [assembly: InternalsVisibleTo("ElympicsPlayPad")]
 [assembly: InternalsVisibleTo("ElympicsPlayPad.Tests")]

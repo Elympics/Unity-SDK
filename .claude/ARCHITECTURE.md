@@ -68,7 +68,7 @@ Under `Runtime/GameEngine/Libraries/`:
 
 ## Editor
 - `Communication/`: the backend layer. `ElympicsEditorApi` makes the anonymous region lookup (`elympics_list_regions`) and `IEditorApiTransport` (`EditorApiTransport.cs`) sends it. The SDK has no developer-account features; `DeveloperAccountPrefsCleanup` deletes the old login EditorPrefs on Editor load.
-- `WebGLUploader.cs` and `StreamingAssetsLayout.cs`: `PrepareStreamingAssetsFiles` checks a StreamingAssets content folder and lists its files, adding `variants.meta.json` for Addressables variants. games-build-pipeline's `BuildCommand.cs` calls it (see `AssemblyInfo.cs`) and uploads the files itself.
+- `WebGLUploader.cs` and `StreamingAssetsLayout.cs`: `PrepareStreamingAssetsFiles` checks a StreamingAssets content folder and lists its files, adding `variants.meta.json` for Addressables variants. games-build-pipeline's `BuildCommand.cs` calls it (see `AssemblyInfo.cs`) and uploads the files itself. That method, `StreamingAssetsLayout` and the `variants.meta.json` format are a contract with gbp's `Elympics.Editor.BuildPipeline`: change them only together with gbp. The upload contract (content types, write order, one-shot versions) is documented in gbp's `bucket-tools/README.md`.
 - `Config/`: `ElympicsConfig` and game config editors, the Elympics page of Project Settings (`ElympicsSettings`: games list, game config inspector, scripting defines; list edits in `GameConfigList`).
 - `UnityCli/` (`Elympics.Editor.UnityCli`): the `[CliCommand]`s. `Internal/` holds the argument, error and web helpers plus the launch record, and `PackageUpdates/` the git-based package updater.
 - Custom inspectors and drawers, some in UXML/UI Toolkit.

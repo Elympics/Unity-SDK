@@ -91,7 +91,7 @@ otherwise `ElympicsGameConfig`.
 
 | Field | Falls back to |
 |---|---|
-| `ServerAddress`: `ip:port` (IPv4; `0.0.0.0` connects to `127.0.0.1`), or the `http://`/`https://` URL the server's signaling is reached at, with an optional port and path but no user info, query or fragment | `ELYMPICS_HALF_REMOTE_URL` (same URL form), else `ELYMPICS_HALF_REMOTE_IP` / `_PORT`, else the config IP and web port |
+| `ServerAddress`: `ip:port` (IPv4), or the `http://`/`https://` URL the server's signaling is reached at, with an optional port and path but no user info, query or fragment. A `0.0.0.0` host connects to `127.0.0.1` | `ELYMPICS_HALF_REMOTE_URL` (same URL form), else `ELYMPICS_HALF_REMOTE_IP` / `_PORT`, else the config IP and web port |
 | `PlayerIndex` | `ELYMPICS_HALF_REMOTE_PLAYER_INDEX`, else the config player index |
 | `RegionName`, `QueueName` | the config's test match data |
 | `GameEngineData`, `MatchmakerData` of the local player | its entry in the config's test players |

@@ -44,7 +44,7 @@ namespace Elympics
             return true;
         }
 
-        /// <summary>An http(s) URL with a host and no user info, query or fragment.</summary>
+        /// <summary>An http(s) URL with a host and no user info, query or fragment. A 0.0.0.0 host connects to 127.0.0.1.</summary>
         public static bool TryParseSignalingUrl(string value, out Uri? url)
         {
             url = Uri.TryCreate(value, UriKind.Absolute, out var parsed)
@@ -54,6 +54,8 @@ namespace Elympics
                 && value.IndexOfAny(QueryOrFragmentStart) < 0
                     ? parsed
                     : null;
+            if (url is { HostNameType: UriHostNameType.IPv4 } && IPAddress.Parse(url.Host).Equals(IPAddress.Any))
+                url = new UriBuilder(url) { Host = IPAddress.Loopback.ToString() }.Uri;
             return url != null;
         }
 

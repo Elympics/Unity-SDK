@@ -88,6 +88,14 @@ namespace Elympics.Tests
             Assert.That(settings.ServerUrl, Is.EqualTo(new Uri(address)));
         }
 
+        [Test]
+        public void ClientUrlToAnyAddressConnectsToLoopback()
+        {
+            var settings = HalfRemoteClientSettings.Resolve(new HalfRemoteClientLaunchData("http://0.0.0.0:9101/signaling"), null, _config);
+
+            Assert.That(settings.ServerUrl, Is.EqualTo(new Uri("http://127.0.0.1:9101/signaling")));
+        }
+
         [TestCase("localhost:9101")]
         [TestCase("dev.example")]
         [TestCase("ftp://dev.example")]

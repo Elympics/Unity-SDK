@@ -144,21 +144,25 @@ namespace Elympics.Tests
             Assert.That(settings.PlayerCount, Is.EqualTo(2));
         }
 
-        [Test]
-        public void IPv6ServerHostnameIsInvalidPayload()
+        [TestCase("::1")]
+        [TestCase("127.1")]
+        [TestCase("1")]
+        public void NonDottedQuadServerHostnameIsInvalidPayload(string hostname)
         {
-            var data = new HalfRemoteServerLaunchData("::1");
+            var data = new HalfRemoteServerLaunchData(hostname);
 
             Assert.That(data.TryValidate(_config, ElympicsLaunchPlatform.Unrestricted, out var failure), Is.False);
             Assert.That(failure!.Code, Is.EqualTo(ElympicsLaunchErrorCode.InvalidPayload));
             Assert.That(failure.message, Does.Contain("IPv4"));
         }
 
-        [TestCase(true)]
-        [TestCase(false)]
-        public void IPv6ConfigIpThrows(bool server)
+        [TestCase(true, "::1")]
+        [TestCase(false, "::1")]
+        [TestCase(true, "localhost")]
+        [TestCase(false, "localhost")]
+        public void NonIPv4ConfigIpThrows(bool server, string ip)
         {
-            JsonUtility.FromJsonOverwrite("{\"ipForHalfRemoteMode\":\"::1\"}", _config);
+            JsonUtility.FromJsonOverwrite($"{{\"ipForHalfRemoteMode\":\"{ip}\"}}", _config);
 
             TestDelegate resolve = server
                 ? () => HalfRemoteServerSettings.Resolve(null, _config)

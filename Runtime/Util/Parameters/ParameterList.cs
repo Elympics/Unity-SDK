@@ -63,7 +63,7 @@ namespace Elympics
         };
 
         // Not a Regex: it would link System.Text.RegularExpressions into WebGL players.
-        private static bool IsDottedQuad(string value)
+        internal static bool IsDottedQuad(string value)
         {
             var parts = value.Split('.');
             return parts.Length == 4 && parts.All(part => part.Length > 0 && part.All(char.IsDigit));

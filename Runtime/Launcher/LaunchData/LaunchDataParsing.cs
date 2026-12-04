@@ -2,7 +2,6 @@
 
 using System;
 using System.Net;
-using System.Net.Sockets;
 using MatchTcpClients;
 
 namespace Elympics
@@ -25,10 +24,10 @@ namespace Elympics
             }
         }
 
-        /// <summary>Half-remote takes IPv4 only: Mono's HttpListener answers 400 to requests addressed to an IPv6 literal.</summary>
+        /// <summary>Dotted-quad IPv4 only, as for ELYMPICS_HALF_REMOTE_IP: Mono's HttpListener answers 400 to requests addressed to an IPv6 literal.</summary>
         public static bool TryParseIPv4(string? value, out IPAddress? address)
         {
-            address = IPAddress.TryParse(value, out var parsed) && parsed.AddressFamily == AddressFamily.InterNetwork ? parsed : null;
+            address = value != null && ParameterList.IsDottedQuad(value) && IPAddress.TryParse(value, out var parsed) ? parsed : null;
             return address != null;
         }
 

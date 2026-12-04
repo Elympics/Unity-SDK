@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Net;
 using UnityEngine;
 #if UNITY_EDITOR
 using UnityEditor;
@@ -99,7 +98,7 @@ namespace Elympics
         public int InputLagTicks => inputLagTicks;
 
         public bool DetailedNetworkLog => detailedNetworkLog;
-        public string IpForHalfRemoteMode => ApplicationParameters.Parameters.HalfRemoteIp.GetValue(IPAddress.Parse(ipForHalfRemoteMode)).ToString();
+        public string IpForHalfRemoteMode => ApplicationParameters.Parameters.HalfRemoteIp.GetValue()?.ToString() ?? ipForHalfRemoteMode;
         public ushort PortForHalfRemoteMode => ApplicationParameters.Parameters.HalfRemotePort.GetValue(WebPortForHalfRemoteMode);
         public ushort WebPortForHalfRemoteMode => webPortForHalfRemoteMode;
         public bool RecordSnapshots => recordSnapshots;

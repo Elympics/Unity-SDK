@@ -29,8 +29,8 @@ else
 fi
 
 mkdir -p "$ASSETS_FOLDER" "$PACKAGES_FOLDER"
-# Rider: generate_solution_files.sh calls its SyncSolution
-echo '{ "dependencies": { "com.unity.ide.rider": "3.0.39" } }' > "${PACKAGES_FOLDER}/manifest.json"
+# Rider: generate_solution_files.sh calls its SyncSolution. Pipeline: the optional CLI commands and their tests.
+echo '{ "dependencies": { "com.unity.ide.rider": "3.0.39", "com.unity.pipeline": "1.0.0" } }' > "${PACKAGES_FOLDER}/manifest.json"
 
 echo "Moving Package files to appropriate directories"
 

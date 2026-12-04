@@ -52,16 +52,6 @@ namespace Elympics.Editor.Config
             var totalPredictionLimit = inspectorTree.Q<Label>("total-prediction-limit");
 
             var halfRemoteRecordSnapshot = inspectorTree.Q<Toggle>("half-remote-record-snapshot");
-            foreach (var (id, loader) in new (string, Action<HalfRemoteLagConfig>)[]
-                     {
-                         ("lag-preset-lan", c => c.LoadLan()),
-                         ("lag-preset-broadband", c => c.LoadBroadband()),
-                         ("lag-preset-slow-broadband", c => c.LoadSlowBroadband()),
-                         ("lag-preset-lte", c => c.LoadLTE()),
-                         ("lag-preset-3g", c => c.Load3G()),
-                         ("lag-preset-total-mess", c => c.LoadTotalMess()),
-                     })
-                inspectorTree.Q<Button>(id).clicked += () => loader(gameConfig.HalfRemoteLagConfig);
             var snapshotReplayPath = inspectorTree.Q<TextField>("snapshot-replay-path");
             var snapshotReplayError = inspectorTree.Q<HelpBox>("snapshot-replay-error");
 

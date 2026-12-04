@@ -1,5 +1,4 @@
 using System.IO;
-using System.Linq;
 using Elympics.Core.Logger;
 using Elympics.Editor.Config;
 using UnityEditor;
@@ -10,13 +9,8 @@ namespace Elympics.Editor
 {
     public static class ElympicsTools
     {
-        [MenuItem(ElympicsEditorMenuPaths.ManageGamesInElympics, priority = 1)]
-        internal static void OpenManageGamesInElympicsWindow()
-        {
-            var elympicsConfig = LoadOrCreateConfig();
-            var serializedElympicsConfig = new SerializedObject(elympicsConfig);
-            _ = ManageGamesInElympicsWindow.ShowWindow(serializedElympicsConfig);
-        }
+        [MenuItem(ElympicsEditorMenuPaths.OpenElympicsSettings, priority = 1)]
+        internal static void OpenElympicsSettings() => ElympicsSettings.Open();
 
         private static ElympicsConfig LoadOrCreateConfig() => ElympicsConfig.Load() ?? CreateConfigAsset();
 
@@ -56,19 +50,6 @@ namespace Elympics.Editor
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             return newConfig;
-        }
-
-        internal static string CreateAndActivateGameConfig(ElympicsConfig config, string gameId, string name)
-        {
-            var gameConfig = ScriptableObject.CreateInstance<ElympicsGameConfig>();
-            gameConfig.gameId = gameId;
-            gameConfig.gameName = name;
-            EnsureElympicsResourcesDirectoryExists();
-            var safeName = new string(name.Select(character => char.IsLetterOrDigit(character) ? character : '_').ToArray());
-            var path = AssetDatabase.GenerateUniqueAssetPath($"{ElympicsConfig.ElympicsResourcesPath}/{safeName}GameConfig.asset");
-            AssetDatabase.CreateAsset(gameConfig, path);
-            _ = RegisterAndActivateGameConfig(config, gameConfig);
-            return path;
         }
 
         /// <returns>True if the game config wasn't in <paramref name="config"/> yet.</returns>

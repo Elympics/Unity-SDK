@@ -5,9 +5,9 @@ namespace Elympics
         private const string Label_BehaviourNotModifiable = "This behaviour is not modifiable";
         private const string Label_ObservedMonoBehaviours = "Observed MonoBehaviours:";
 
-        private const string Label_TransformExistRigidbodyWarning = "<color=yellow>Warning! Behaviour contains Transform Synchronizer. Adding Rigidbody synchronizer may cause performance and synchronization issues.</color> <a href=\"https://docs.elympics.cc/guide/state/#elympicstransformsynchronizer\"></a>";
-        private const string Label_RigidBodyExistExistTransformWarning = "<color=yellow>Warning! Behaviour contains RigidBody Synchronizer. Adding Transform synchronizer may cause performance and synchronization issues.</color> <a href=\"https://docs.elympics.cc/guide/state/#elympicsrigidbodysynchronizer\"></a>";
-        private const string Label_TransformAndRigidBodyExistWarning = "<color=yellow>Warning! Behaviour contains both Transform and RigidBody Synchronizer. Having both may cause performance and synchronization issues.</color> <a href=\"https://docs.elympics.cc/guide/state/#elympicsrigidbodysynchronizer\"></a>";
+        private const string Label_TransformExistRigidbodyWarning = "<color=yellow>Warning! Behaviour contains Transform Synchronizer. Adding Rigidbody synchronizer may cause performance and synchronization issues.</color> <a href=\"https://docs.elympics.ai/guide/state/#elympicstransformsynchronizer\"></a>";
+        private const string Label_RigidBodyExistExistTransformWarning = "<color=yellow>Warning! Behaviour contains RigidBody Synchronizer. Adding Transform synchronizer may cause performance and synchronization issues.</color> <a href=\"https://docs.elympics.ai/guide/state/#elympicsrigidbodysynchronizer\"></a>";
+        private const string Label_TransformAndRigidBodyExistWarning = "<color=yellow>Warning! Behaviour contains both Transform and RigidBody Synchronizer. Having both may cause performance and synchronization issues.</color> <a href=\"https://docs.elympics.ai/guide/state/#elympicsrigidbodysynchronizer\"></a>";
 
         /* todo add LINK text in href RichText after after migrating to 2021.3 where Unity GUI is able to detect hyperlink text click ~kpieta 25.10.2022 https://docs.unity3d.com/2021.3/Documentation/ScriptReference/EditorGUI-hyperLinkClicked.html.*/
 

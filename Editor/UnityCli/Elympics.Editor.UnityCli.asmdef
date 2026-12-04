@@ -20,7 +20,15 @@
         "Newtonsoft.Json.dll"
     ],
     "autoReferenced": true,
-    "defineConstraints": [],
-    "versionDefines": [],
+    "defineConstraints": [
+        "ELYMPICS_UNITY_PIPELINE"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.pipeline",
+            "expression": "1.0.0",
+            "define": "ELYMPICS_UNITY_PIPELINE"
+        }
+    ],
     "noEngineReferences": false
 }

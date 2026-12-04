@@ -37,7 +37,6 @@ var launcher = ElympicsMatchLauncher.Instance;
 
 var result = await launcher.LaunchOnlineAsync(gameId, new OnlineLaunchData(
     serverAddress: matchmaking.WebServerAddress,
-    useTcpUdpInsteadOfWebRtc: null,              // null: ElympicsGameConfig decides
     matchId: matchmaking.MatchId,
     userSecret: matchmaking.UserSecret,
     userId: myUserId,
@@ -66,13 +65,12 @@ only stops waiting. It does not cancel the launch: use `ReturnToBootAsync` for t
 
 All launch data is immutable and validated at launch.
 
-**`OnlineLaunchData`**: every field is required, except the region, the transport and the player data. Of
+**`OnlineLaunchData`**: every field is required, except the region and the player data. Of
 `UserSecret` and `JoinToken`, one is enough.
 
 | Field | Meaning |
 |---|---|
-| `ServerAddress` | With WebRTC, the web signaling address (absolute, or relative to the game servers endpoint). With TCP/UDP, `ip:port` |
-| `UseTcpUdpInsteadOfWebRtc` | `null` means `ElympicsGameConfig.UseWeb` decides. TCP/UDP is `UnsupportedMode` on WebGL |
+| `ServerAddress` | The web signaling address (absolute, or relative to the game servers endpoint) |
 | `MatchId`, `UserSecret` | From matchmaking. See [the "secrets"](#userSecret) |
 | `JoinToken` | Optional signed join token for the game server (`joinToken` in host JSON). When set, it is sent instead of `UserSecret`. See [the "secrets"](#userSecret) |
 | `UserId`, `MatchedPlayers` | The local player must be one of the players. There must be no duplicates and no more than `MaxPlayers` players. The order defines player indices |
@@ -93,8 +91,7 @@ otherwise `ElympicsGameConfig`.
 
 | Field | Falls back to |
 |---|---|
-| `ServerAddress` (`ip:port`) | `ELYMPICS_HALF_REMOTE_IP` / `_PORT`, else the config IP and the port of the transport in use |
-| `UseTcpUdpInsteadOfWebRtc` | `UseWeb` |
+| `ServerAddress`: `ip:port` (IPv4), or the `http://`/`https://` URL the server's signaling is reached at, with an optional port and path but no user info, query or fragment. A `0.0.0.0` host, or `localhost` over `http://`, connects to `127.0.0.1` | `ELYMPICS_HALF_REMOTE_URL` (same URL form), else `ELYMPICS_HALF_REMOTE_IP` / `_PORT`, else the config IP and web port |
 | `PlayerIndex` | `ELYMPICS_HALF_REMOTE_PLAYER_INDEX`, else the config player index |
 | `RegionName`, `QueueName` | the config's test match data |
 | `GameEngineData`, `MatchmakerData` of the local player | its entry in the config's test players |
@@ -102,15 +99,23 @@ otherwise `ElympicsGameConfig`.
 
 The player list itself always comes from `TestPlayers`, as the server derives the same player IDs from its own config.
 The client doesn't receive the server's custom matchmaking data, so give both of them the same value.
+The client signals over plain HTTP, which Unity allows only to localhost unless Player Settings > "Allow downloads over HTTP" permits it.
+A client given another machine's address fails at once with `InsecureHttpNotAllowedException`, and client builds warn about it.
+A server bound to an address other than `0.0.0.0` answers 400 to requests whose Host header names anything else, which is why the client turns an `http://localhost` URL into `127.0.0.1`.
+
+To signal over HTTPS instead, put a TLS reverse proxy in front of the server (which stays on plain HTTP) and give the client its URL,
+e.g. `--half-remote-url=https://dev.example`, or `index.html?halfRemoteUrl=https://dev.example` in a WebGL build.
+The client posts to `<url>/v2/doSignaling/…`, and the server answers only `/v2/doSignaling/`, so a proxy serving it under a path
+(`https://dev.example/signaling`) must strip that prefix. Unless the server listens on `0.0.0.0`, the proxy must also send the server's IP
+as the Host (some proxies, such as Caddy, pass the client's Host by default). HTTPS covers signaling only: the match's WebRTC traffic still needs
+a direct UDP route to the server (LAN or VPN) or a TURN server.
 
 **`HalfRemoteServerLaunchData`**: every field is optional.
 
 | Field | Meaning | Default |
 |---|---|---|
-| `Protocols` | `TcpUdp`, `WebRtc` or `Both` | `Both` |
-| `ServerHostname` | IP address to listen on | the config IP |
-| `TcpUdpPort` | used only with `TcpUdp` (ignored with a warning otherwise) | the config TCP port |
-| `SignalingPort` | used only with `WebRtc` (ignored with a warning otherwise) | the config web port |
+| `ServerHostname` | IPv4 address to listen on (Mono's `HttpListener` rejects IPv6). `0.0.0.0` means every interface; the default `127.0.0.1` accepts only clients on the same machine | `ELYMPICS_HALF_REMOTE_IP`, else the config IP |
+| `SignalingPort` | the web port to listen on | `ELYMPICS_HALF_REMOTE_PORT`, else the config web port |
 | `MaxPlayers` | how many test players the match uses, at most `ElympicsGameConfig.MaxPlayers` | all of them |
 | `CustomMatchmakingData` | string pairs of the match, e.g. `:pub:seed` for `InitialMatchPlayerDatasGuid.Seed`. An empty dictionary means none (an empty array on the wire means unset) | `ELYMPICS_CUSTOM_MATCHMAKING_DATA`, else the config's test match data |
 
@@ -159,8 +164,6 @@ window.addEventListener('elympics', (e) => {
   When it is absent, empty, or left without URLs after filtering, the client asks the game server. URLs on port 53 are
   dropped.
 - JSON has no nullables, so an unset field is `""`, `[]` or `0`, and `-1` for `playerIndex`.
-- The transport is `transport: "" | "webRtc" | "tcpUdp"`, and the protocols are
-  `protocols: "" | "tcpUdp" | "webRtc" | "both"`.
 - `gameEngineData` is base64. A `Uint8Array` is converted for you.
 - `customMatchmakingData` is an array of `{ key, value }` strings, e.g. `[{ "key": ":pub:seed", "value": "42" }]`.
   A key must not be empty or repeated.
@@ -224,7 +227,7 @@ Requests carry no version, so a host that needs one checks it on `ready`.
 |---|---|
 | `InvalidPayload` | malformed JSON, a missing or unparseable field, or data the game or mode rejects (e.g. a replay of another game version) |
 | `UnknownGame` | the game ID is not among the available games, or that game has no gameplay scene |
-| `UnsupportedMode` | not supported on this platform (a half-remote server on WebGL or iOS, TCP/UDP or a local replay path on WebGL, a half-remote client in a WebGL player without `ELYMPICS_WEBGL_HALF_REMOTE`) |
+| `UnsupportedMode` | not supported on this platform (a half-remote server on WebGL or iOS, a local replay path on WebGL, a half-remote client in a WebGL player without `ELYMPICS_WEBGL_HALF_REMOTE`) |
 | `SceneLoadFailed` | the gameplay scene could not be loaded (is it in Build Settings?) or initialized |
 | `ConnectionFailed` | connecting to or joining the game server failed, or a replay download failed |
 | `Timeout` | the match was not joined within the launch timeout |
@@ -241,7 +244,7 @@ bearer token. Those are never part of launch data, and no account bearer token e
 
 `joinToken` is the signed successor of `userSecret`: a short-lived JWT for one match and one user,
 issued by the backend. When launch data carries one, the SDK sends it to the game server in place of `userSecret`,
-on every transport and on every reconnect. With a join token, `userSecret` is sent empty, so the launch can join only
+on every connect and reconnect. With a join token, `userSecret` is sent empty, so the launch can join only
 a game server in a join-token mode (`jwt_or_user_secret` or `jwt`). An older game server, or one in the `user_secret`
 mode, can't authenticate it. Like `userSecret`, it is never logged.
 
@@ -254,13 +257,16 @@ and reports it in `ready.warnings`.
 Client builds fail if the boot scene is set but missing from Build Settings, or is a gameplay scene. An unset
 boot scene is only a build warning: it is the supported way to boot straight into a gameplay scene.
 
+The boot scene path follows the scene asset when it is moved or renamed. The Editor updates it on scene imports and
+moves, when the `ElympicsConfig` inspector opens, and before a client build.
+
 ## Starting a match without a host: `ELYMPICS_LAUNCH_MODE`
 
 The `ELYMPICS_LAUNCH_MODE` parameter (`--elympics-launch-mode=…`, an environment variable, or the URL query
 `elympicsLaunchMode`) starts a match as soon as the gameplay scene loads. Its values are `halfRemoteClient`,
 `halfRemoteServer`, `singlePlayer` and `snapshotReplay`.
 
-Its data comes from the half-remote parameters (`--half-remote-ip`, `--half-remote-port`,
+Its data comes from the half-remote parameters (`--half-remote-url` (client only), `--half-remote-ip`, `--half-remote-port`,
 `--half-remote-player-index`), from `ELYMPICS_CUSTOM_MATCHMAKING_DATA` (see below) and from `ELYMPICS_REPLAY_PATH`
 (`--elympics-replay-path`, a path or URL). Everything else comes from `ElympicsGameConfig`.
 
@@ -327,6 +333,18 @@ half-remote server and three clients.
   so a launch fails with `SceneLoadFailed` otherwise. The window says so when the selected game's scene is missing.
 
 The samples launch the same way. Open a sample's boot or gameplay scene and use the window.
+
+## Simulating network conditions
+
+The SDK doesn't simulate latency or packet loss itself. Use an OS-level tool instead. It affects every match, including
+online ones, and has no fixed random seed, so runs differ.
+
+- **Windows:** [clumsy](https://jagt.github.io/clumsy/). Use this filter for a half-remote match:
+  `outbound and loopback and udp`.
+  WinDivert sees loopback traffic only as outbound, so keep `outbound` in the filter. WebRTC uses random UDP ports.
+- **Linux:** `sudo tc qdisc add dev lo root netem delay 80ms 10ms loss 2%` adds 80 ms delay with 10 ms jitter and 2% loss
+  on loopback. Remove it with `sudo tc qdisc del dev lo root`.
+- **macOS:** Network Link Conditioner, or `dnctl` with `pfctl`. Not verified for loopback traffic.
 
 ## Quitting, per platform
 

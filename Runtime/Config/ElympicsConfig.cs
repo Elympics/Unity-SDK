@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Elympics.Core.Logger;
-using JetBrains.Annotations;
 using UnityEngine;
 #if UNITY_EDITOR
 using UnityEditor;
@@ -18,9 +17,6 @@ namespace Elympics
         public const string ElympicsResourcesPath = "Assets/Resources/Elympics";
         internal const string PathInResourcesDefault = "Elympics/ElympicsConfig";
         public static string PathInResources { get; internal set; } = PathInResourcesDefault;
-
-        [SerializeField] private string elympicsWebEndpoint = "https://api.elympics.cc";
-        [SerializeField] private string elympicsGameServersEndpoint = "https://gs.elympics.ai";
 
         [SerializeField] internal List<ElympicsGameConfig> availableGames = new();
 
@@ -46,22 +42,6 @@ namespace Elympics
         [InitializeOnLoadMethod]
 #endif
         private static void UpdateSdkVersion() => sdkVersion = ElympicsVersionRetriever.GetVersionStringFromAssembly();
-
-        internal string ElympicsApiEndpoint => ApplicationParameters.Parameters.ApiEndpoint.GetValue(GetV2Endpoint("api"))
-            .GetAbsoluteOrRelativeString();
-
-        internal string ElympicsGameServersEndpoint => ApplicationParameters.Parameters.GameServersEndpoint.GetValue(new UriBuilder(elympicsGameServersEndpoint).Uri)
-            .GetAbsoluteOrRelativeString();
-
-        internal Uri ElympicsReplaySource => ApplicationParameters.Parameters.ReplaySource.GetValue(GetV2Endpoint("replay"));
-
-        internal string ElympicsAvailableRegionsUrl => ElympicsApiEndpoint.AppendPathSegments(ElympicsApiModels.ApiModels.Regions.Routes.AllRegionsRouteUnityFormat).ToString();
-        internal string GameAvailableRegionsUrl(string gameId) =>
-            ElympicsApiEndpoint.AppendPathSegments(string.Format(ElympicsApiModels.ApiModels.Regions.Routes.RegionForGameIdRoute, gameId)).ToString();
-
-        [PublicAPI]
-        public Uri GetV2Endpoint(string serviceName) =>
-            elympicsWebEndpoint.AppendPathSegments("v2", serviceName);
 
         public IReadOnlyList<ElympicsGameConfig> AvailableGames => availableGames;
 
@@ -108,67 +88,26 @@ namespace Elympics
                 throw ElympicsLogger.LogExceptionAndReturn(new ArgumentOutOfRangeException(nameof(game)));
         }
 
+#if UNITY_EDITOR
+        /// <summary>Re-derives <see cref="BootScene"/> from the scene asset, whose path goes stale after a move or rename.</summary>
+        internal void RefreshBootScene()
+        {
+            if (bootSceneAsset == null)
+                return;
+            var path = AssetDatabase.GetAssetOrScenePath(bootSceneAsset);
+            if (path == bootScene)
+                return;
+            bootScene = path;
+            EditorUtility.SetDirty(this);
+        }
+#endif
+
         internal static void UpdateLoggerState(ElympicsGameConfig gameConfig)
         {
             var gameId = Guid.TryParse(gameConfig.GameId, out var parsedId) ? parsedId : Guid.NewGuid();
             ElympicsLogger.State.SetGame(gameId, gameConfig.GameVersion);
             ElympicsLogger.State.SetGameName(gameConfig.GameName);
-            if (gameConfig.UseWeb)
-                ElympicsLogger.State.SetWebRtc();
-            else
-                ElympicsLogger.State.SetTcpUdp();
+            ElympicsLogger.State.SetWebRtc();
         }
-
-#if UNITY_EDITOR
-
-        #region EditorPrefs
-
-        private const string UsernameKey = "Username";
-        private const string PasswordKey = "Password";
-        private const string RefreshTokenKey = "RefreshToken";
-        private const string AuthTokenKey = "AuthToken";
-        private const string AuthTokenExpKey = "AuthTokenExp";
-        private const string IsLoginKey = "IsLogin";
-
-
-        public static string Username
-        {
-            get => EditorPrefs.GetString(UsernameKey);
-            set => EditorPrefs.SetString(UsernameKey, value);
-        }
-
-        public static string Password
-        {
-            get => EditorPrefs.GetString(PasswordKey);
-            set => EditorPrefs.SetString(PasswordKey, value);
-        }
-
-        public static string RefreshToken
-        {
-            get => EditorPrefs.GetString(RefreshTokenKey);
-            set => EditorPrefs.SetString(RefreshTokenKey, value);
-        }
-
-        public static string AuthToken
-        {
-            get => EditorPrefs.GetString(AuthTokenKey);
-            set => EditorPrefs.SetString(AuthTokenKey, value);
-        }
-
-        public static string AuthTokenExp
-        {
-            get => EditorPrefs.GetString(AuthTokenExpKey);
-            set => EditorPrefs.SetString(AuthTokenExpKey, value);
-        }
-
-        public static bool IsLogin
-        {
-            get => EditorPrefs.GetBool(IsLoginKey);
-            set => EditorPrefs.SetBool(IsLoginKey, value);
-        }
-
-        #endregion
-
-#endif
     }
 }

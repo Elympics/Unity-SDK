@@ -93,7 +93,14 @@ namespace Elympics
             request.SetTestCertificateHandlerIfNeeded();
 
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            _ = request.SendWebRequest();
+            try
+            {
+                _ = request.SendWebRequest();
+            }
+            catch (InvalidOperationException e) when (_signalingUri.Scheme == Uri.UriSchemeHttp)
+            {
+                throw logger.LogExceptionAndReturn(new InsecureHttpNotAllowedException(_signalingUri, e));
+            }
             await UniTask.WaitUntil(() => request.isDone, cancellationToken: cts.Token).WithTimeout(timeout, cts.Token);
             cts.Cancel();
             if (!request.isDone)
@@ -128,5 +135,16 @@ namespace Elympics
             public string? Text;
             public long Code;
         }
+    }
+
+    /// <summary>Unity refused a plain HTTP request because of the "Allow downloads over HTTP" Player Setting. Retrying can't help.</summary>
+    internal sealed class InsecureHttpNotAllowedException : ElympicsException
+    {
+        public InsecureHttpNotAllowedException(Uri uri, Exception innerException)
+            : base($"Unity blocked the HTTP request to {uri.Host}:{uri.Port}: Player Settings > Other Settings > \"Allow downloads over HTTP\" "
+                + "allows plain HTTP only to localhost in this Editor or build, and this signaling server is reached over HTTP. "
+                + "Fix: set \"Allow downloads over HTTP\" to \"Always allowed\" (or \"Allowed in development builds\" for development builds), "
+                + "give the server an https:// address, or run it on this machine and connect to 127.0.0.1.", innerException)
+        { }
     }
 }

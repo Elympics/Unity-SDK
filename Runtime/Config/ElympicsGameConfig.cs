@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Net;
 using UnityEngine;
 #if UNITY_EDITOR
 using UnityEditor;
@@ -24,7 +23,6 @@ namespace Elympics
         [SerializeField] internal SceneAsset? gameplaySceneAsset;
 #endif
 
-        [SerializeField] private bool useWeb;
         [SerializeField] private bool enableReconnect;
         [SerializeField] private ClientConnectionSettings connectionConfig = new();
 
@@ -65,7 +63,6 @@ namespace Elympics
 
         // Launch defaults: used by the Match Launcher window, ELYMPICS_LAUNCH_MODE and launch data that leaves them unset.
         [SerializeField] private string ipForHalfRemoteMode = "127.0.0.1";
-        [SerializeField] private ushort tcpPortForHalfRemoteMode = 9101;
         [SerializeField] private ushort webPortForHalfRemoteMode = 9102;
         [SerializeField] private bool recordSnapshots;
         [SerializeField] private string snapshotFilePath = "";
@@ -90,14 +87,6 @@ namespace Elympics
         public int MaxPlayers => Math.Clamp(maxPlayers, MinPlayersAllowed, MaxPlayersAllowed);
         public string GameplayScene => gameplayScene;
 
-        public bool UseWeb =>
-#if UNITY_WEBGL
-            true;
-#else
-            ApplicationParameters.Parameters.ShouldUseWebRtc.Priority >= ApplicationParameters.Parameters.ShouldUseTcpUdp.Priority
-                ? ApplicationParameters.Parameters.ShouldUseWebRtc.GetValue(useWeb)
-                : !ApplicationParameters.Parameters.ShouldUseTcpUdp.GetValue(!useWeb);
-#endif
         public bool ReconnectEnabled => enableReconnect;
         public ClientConnectionSettings ConnectionConfig => connectionConfig;
 
@@ -109,10 +98,8 @@ namespace Elympics
         public int InputLagTicks => inputLagTicks;
 
         public bool DetailedNetworkLog => detailedNetworkLog;
-        public string IpForHalfRemoteMode => ApplicationParameters.Parameters.HalfRemoteIp.GetValue(IPAddress.Parse(ipForHalfRemoteMode)).ToString();
-        public ushort PortForHalfRemoteMode => GetPortForHalfRemoteMode(UseWeb);
-        internal ushort GetPortForHalfRemoteMode(bool useWeb) => ApplicationParameters.Parameters.HalfRemotePort.GetValue(useWeb ? WebPortForHalfRemoteMode : TcpPortForHalfRemoteMode);
-        public ushort TcpPortForHalfRemoteMode => tcpPortForHalfRemoteMode;
+        public string IpForHalfRemoteMode => ApplicationParameters.Parameters.HalfRemoteIp.GetValue()?.ToString() ?? ipForHalfRemoteMode;
+        public ushort PortForHalfRemoteMode => ApplicationParameters.Parameters.HalfRemotePort.GetValue(WebPortForHalfRemoteMode);
         public ushort WebPortForHalfRemoteMode => webPortForHalfRemoteMode;
         public bool RecordSnapshots => recordSnapshots;
         public string SnapshotFilePath => snapshotFilePath;
@@ -146,15 +133,7 @@ namespace Elympics
         public InitialMatchData TestMatchData => testMatchData;
         public List<InitialUserData> TestPlayers => testPlayers;
 
-        [SerializeField] private HalfRemoteLagConfig halfRemoteLagConfig = new();
         [SerializeField] private ReconciliationFrequencyEnum reconciliationFrequency = ReconciliationFrequencyEnum.OnlyIfNeeded;
-        public HalfRemoteLagConfig HalfRemoteLagConfig
-        {
-            get => halfRemoteLagConfig;
-#if UNITY_EDITOR
-            set => halfRemoteLagConfig = value;
-#endif
-        }
 
         public ReconciliationFrequencyEnum ReconciliationFrequency
         {
@@ -166,24 +145,6 @@ namespace Elympics
 
 
         internal void ProcessElympicsConfigDataChanged() => DataChanged?.Invoke();
-
-        public static bool GetUseWeb(bool defaultUseWeb)
-        {
-#if UNITY_WEBGL
-            return true;
-#else
-            return defaultUseWeb;
-#endif
-        }
-
-        public static bool IsOverridenByWebGL()
-        {
-#if UNITY_WEBGL
-            return true;
-#else
-            return false;
-#endif
-        }
 
         void ISerializationCallbackReceiver.OnBeforeSerialize() { }
 

@@ -4,17 +4,19 @@ Generated from `MEMORY.md`; don't edit by hand. Details, reasons, examples and t
 
 ## Code
 - **Handshake TCS before connecting; WebRtcConfig from Default:** never a bare `new WebRtcConfig { … }`.
+- **Open data channel ≠ peer listening:** wait for one reply over the channel before sending a join.
 - **UITK Bind() discards earlier .value writes:** write the serialized property or use `OnValidate`.
 - **MPPM CurrentPlayer throws without the package:** read it only via `PlayModeInstance` (`ELYMPICS_MPPM`).
 - **MPPM virtual players run the main Editor's scenes:** load the needed scene yourself.
 - **Vendored BCL DLLs:** need the plugin define constraint `!UNITY_6000_5_OR_NEWER`.
-- **com.unity.webrtc threads in every Editor:** `ELYMPICS_LAZY_WEBRTC_CONTEXT`; `EditorWebRtcContext.EnsureInitialized()`.
+- **Vendored test DLLs are explicitly referenced:** `isExplicitlyReferenced: 1`, or e.g. NSubstitute breaks other packages.
+- **com.unity.webrtc threads in every Editor:** `ELYMPICS_LAZY_WEBRTC_CONTEXT`; `EnsureInitialized()`; tests dispose once per fixture after a 0.5 s drain.
 - **WebGL size:** optional engine-module components go in their own never-referenced assembly.
 - **com.unity.webrtc disposes all on quit in players:** tolerate `ObjectDisposedException` at shutdown.
 - **Method names start with a verb:** `CreatePlayer(...)`, not `Player(...)`, test helpers included.
 
 ## API and compatibility
-- **com.unity.pipeline 0.8 is the floor:** keep it as the minimum; verify commands by listing, never by uploading.
+- **com.unity.pipeline is optional, 1.0+:** never in `package.json`; CLI asms gated by `ELYMPICS_UNITY_PIPELINE`; verify by listing.
 
 ## Verification
 - **dotnet format --include:** file paths, `folder/` or a glob; nothing outside the host dir (use the csproj); no match exits 0.
@@ -24,9 +26,9 @@ Generated from `MEMORY.md`; don't edit by hand. Details, reasons, examples and t
 - **Generated csprojs follow the build target:** also compile the other side of each platform `#if`.
 - **Stale host csprojs:** after adding files, regenerate them (Rider `SyncSolution` via `eval`) before mpc or `dotnet build`.
 - **Host Editor may be on the Server sub-target:** check `standaloneBuildSubtarget` before setting defines.
+- **Scratch Editors share endpoint EditorPrefs:** no script or test writes `Elympics.*` keys; use `SetTestOverride` or `ELYMPICS_*`.
 - **Editor API tests need EditorApiScope:** fakes for any code that may hit the backend; real transport deadlocks blocking tests.
-- **Scratch Editors share the Elympics login:** use the developer's endpoint or a dead one, never another live backend; check the login afterwards.
-- **Pipeline CLI:** flags after `command`; `eval` ~5 s, public API; long work via `run_script`; set `UNITY_PROJECT_PATH`; check tests > 0; compile errors leave PlayMode `test_status` stuck at `running`.
+- **Pipeline CLI:** flags after `command`; `script eval` ~5 s; long work via `script run`; set `UNITY_PROJECT_PATH`; `--filter` is a prefix; tests > 0.
 - **MPPM virtual players:** own pipeline via `UNITY_PROJECT_PATH=<host>/Library/VP/<id>`; read logs via `Application.consoleLogPath`.
 
 ## Configuration
@@ -38,7 +40,6 @@ Generated from `MEMORY.md`; don't edit by hand. Details, reasons, examples and t
 - **Ignore "LF will be replaced by CRLF":** `.gitattributes` normalizes line endings; don't check them.
 
 ## Situational (see MEMORY.md)
-- StreamingAssets upload rules
 - runInBackground PlayerSetting
 - BuildPlayer Server subtarget
 - 6.5+ re-reports scripts

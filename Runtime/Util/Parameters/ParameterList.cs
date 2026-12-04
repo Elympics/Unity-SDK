@@ -23,27 +23,21 @@ namespace Elympics
             parse: IPAddress.Parse, validate: IsDottedQuad)
         { ExpectedFormat = "an IPv4 address" };
         public readonly ValueParameter<ushort> HalfRemotePort = new("ELYMPICS_HALF_REMOTE_PORT", "port", "half-remote-port");
+        /// <summary>Where a half-remote client reaches the server's signaling, e.g. <c>https://dev.example</c>. Beats <see cref="HalfRemoteIp"/> and <see cref="HalfRemotePort"/> on the client.</summary>
+        public readonly Parameter<Uri> HalfRemoteUrl = new("ELYMPICS_HALF_REMOTE_URL", "halfRemoteUrl", "half-remote-url",
+            parse: value => LaunchDataParsing.TryParseSignalingUrl(value, out var url) ? url : throw new ArgumentException(
+                $"Invalid half-remote URL: {value}. Fix: give an http:// or https:// URL with an optional port and path but no user info, query or fragment."));
 
         public readonly Parameter<Uri> ApiEndpoint = new("ELYMPICS_API", "elympicsApi", "elympics-api",
-            parse: ParseUri);
+            parse: ParseUri, checkValue: CreateEndpointCheck("elympicsApi", EndpointHostPolicy.ElympicsDomains));
+        public readonly Parameter<Uri> PlatformEndpoint = new("ELYMPICS_PLATFORM", "elympicsPlatform", "elympics-platform",
+            parse: ParseUri, checkValue: CreateEndpointCheck("elympicsPlatform", EndpointHostPolicy.PlatformDomains));
+        public readonly Parameter<string> GuestSlot = new("ELYMPICS_GUEST_SLOT", "elympicsGuestSlot", "elympics-guest-slot");
         public readonly Parameter<Uri> GameServersEndpoint = new("ELYMPICS_GS", "elympicsGs", "elympics-gs",
-            parse: ParseUri);
+            parse: ParseUri, checkValue: CreateEndpointCheck("elympicsGs", EndpointHostPolicy.ElympicsDomains));
 
-        // Read by the PlayPad lobby.
         public readonly Parameter<Uri> LobbyEndpoint = new("ELYMPICS_LOBBY", "elympicsLobby", "elympics-lobby",
-            parse: ParseUri);
-        public readonly Parameter<Uri> AuthEndpoint = new("ELYMPICS_AUTH", "elympicsAuth", "elympics-auth",
-            parse: ParseUri);
-        public readonly Parameter<string> ClientSecret =
-            new("ELYMPICS_CLIENT_SECRET", "elympicsClientSecret", "elympics-client-secret") { IsSensitive = true };
-
-        public readonly Parameter<Uri> ReplaySource = new("ELYMPICS_REPLAY", "elympicsReplay", "elympics-replay",
-            parse: ParseUri);
-
-        public readonly ValueParameter<bool> ShouldUseWebRtc = new("ELYMPICS_USE_WEBRTC", "elympicsUseWebrtc", "elympics-use-webrtc",
-            parse: ParseBoolFlag);
-        public readonly ValueParameter<bool> ShouldUseTcpUdp = new("ELYMPICS_USE_TCP_UDP", "elympicsUseTcpUdp", "elympics-use-tcp-udp",
-            parse: ParseBoolFlag);
+            parse: ParseUri, checkValue: CreateEndpointCheck("elympicsLobby", EndpointHostPolicy.ElympicsDomains));
 
         public readonly Parameter<string> HostBridge = new("ELYMPICS_HOST_BRIDGE", "elympicsHostBridge", "elympics-host-bridge",
             validate: HostBridgeValues.Contains)
@@ -73,7 +67,7 @@ namespace Elympics
         };
 
         // Not a Regex: it would link System.Text.RegularExpressions into WebGL players.
-        private static bool IsDottedQuad(string value)
+        internal static bool IsDottedQuad(string value)
         {
             var parts = value.Split('.');
             return parts.Length == 4 && parts.All(part => part.Length > 0 && part.All(char.IsDigit));
@@ -137,6 +131,9 @@ namespace Elympics
         }
 
         private static Uri ParseUri(string rawValue) => new UriBuilder(rawValue).Uri;
+
+        private static Func<Uri, ValueSource, string> CreateEndpointCheck(string queryKey, string[] trustedDomains) =>
+            (uri, source) => EndpointHostPolicy.CheckEndpoint(uri, source, queryKey, trustedDomains);
 
         /// <param name="playModeArgs">Named arguments of a Multiplayer Play Mode virtual player (see <see cref="PlayModeArguments"/>). They beat environment variables
         /// and URL queries and lose to <paramref name="args"/>. They do not count for positional arguments.</param>

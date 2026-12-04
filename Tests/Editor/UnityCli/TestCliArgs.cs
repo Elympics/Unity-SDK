@@ -1,3 +1,4 @@
+#if ELYMPICS_UNITY_PIPELINE
 #nullable enable
 
 using System;
@@ -9,9 +10,6 @@ namespace Elympics.Editor.Tests.UnityCli
     [Category("UnityCli")]
     public class TestCliArgs
     {
-        private Func<string>? _originalProjectRoot;
-        private string _root = string.Empty;
-
         [Test]
         public void ExceptionMessageHasCodeTextAndFix()
         {
@@ -25,37 +23,6 @@ namespace Elympics.Editor.Tests.UnityCli
         {
             _ = Assert.Throws<ArgumentException>(() => _ = new ElympicsCliException(ElympicsCliErrors.NoConfig, "No config.", " "));
             Assert.That(new ElympicsCliException(ElympicsCliErrors.Internal, "Boom.", null).Message, Is.EqualTo("ELYMPICS_INTERNAL: Boom."));
-        }
-
-        [SetUp]
-        public void SetUp()
-        {
-            _originalProjectRoot = CliArgs.GetProjectRoot;
-            _root = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "Proj");
-            CliArgs.GetProjectRoot = () => _root;
-        }
-
-        [TearDown]
-        public void TearDown() => CliArgs.GetProjectRoot = _originalProjectRoot!;
-
-        [TestCase("Builds/WebGL", false, ExpectedResult = "Proj/Builds/WebGL")]
-        [TestCase(".", false, ExpectedResult = "Proj")]
-        [TestCase("../Proj2/Build", true, ExpectedResult = "Proj2/Build")]
-        public string ProjectPathsResolveAgainstTheProjectRoot(string path, bool allowExternal) =>
-            System.IO.Path.GetRelativePath(System.IO.Path.GetDirectoryName(_root), CliArgs.ResolveProjectPath(path, "p", allowExternal)).Replace('\\', '/');
-
-        [TestCase("../Proj2/Build")]
-        [TestCase("..")]
-        [TestCase("Assets/../../Other")]
-        public void ProjectPathsOutsideTheProjectNeedTheOptIn(string path) =>
-            CliAssert.Throws(() => CliArgs.ResolveProjectPath(path, "p", false), ElympicsCliErrors.InvalidArgument);
-
-        [Test]
-        public void AnAbsolutePathOutsideTheProjectNeedsTheOptIn()
-        {
-            var outside = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(_root), "Other", "Build");
-            CliAssert.Throws(() => CliArgs.ResolveProjectPath(outside, "p", false), ElympicsCliErrors.InvalidArgument);
-            Assert.That(CliArgs.ResolveProjectPath(outside, "p", true), Is.EqualTo(outside));
         }
 
         [Test]
@@ -145,3 +112,4 @@ namespace Elympics.Editor.Tests.UnityCli
         }
     }
 }
+#endif

@@ -19,7 +19,6 @@ MonoBehaviour:
   gameplayScene: Assets/Samples/MatchEvents/MatchEventsGameplay.unity
   gameplaySceneAsset: {fileID: 102900000, guid: 2cda990e2423bbf4892e6590ba056729,
     type: 3}
-  useWeb: 0
   enableReconnect: 0
   connectionConfig:
     sessionConnectTimeout: 15
@@ -41,9 +40,13 @@ MonoBehaviour:
   maxAllowedLagInTicks: 15
   forceJumpThresholdInTicks: 6
   predictionLimitInTicks: 8
+  readyTimeoutSeconds: 60
+  noPlayerTimeoutSeconds: 180
+  gameStartDelaySeconds: 1
+  terminateWhenPlayersLeave: 2
+  rejoinTimeoutSeconds: 0
   detailedNetworkLog: 0
   ipForHalfRemoteMode: 127.0.0.1
-  tcpPortForHalfRemoteMode: 9101
   webPortForHalfRemoteMode: 9102
   recordSnapshots: 0
   snapshotFilePath: 
@@ -64,9 +67,4 @@ MonoBehaviour:
     gameEngineData: 
     matchmakerData: []
     customDatas: []
-  halfRemoteLagConfig:
-    DelayMs: 0
-    PacketLoss: 0
-    JitterMs: 0
-    RandomSeed: 4206969
   reconciliationFrequency: 0

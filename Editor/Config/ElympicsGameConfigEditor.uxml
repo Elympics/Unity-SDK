@@ -10,7 +10,6 @@
             <ui:TextField picking-mode="Ignore" label="Gameplay scene path" name="scene-path" binding-path="gameplayScene" readonly="true" style="-unity-text-align: upper-left;" />
             <ui:Button text="Open scene" display-tooltip-when-elided="true" name="open-scene-button" />
         </ui:GroupBox>
-        <ui:Toggle label="Use HTTPS/WebRTC" binding-path="useWeb" name="webrtc-toggle" />
     </ui:Foldout>
     <ui:VisualElement class="separator" style="height: 9px; max-width: 100%;" />
     <uie:PropertyField binding-path="connectionConfig" name="connection-config" label="&lt;b&gt;Connection config&lt;/b&gt;" />
@@ -42,24 +41,9 @@
         <ui:Toggle label="Detailed network log" name="detailed-network-log" binding-path="detailedNetworkLog" tooltip="The log contains errors and warnings to differentiate between slight and serious throttle" />
         <ui:Label text="Launch defaults, used by Tools &gt; Elympics &gt; Match Launcher, ELYMPICS_LAUNCH_MODE and launch data that leaves them unset." display-tooltip-when-elided="true" name="launch-defaults-summary" style="-unity-font-style: italic; white-space: normal;" />
         <ui:GroupBox name="half-remote-options" style="margin-left: 0; margin-right: 0; margin-top: 0; margin-bottom: 0;">
-            <ui:TextField picking-mode="Ignore" label="Server IP" name="half-remote-ip" tooltip="IP Address of server" binding-path="ipForHalfRemoteMode" />
-            <uie:IntegerField label="Server TCP port" name="half-remote-tcp-port" tooltip="Port TCP server listens on" binding-path="tcpPortForHalfRemoteMode" />
+            <ui:TextField picking-mode="Ignore" label="Server IP" name="half-remote-ip" tooltip="IPv4 address of the server. The server listens on it: 0.0.0.0 means every interface, 127.0.0.1 only this machine. A client given 0.0.0.0 connects to 127.0.0.1." binding-path="ipForHalfRemoteMode" />
             <uie:IntegerField label="Server Web port" name="half-remote-web-port" tooltip="Port Web server listens on" binding-path="webPortForHalfRemoteMode" />
             <ui:GroupBox name="client-half-remote-options" style="margin-left: 3px; margin-right: 0; margin-top: 0; margin-bottom: 0; padding-left: 0; padding-right: 0; padding-top: 0; padding-bottom: 0;">
-                <ui:Label text="Lag config" display-tooltip-when-elided="true" />
-                <ui:GroupBox style="margin-left: 3px; margin-right: 0; margin-top: 0; margin-bottom: 0; padding-left: 10px; padding-right: 0; padding-top: 0; padding-bottom: 0;">
-                    <ui:Foldout text="&lt;i&gt;Load preset&lt;/i&gt;" value="true" style="flex-direction: column;">
-                        <ui:GroupBox style="flex-direction: row; flex-wrap: wrap; margin-left: 0; margin-right: 0; margin-top: 0; margin-bottom: 0; padding-left: 0; padding-right: 0; padding-top: 0; padding-bottom: 0; min-width: auto; min-height: auto;">
-                            <ui:Button text="LAN" display-tooltip-when-elided="true" name="lag-preset-lan" />
-                            <ui:Button text="Broadband" display-tooltip-when-elided="true" name="lag-preset-broadband" />
-                            <ui:Button text="Slow broadband" display-tooltip-when-elided="true" name="lag-preset-slow-broadband" />
-                            <ui:Button text="LTE" display-tooltip-when-elided="true" name="lag-preset-lte" />
-                            <ui:Button text="3G" display-tooltip-when-elided="true" name="lag-preset-3g" />
-                            <ui:Button text="Total mess" display-tooltip-when-elided="true" name="lag-preset-total-mess" />
-                        </ui:GroupBox>
-                    </ui:Foldout>
-                    <uie:PropertyField binding-path="halfRemoteLagConfig" label="&lt;i&gt;Tweak values manually&lt;/i&gt;" />
-                </ui:GroupBox>
                 <uie:EnumField label="Reconcile" binding-path="reconciliationFrequency" style="margin-left: 0;" />
             </ui:GroupBox>
             <ui:GroupBox name="half-remote-init-data">

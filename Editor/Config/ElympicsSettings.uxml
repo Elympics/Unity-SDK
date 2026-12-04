@@ -1,10 +1,19 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="True">
     <ui:Label text="Elympics" name="title" style="font-size: 19px; -unity-font-style: bold; max-height: 26px; flex-shrink: 0; margin-left: 10px; margin-top: 0; margin-right: 0; margin-bottom: 0; padding-left: 0; padding-top: 0; padding-right: 0; padding-bottom: 0;" />
     <ui:ScrollView mode="Vertical" style="flex-grow: 1;">
-        <ui:VisualElement style="margin-left: 10px; margin-top: 10px;">
-            <ui:Label text="Scripting defines" name="scripting-defines-label" style="-unity-font-style: bold; margin-bottom: 2px;" />
-            <ui:VisualElement name="scripting-defines-container" />
+        <ui:VisualElement style="margin-left: 10px; margin-top: 10px; margin-right: 6px;">
+            <ui:Label text="Games" name="games-label" style="font-size: 14px; -unity-font-style: bold; margin-bottom: 4px;" />
+            <ui:HelpBox name="no-config-info" message-type="Info" text="There is no ElympicsConfig asset in this project yet." style="display: none;" />
+            <ui:Button name="create-config-button" text="Create Elympics config" style="display: none;" />
+            <ui:VisualElement name="games-container" />
+            <ui:VisualElement name="games-buttons" style="flex-direction: row; margin-top: 4px;">
+                <ui:Button name="create-game-button" text="Create game config" />
+                <ui:Button name="import-games-button" text="Find and import" />
+            </ui:VisualElement>
+            <ui:VisualElement name="game-config-container" style="margin-top: 8px;" />
             <ui:VisualElement class="separator" style="height: 9px;" />
+            <ui:Label text="Scripting defines" name="scripting-defines-label" style="font-size: 14px; -unity-font-style: bold; margin-bottom: 4px;" />
+            <ui:VisualElement name="scripting-defines-container" />
         </ui:VisualElement>
     </ui:ScrollView>
 </ui:UXML>

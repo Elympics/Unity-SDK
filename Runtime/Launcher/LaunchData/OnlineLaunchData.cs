@@ -14,13 +14,8 @@ namespace Elympics
     [PublicAPI]
     public sealed class OnlineLaunchData : LaunchData
     {
-        /// <summary>
-        /// With WebRTC, the web signaling address (absolute, or relative to the game servers endpoint of <see cref="ElympicsConfig"/>).
-        /// With TCP/UDP, <c>host:port</c>.
-        /// </summary>
+        /// <summary>The web signaling address (absolute, or relative to the game servers endpoint).</summary>
         public string ServerAddress { get; }
-        /// <summary>Null means <see cref="ElympicsGameConfig.UseWeb"/> decides.</summary>
-        public bool? UseTcpUdpInsteadOfWebRtc { get; }
         public Guid MatchId { get; }
         public string UserSecret { get; }
         /// <summary>
@@ -37,16 +32,15 @@ namespace Elympics
         public IReadOnlyList<float> MatchmakerData { get; }
         /// <summary>
         /// Per-match ICE (TURN/STUN) servers minted by the backend. Set from the launch JSON (<c>iceServers</c>) or by PlayPad.
-        /// When null or empty, the client asks the game server for them, as before.
+        /// When null or empty, the client asks the game server for them.
         /// </summary>
         internal IReadOnlyList<IceServer>? IceServers { get; init; }
 
-        public OnlineLaunchData(string serverAddress, bool? useTcpUdpInsteadOfWebRtc, Guid matchId, string userSecret, Guid userId,
+        public OnlineLaunchData(string serverAddress, Guid matchId, string userSecret, Guid userId,
             IEnumerable<Guid> matchedPlayers, string? regionName = null, IEnumerable<byte>? gameEngineData = null, IEnumerable<float>? matchmakerData = null,
             string? joinToken = null)
         {
             ServerAddress = serverAddress ?? string.Empty;
-            UseTcpUdpInsteadOfWebRtc = useTcpUdpInsteadOfWebRtc;
             MatchId = matchId;
             UserSecret = userSecret ?? string.Empty;
             JoinToken = joinToken ?? string.Empty;
@@ -61,17 +55,11 @@ namespace Elympics
         internal override Guid EventMatchId => MatchId;
         internal override Guid? EventUserId => UserId;
 
-        internal bool UsesTcpUdp(ElympicsGameConfig gameConfig) => UseTcpUdpInsteadOfWebRtc ?? !gameConfig.UseWeb;
-
         internal override bool TryValidate(ElympicsGameConfig gameConfig, ElympicsLaunchPlatform platform, out ElympicsLaunchFailure? failure)
         {
             failure = null;
             if (string.IsNullOrEmpty(ServerAddress))
                 return Fail(ElympicsLaunchErrorCode.InvalidPayload, $"{nameof(ServerAddress)} is required.", out failure);
-            if (UsesTcpUdp(gameConfig) && !platform.CanUseTcpUdp)
-                return Fail(ElympicsLaunchErrorCode.UnsupportedMode, ElympicsLaunchPlatform.NoTcpUdpMessage, out failure);
-            if (UsesTcpUdp(gameConfig) && !LaunchDataParsing.TryParseEndPoint(ServerAddress, out _))
-                return Fail(ElympicsLaunchErrorCode.InvalidPayload, $"{nameof(ServerAddress)} must be ip:port with TCP/UDP, got \"{ServerAddress}\".", out failure);
             if (string.IsNullOrEmpty(UserSecret) && string.IsNullOrEmpty(JoinToken))
                 return Fail(ElympicsLaunchErrorCode.InvalidPayload, $"{nameof(UserSecret)} or {nameof(JoinToken)} is required.", out failure);
             if (MatchedPlayers.Count == 0)

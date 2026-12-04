@@ -39,7 +39,7 @@ namespace Elympics
             request.SetSdkVersionHeader();
             request.SetTestCertificateHandlerIfNeeded();
 
-            // Request and response bodies stay out of the debug logs: they may carry credentials (e.g. a client secret, a JWT).
+            // Request and response bodies stay out of the debug logs: they may carry credentials (e.g. a guest refresh token, a JWT).
             ElympicsLogger.LogDebug($"Sending Web request: {method} {url} ({(string.IsNullOrEmpty(bodyString) ? "no request body" : $"request body: {bodyString.Length} chars")})");
             var asyncOperation = request.SendWebRequest();
             CallCallbackOnCompleted(asyncOperation, callback, ct);

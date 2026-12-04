@@ -441,7 +441,7 @@ test:disable-defines:
       - TEST_PLATFORM: [editmode, playmode]
   script:
     - *install_yq
-    - ./.scripts/ci/set_scripting_defines.sh "ELYMPICS_LAZY_WEBRTC_CONTEXT;ELYMPICS_DISABLE_USAGE_STATISTICS;ELYMPICS_DISABLE_BUILD_SCENE_VALIDATION;ELYMPICS_DISABLE_RUN_IN_BACKGROUND;ELYMPICS_DISABLE_PHYSICS2D_SCENE_CHECK"
+    - ./.scripts/ci/set_scripting_defines.sh "ELYMPICS_LAZY_WEBRTC_CONTEXT;ELYMPICS_DISABLE_BUILD_SCENE_VALIDATION;ELYMPICS_DISABLE_RUN_IN_BACKGROUND;ELYMPICS_DISABLE_PHYSICS2D_SCENE_CHECK"
     - ./.scripts/ci/test.sh
 
 test:editmode:unity-versions:
@@ -632,7 +632,7 @@ create-changelog:
     GIT_DEPTH: 0
   before_script:
     - npm install -g conventional-changelog-cli@2.2.2
-    - git config user.email "bot@elympics.cc"
+    - git config user.email "bot@elympics.ai"
     - git config user.name "Elympics Bot"
     - git remote remove gitlab_origin || true
     - git remote add gitlab_origin https://oauth2:$GITLAB_ACCESS_TOKEN@$CI_SERVER_HOST/$CI_PROJECT_NAMESPACE/$CI_PROJECT_NAME

@@ -448,7 +448,7 @@ namespace Elympics.Tests
         [UnityTest]
         public IEnumerator PreloadedReplayIsAcceptedOnWebGl() => UniTask.ToCoroutine(async () =>
         {
-            var webGlPlayer = new ElympicsLaunchPlatform(canListen: false, canUseTcpUdp: false, hasLocalFiles: false);
+            var webGlPlayer = new ElympicsLaunchPlatform(canListen: false, hasLocalFiles: false);
             var launcher = new DefaultElympicsMatchLauncher(_loader, () => _config, webGlPlayer, _ => { });
 
             // No GameSceneManager attaches in this test, so a launch past validation fails at the scene, not before it.

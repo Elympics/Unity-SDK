@@ -22,8 +22,7 @@ namespace UnityConnectors.HalfRemote
 {
     internal class HalfRemoteGameEngineProtoConnector : IDisposable, IGameEngineProtoReceiver, IWebClientInitializer
     {
-        private readonly List<IHalfRemoteGameEngineServer> _listeners;
-        private readonly IWebClientInitializer _webClientInitializer;
+        private readonly WebHalfRemoteGameEngineServer _server;
         private readonly IGameEngine _gameEngineAdapter;
 
         private static readonly Guid MatchId = Guid.NewGuid();
@@ -49,40 +48,27 @@ namespace UnityConnectors.HalfRemote
         /// <summary>Set once the server disconnects its clients, which then aren't reported as leaving.</summary>
         private volatile bool _stopped;
 
-        /// <param name="tcpListenEndpoint">Where to listen for TCP/UDP clients, or null not to.</param>
-        /// <param name="webListenEndpoint">Where to listen for WebRTC clients, or null not to.</param>
-        public HalfRemoteGameEngineProtoConnector(IGameEngine gameEngineAdapter, IPEndPoint tcpListenEndpoint, IPEndPoint webListenEndpoint, Action onAfterGameEnded = null)
+        /// <param name="webListenEndpoint">Where to listen for WebRTC signaling.</param>
+        public HalfRemoteGameEngineProtoConnector(IGameEngine gameEngineAdapter, IPEndPoint webListenEndpoint, Action onAfterGameEnded = null)
         {
-            if (tcpListenEndpoint == null && webListenEndpoint == null)
-                throw new ArgumentException("At least one listen endpoint is required.");
+            if (webListenEndpoint == null)
+                throw new ArgumentNullException(nameof(webListenEndpoint));
 
             _reliableClients = new Dictionary<Guid, GameEngineProtoClient>();
             _unreliableClients = new Dictionary<Guid, GameEngineProtoClient>();
 
             var serverNtpReceiver = new ServerNtpReceiver();
 
-            _listeners = new List<IHalfRemoteGameEngineServer>();
-            if (tcpListenEndpoint != null)
-                _listeners.Add(new TcpHalfRemoteGameEngineServer(tcpListenEndpoint, this, serverNtpReceiver));
-            if (webListenEndpoint != null)
-            {
-                var webHalfRemoteGameEngineServer = new WebHalfRemoteGameEngineServer(webListenEndpoint, this, serverNtpReceiver);
-                _webClientInitializer = webHalfRemoteGameEngineServer;
-                _listeners.Add(webHalfRemoteGameEngineServer);
-            }
-
-            foreach (var listener in _listeners)
-            {
-                listener.ClientConnectingError += OnClientConnectingError;
-                listener.ReliableClientConnected += OnReliableClientConnected;
-                listener.ReliableClientReceivingError += OnReliableClientReceivingError;
-                listener.ReliableClientReceivingEnded += OnReliableClientReceivingEnded;
-                listener.UnreliableClientConnected += OnUnreliableClientConnected;
-                listener.UnreliableClientReceivingError += OnUnreliableClientReceivingError;
-                listener.UnreliableClientReceivingEnded += OnUnreliableClientReceivingEnded;
-                listener.ListeningError += OnListeningError;
-                listener.ListeningEnded += OnListeningEnded;
-            }
+            _server = new WebHalfRemoteGameEngineServer(webListenEndpoint, this, serverNtpReceiver);
+            _server.ClientConnectingError += OnClientConnectingError;
+            _server.ReliableClientConnected += OnReliableClientConnected;
+            _server.ReliableClientReceivingError += OnReliableClientReceivingError;
+            _server.ReliableClientReceivingEnded += OnReliableClientReceivingEnded;
+            _server.UnreliableClientConnected += OnUnreliableClientConnected;
+            _server.UnreliableClientReceivingError += OnUnreliableClientReceivingError;
+            _server.UnreliableClientReceivingEnded += OnUnreliableClientReceivingEnded;
+            _server.ListeningError += OnListeningError;
+            _server.ListeningEnded += OnListeningEnded;
 
             _gameEngineAdapter = gameEngineAdapter;
             _gameEngineAdapter.InGameDataForPlayerOnReliableChannelGenerated += OnInGameDataForPlayerOnReliableChannelGenerated;
@@ -131,8 +117,7 @@ namespace UnityConnectors.HalfRemote
         private void DisconnectClients()
         {
             _stopped = true;
-            foreach (var listener in _listeners)
-                listener.Stop();
+            _server.Stop();
         }
 
         private void OnReliableClientConnected(Guid clientId, GameEngineProtoClient client)
@@ -194,8 +179,7 @@ namespace UnityConnectors.HalfRemote
 
         public void Listen()
         {
-            foreach (var listener in _listeners)
-                listener.Start();
+            _server.Start();
         }
 
         private void OnInGameDataForPlayerOnReliableChannelGenerated(byte[] data, string userId)
@@ -229,20 +213,17 @@ namespace UnityConnectors.HalfRemote
 
         public void Dispose()
         {
-            if (_listeners == null)
+            if (_server == null)
                 return;
 
             _stopped = true;
-            foreach (var listener in _listeners)
-            {
-                listener.Stop();
-                listener.Dispose();
-            }
+            _server.Stop();
+            _server.Dispose();
         }
 
         public Task<string> InitClientAndCreateAnswer(OfferWithCandidates offer)
         {
-            return (_webClientInitializer ?? throw new InvalidOperationException("The half-remote server does not listen on WebRTC.")).InitClientAndCreateAnswer(offer);
+            return _server.InitClientAndCreateAnswer(offer);
         }
     }
 }

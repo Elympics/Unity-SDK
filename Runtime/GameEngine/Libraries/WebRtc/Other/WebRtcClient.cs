@@ -2,7 +2,6 @@
 
 using System;
 using System.Linq;
-using System.Net;
 using System.Threading;
 using Elympics.Core.Logger;
 using Elympics.Cysharp.Threading.Tasks;
@@ -144,8 +143,6 @@ namespace Elympics.GameEngine.Libraries.WebRtc
             public void CreateAndBind()
             { }
 
-            public UniTask ConnectAsync(IPEndPoint remoteEndPoint, CancellationToken ct = default) => UniTask.CompletedTask;
-
             public void Send(byte[] payload)
             {
                 WebRtcNative.TrySend(_dc, payload);
@@ -236,9 +233,20 @@ namespace Elympics.GameEngine.Libraries.WebRtc
         {
             while (!ct.IsCancellationRequested)
             {
-                var asyncOp = _peerConnection.GetStats();
-                await asyncOp;
-                var report = asyncOp.Value;
+                RTCStatsReport report;
+                try
+                {
+                    var asyncOp = _peerConnection.GetStats();
+                    await asyncOp;
+                    report = asyncOp.Value;
+                }
+                // Disposing the WebRTC context (quit, or the Editor's lazy context) frees the connection without our Dispose.
+                catch (ObjectDisposedException)
+                {
+                    return;
+                }
+                if (ct.IsCancellationRequested)
+                    return;
                 var nominatedPair = report.Stats.Values.Where(s => s.Type == RTCStatsType.CandidatePair)
                     .Cast<RTCIceCandidatePairStats>()
                     .FirstOrDefault(s => s.nominated);

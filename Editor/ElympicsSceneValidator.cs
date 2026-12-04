@@ -36,7 +36,7 @@ namespace Elympics.Editor
         internal const string SetUpSceneCommand = "elympics_set_up_scene";
         internal const string ResetNetworkIdsCommand = "elympics_reset_network_ids";
         internal const string SetActiveGameCommand = "elympics_set_active_game";
-        private const string AddSceneToBuildCommand = "add_scene_to_build";
+        private const string AddSceneToBuildCommand = "scene add_to_build";
 
         public const string NoActiveGameConfig = "NO_ACTIVE_GAME_CONFIG";
         public const string NoElympicsSystem = "NO_ELYMPICS_SYSTEM";

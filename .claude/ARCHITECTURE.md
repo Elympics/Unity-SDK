@@ -14,7 +14,7 @@ Matches are started by `ElympicsMatchLauncher` (`Runtime/Launcher/`).
 4. **Suppressed:** the scene activated while its launch is being torn down.
 5. **None:** the scene waits for a launch.
 
-Configuration lives in the `ElympicsConfig` ScriptableObject (`Resources/Elympics/ElympicsConfig`), which holds a list of `ElympicsGameConfig` assets (tick rate, half-remote endpoints, lag simulation).
+Configuration lives in the `ElympicsConfig` ScriptableObject (`Resources/Elympics/ElympicsConfig`), which holds a list of `ElympicsGameConfig` assets (tick rate, half-remote address, match settings). It holds no cluster endpoints: `ElympicsEndpoints` resolves them (test override, then `ELYMPICS_*` parameters, then the Editor preference in Preferences > Elympics, then Production; see `Documentation~/Endpoints.md`).
 
 ## Tick loop
 All of this is in `Runtime/ElympicsSystems/`.
@@ -61,23 +61,22 @@ All of this is in `Runtime/ElympicsSystems/`.
 
 ## Transport
 Under `Runtime/GameEngine/Libraries/`:
-- `Match/MatchTcpLibrary` provides TCP/UDP/WebRTC data channels, with the interfaces in `Elympics.MatchConnection`.
+- `Match/MatchTcpLibrary` provides WebRTC data channels, with the interfaces in `Elympics.MatchConnection`.
 - `MatchTcpClients` holds the game-server clients.
 - `UnityConnectors/HalfRemote` covers editor half-remote play.
 - WebRTC `Other` (non-WebGL, uses `com.unity.webrtc`) and `WebGL` (browser, through `webrtc.jslib`) define classes with the **same names**. That lets `WebRtcFactory` stay free of `#if`, so keep the two implementations API-identical.
 
 ## Editor
-- `Communication/`: the backend layer. `ElympicsEditorApi` holds every request (with token refresh and `RunBlocking` for Editor quit), `IEditorApiTransport` (`EditorApiTransport.cs`) sends them, and `ElympicsApiHostPolicy` limits where the login is sent. `UsageStatistics/` sends usage events.
-- `ElympicsWebIntegration.cs`: menu and window entry points on top of `ElympicsEditorApi` (login, game lists, usage events, build and upload with a progress bar).
-- `WebGLUploader.cs`: input checks and packing for client builds and StreamingAssets bundles (no network code).
-- `Config/`: `ElympicsConfig` and game config editors, the Manage Games window and its pluggable sections (`ManageGamesWindowSections`).
+- `Communication/`: the backend layer. `ElympicsEditorApi` makes the anonymous region lookup (`elympics_list_regions`) and `IEditorApiTransport` (`EditorApiTransport.cs`) sends it. The SDK has no developer-account features; `DeveloperAccountPrefsCleanup` deletes the old login EditorPrefs on Editor load.
+- `WebGLUploader.cs` and `StreamingAssetsLayout.cs`: `PrepareStreamingAssetsFiles` checks a StreamingAssets content folder and lists its files, adding `variants.meta.json` for Addressables variants. games-build-pipeline's `BuildCommand.cs` calls it (see `AssemblyInfo.cs`) and uploads the files itself. That method, `StreamingAssetsLayout` and the `variants.meta.json` format are a contract with gbp's `Elympics.Editor.BuildPipeline`: change them only together with gbp. The upload contract (content types, write order, one-shot versions) is documented in gbp's `bucket-tools/README.md`.
+- `Config/`: `ElympicsConfig` and game config editors, the Elympics page of Project Settings (`ElympicsSettings`: games list, game config inspector, scripting defines; list edits in `GameConfigList`).
 - `UnityCli/` (`Elympics.Editor.UnityCli`): the `[CliCommand]`s. `Internal/` holds the argument, error and web helpers plus the launch record, and `PackageUpdates/` the git-based package updater.
 - Custom inspectors and drawers, some in UXML/UI Toolkit.
 - `SceneNetworkIdAssigner`, `Replay/`.
 
 ## Tests
 - **`Tests/Editor/BuildOnly`** (category `BuildOnly`): calls `BuildOnlyStripper.Process` on Cecil copies of the fixture assemblies in `Fixtures/` (the Editor never strips them), with golden-IL, byte-level, runtime-behaviour and post-build-scan tests.
-- **`Tests/Editor`:** RPC weaving validation, endpoint and file checks, the Editor API and host policy, and `UnityCli/` (the CLI commands). `EditorApiFakes` (`FakeTransport`, `FakeLoginStore`, `EditorApiScope`) fakes the backend.
+- **`Tests/Editor`:** RPC weaving validation, endpoint resolution, the Editor API, and `UnityCli/` (the CLI commands). `EditorApiFakes` (`FakeTransport`, `EditorApiScope`) fakes the backend.
 - **`Tests/Runtime`:** runs in the editor only (all player platforms excluded).
   - Uses NUnit and NSubstitute. Runtime internals are visible to `DynamicProxyGenAssembly2` so they can be mocked.
   - Shared mocks and asserts are in `Tests/Runtime/Common/` and `Tests/Runtime/Util/`.

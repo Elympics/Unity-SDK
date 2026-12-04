@@ -7,7 +7,7 @@ namespace Elympics
     public class ElympicsTransformSynchronizerEditor : UnityEditor.Editor
     {
         /* todo add LINK text in href RichText after after migrating to 2021.3 where Unity GUI is able to detect hyperlink text click ~kpieta 25.10.2022 https://docs.unity3d.com/2021.3/Documentation/ScriptReference/EditorGUI-hyperLinkClicked.html.*/
-        private const string RedundantRigidBodySychronizerWarning = "<color=yellow>Warning! Behaviour contains Transform Synchronizer. Additional RigidBody synchronizer may cause performance and synchronization issues.</color> <a href=\"https://docs.elympics.cc/guide/state/#elympicsrigidbodysynchronizer\"></a>";
+        private const string RedundantRigidBodySychronizerWarning = "<color=yellow>Warning! Behaviour contains Transform Synchronizer. Additional RigidBody synchronizer may cause performance and synchronization issues.</color> <a href=\"https://docs.elympics.ai/guide/state/#elympicsrigidbodysynchronizer\"></a>";
 
         private GUIStyle _warningStyle;
         private ElympicsTransformSynchronizer _target;

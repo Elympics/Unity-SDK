@@ -103,14 +103,8 @@ namespace Elympics.Editor.Config
 
         private static Uri? CreateRegionUri(Uri gameServers, string region)
         {
-            try
-            {
-                return new UriBuilder(gameServers) { Host = $"{region}-{gameServers.Host}" }.Uri;
-            }
-            catch (UriFormatException)
-            {
-                return null;
-            }
+            var host = $"{region}-{gameServers.Host}";
+            return Uri.CheckHostName(host) == UriHostNameType.Dns ? new UriBuilder(gameServers) { Host = host }.Uri : null;
         }
 
         private static UniTask<EditorApiResponse> GetAsync(Uri uri, CancellationToken ct) =>

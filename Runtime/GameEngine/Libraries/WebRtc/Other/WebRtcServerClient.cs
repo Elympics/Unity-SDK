@@ -241,12 +241,35 @@ namespace Elympics.GameEngine.Libraries.WebRtc
 
         public void Dispose()
         {
+            // Native callbacks still arriving while libwebrtc winds down must not reach a disposed client.
+            RemoveHandlers();
             Close();
             _reliableDc?.Dispose();
             _reliableDc = null;
             _unreliableDc?.Dispose();
             _unreliableDc = null;
             _peerConnection.Dispose();
+        }
+
+        private void RemoveHandlers()
+        {
+            _peerConnection.OnDataChannel -= OnDataChannel;
+            _peerConnection.OnIceConnectionChange -= OnIceConnectionStateChanged;
+            _peerConnection.OnConnectionStateChange -= OnConnectionStateChanged;
+            if (_reliableDc is { } reliable)
+            {
+                reliable.OnOpen -= OnReliableOpen;
+                reliable.OnMessage -= OnReliableReceived;
+                reliable.OnClose -= OnReliableEnded;
+                reliable.OnError -= OnReliableError;
+            }
+            if (_unreliableDc is { } unreliable)
+            {
+                unreliable.OnOpen -= OnUnreliableOpen;
+                unreliable.OnMessage -= OnUnreliableReceived;
+                unreliable.OnClose -= OnUnreliableEnded;
+                unreliable.OnError -= OnUnreliableError;
+            }
         }
     }
 }

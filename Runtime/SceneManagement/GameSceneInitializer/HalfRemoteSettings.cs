@@ -66,7 +66,10 @@ namespace Elympics
                     ? parsed!
                     : throw new ElympicsException($"Half-remote server address must be ip:port, got \"{data.ServerAddress}\".");
             else
-                endPoint = new IPEndPoint(IPAddress.Parse(config.IpForHalfRemoteMode), config.PortForHalfRemoteMode);
+                endPoint = new IPEndPoint(LaunchDataParsing.ParseHalfRemoteIPv4(config.IpForHalfRemoteMode), config.PortForHalfRemoteMode);
+            // 0.0.0.0 can only be a listen address: the server it names runs on this machine.
+            if (endPoint.Address.Equals(IPAddress.Any))
+                endPoint = new IPEndPoint(IPAddress.Loopback, endPoint.Port);
             return new HalfRemoteClientSettings(endPoint,
                 data?.PlayerIndex ?? config.PlayerIndexForHalfRemoteMode,
                 data?.QueueName ?? config.TestMatchData.queueName,
@@ -98,7 +101,7 @@ namespace Elympics
 
         public static HalfRemoteServerSettings Resolve(HalfRemoteServerLaunchData? data, ElympicsGameConfig config)
         {
-            var address = IPAddress.Parse(data?.ServerHostname ?? config.IpForHalfRemoteMode);
+            var address = LaunchDataParsing.ParseHalfRemoteIPv4(data?.ServerHostname ?? config.IpForHalfRemoteMode);
             var web = new IPEndPoint(address, data?.SignalingPort ?? config.PortForHalfRemoteMode);
             var playerCount = Math.Min(data?.MaxPlayers ?? int.MaxValue, config.TestPlayers.Count);
             return new HalfRemoteServerSettings(web, playerCount, HalfRemoteCustomData.Resolve(data?.CustomMatchmakingData, config));

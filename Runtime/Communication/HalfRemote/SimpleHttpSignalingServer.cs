@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using System.Net;
-using System.Net.Sockets;
 using System.Text;
 using System.Threading;
 using Elympics.Communication.Models;
@@ -27,15 +26,9 @@ namespace Plugins.Elympics.Runtime.Communication.HalfRemote
             _listener.Prefixes.Add(_uri);
         }
 
-        /// <summary>0.0.0.0 and :: listen on every interface. Any other address accepts only requests addressed to it.</summary>
-        internal static string FormatPrefix(IPEndPoint endPoint)
-        {
-            var address = endPoint.Address;
-            var host = address.Equals(IPAddress.Any) || address.Equals(IPAddress.IPv6Any) ? "*"
-                : address.AddressFamily == AddressFamily.InterNetworkV6 ? $"[{address}]"
-                : address.ToString();
-            return $"http://{host}:{endPoint.Port}/";
-        }
+        /// <summary>0.0.0.0 listens on every interface. Any other address accepts only requests addressed to it.</summary>
+        internal static string FormatPrefix(IPEndPoint endPoint) =>
+            $"http://{(endPoint.Address.Equals(IPAddress.Any) ? "*" : endPoint.Address.ToString())}:{endPoint.Port}/";
 
         public async UniTaskVoid RunAsync(CancellationToken ct)
         {

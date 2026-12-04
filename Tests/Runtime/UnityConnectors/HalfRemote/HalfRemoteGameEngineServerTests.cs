@@ -22,8 +22,6 @@ namespace Elympics.Tests.UnityConnectors.HalfRemote
         [TestCase("127.0.0.1", ExpectedResult = "http://127.0.0.1:9200/")]
         [TestCase("192.168.1.5", ExpectedResult = "http://192.168.1.5:9200/")]
         [TestCase("0.0.0.0", ExpectedResult = "http://*:9200/")]
-        [TestCase("::", ExpectedResult = "http://*:9200/")]
-        [TestCase("::1", ExpectedResult = "http://[::1]:9200/")]
         public string SignalingServerListensOnTheConfiguredAddress(string address) =>
             SimpleHttpSignalingServer.FormatPrefix(new IPEndPoint(IPAddress.Parse(address), 9200));
 
@@ -189,10 +187,29 @@ namespace Elympics.Tests.UnityConnectors.HalfRemote
         }
 
         [UnityTest]
-        public IEnumerator WebMatchConnectClient_JoinsAndLeaves() => UniTask.ToCoroutine(async () =>
+        public IEnumerator WebMatchConnectClient_JoinsAndLeaves() =>
+            UniTask.ToCoroutine(() => RunJoinAndLeave(new IPEndPoint(IPAddress.Loopback, 7900), new IPEndPoint(IPAddress.Loopback, 7900)));
+
+        [UnityTest]
+        public IEnumerator WebMatchConnectClient_ReachesServerListeningOnEveryInterface() => UniTask.ToCoroutine(async () =>
         {
-            const int webPort = 7900;
-            var webEndPoint = new IPEndPoint(IPAddress.Loopback, webPort);
+            var listenEndPoint = new IPEndPoint(IPAddress.Any, 7901);
+            var gameConfig = ScriptableObject.CreateInstance<ElympicsGameConfig>();
+            IPEndPoint connectEndPoint;
+            try
+            {
+                connectEndPoint = HalfRemoteClientSettings.Resolve(new HalfRemoteClientLaunchData(listenEndPoint.ToString()), gameConfig).ServerEndPoint;
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(gameConfig);
+            }
+
+            await RunJoinAndLeave(listenEndPoint, connectEndPoint);
+        });
+
+        private static async UniTask RunJoinAndLeave(IPEndPoint webEndPoint, IPEndPoint clientEndPoint)
+        {
             var gameEngine = new GameEngineStub();
             var connectedUserIds = new System.Collections.Concurrent.ConcurrentQueue<string>();
             var disconnectedUserIds = new System.Collections.Concurrent.ConcurrentQueue<string>();
@@ -208,7 +225,7 @@ namespace Elympics.Tests.UnityConnectors.HalfRemote
             var userId = Guid.NewGuid();
             using var clientCts = new CancellationTokenSource();
             var adapter = new HalfRemoteMatchClientAdapter(gameConfig);
-            var client = new HalfRemoteMatchConnectClient(adapter, gameConfig, webEndPoint, userId, default);
+            var client = new HalfRemoteMatchConnectClient(adapter, gameConfig, clientEndPoint, userId, default);
             try
             {
                 // Joining sends PlayerConnectedMsg right away, so the data channels must already be open.
@@ -229,7 +246,7 @@ namespace Elympics.Tests.UnityConnectors.HalfRemote
 
             CollectionAssert.AreEqual(new[] { userId.ToString() }, connectedUserIds);
             CollectionAssert.AreEqual(new[] { userId.ToString() }, disconnectedUserIds);
-        });
+        }
 
         [UnityTest]
         public IEnumerator WebRtcClientClosedWithoutLeaving_IsReportedAsDisconnected() => UniTask.ToCoroutine(async () =>

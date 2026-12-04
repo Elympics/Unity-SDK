@@ -91,7 +91,7 @@ otherwise `ElympicsGameConfig`.
 
 | Field | Falls back to |
 |---|---|
-| `ServerAddress` (`ip:port`) | `ELYMPICS_HALF_REMOTE_IP` / `_PORT`, else the config IP and web port |
+| `ServerAddress` (`ip:port`, IPv4; `0.0.0.0` connects to `127.0.0.1`) | `ELYMPICS_HALF_REMOTE_IP` / `_PORT`, else the config IP and web port |
 | `PlayerIndex` | `ELYMPICS_HALF_REMOTE_PLAYER_INDEX`, else the config player index |
 | `RegionName`, `QueueName` | the config's test match data |
 | `GameEngineData`, `MatchmakerData` of the local player | its entry in the config's test players |
@@ -104,7 +104,7 @@ The client doesn't receive the server's custom matchmaking data, so give both of
 
 | Field | Meaning | Default |
 |---|---|---|
-| `ServerHostname` | IP address to listen on. `0.0.0.0` means every interface; the default `127.0.0.1` accepts only clients on the same machine | `ELYMPICS_HALF_REMOTE_IP`, else the config IP |
+| `ServerHostname` | IPv4 address to listen on (Mono's `HttpListener` rejects IPv6). `0.0.0.0` means every interface; the default `127.0.0.1` accepts only clients on the same machine | `ELYMPICS_HALF_REMOTE_IP`, else the config IP |
 | `SignalingPort` | the web port to listen on | `ELYMPICS_HALF_REMOTE_PORT`, else the config web port |
 | `MaxPlayers` | how many test players the match uses, at most `ElympicsGameConfig.MaxPlayers` | all of them |
 | `CustomMatchmakingData` | string pairs of the match, e.g. `:pub:seed` for `InitialMatchPlayerDatasGuid.Seed`. An empty dictionary means none (an empty array on the wire means unset) | `ELYMPICS_CUSTOM_MATCHMAKING_DATA`, else the config's test match data |

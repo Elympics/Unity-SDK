@@ -1,7 +1,6 @@
 #nullable enable
 
 using System.Collections.Generic;
-using System.Net;
 using JetBrains.Annotations;
 
 namespace Elympics
@@ -10,7 +9,7 @@ namespace Elympics
     [PublicAPI]
     public sealed class HalfRemoteServerLaunchData : LaunchData
     {
-        /// <summary>IP address to listen on; 0.0.0.0 means every interface. Null means <see cref="ElympicsGameConfig.IpForHalfRemoteMode"/>.</summary>
+        /// <summary>IPv4 address to listen on; 0.0.0.0 means every interface. Null means <see cref="ElympicsGameConfig.IpForHalfRemoteMode"/>.</summary>
         public string? ServerHostname { get; }
         /// <summary>Null means <see cref="ElympicsGameConfig.PortForHalfRemoteMode"/>.</summary>
         public int? SignalingPort { get; }
@@ -36,8 +35,8 @@ namespace Elympics
         {
             if (!platform.CanListen)
                 return Fail(ElympicsLaunchErrorCode.UnsupportedMode, $"{ModeName} is not supported: {ElympicsLaunchPlatform.CannotListenMessage}.", out failure);
-            if (ServerHostname != null && !IPAddress.TryParse(ServerHostname, out _))
-                return Fail(ElympicsLaunchErrorCode.InvalidPayload, $"{nameof(ServerHostname)} must be an IP address, got \"{ServerHostname}\".", out failure);
+            if (ServerHostname != null && !LaunchDataParsing.TryParseIPv4(ServerHostname, out _))
+                return Fail(ElympicsLaunchErrorCode.InvalidPayload, $"{nameof(ServerHostname)} must be an IPv4 address, got \"{ServerHostname}\".", out failure);
             if (SignalingPort is { } signalingPort && !LaunchDataParsing.IsValidPort(signalingPort))
                 return Fail(ElympicsLaunchErrorCode.InvalidPayload, $"{nameof(SignalingPort)} must be a port number, got {signalingPort}.", out failure);
             if (MaxPlayers is { } maxPlayers && (maxPlayers < 1 || maxPlayers > gameConfig.MaxPlayers))

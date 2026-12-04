@@ -41,7 +41,7 @@
         <ui:Toggle label="Detailed network log" name="detailed-network-log" binding-path="detailedNetworkLog" tooltip="The log contains errors and warnings to differentiate between slight and serious throttle" />
         <ui:Label text="Launch defaults, used by Tools &gt; Elympics &gt; Match Launcher, ELYMPICS_LAUNCH_MODE and launch data that leaves them unset." display-tooltip-when-elided="true" name="launch-defaults-summary" style="-unity-font-style: italic; white-space: normal;" />
         <ui:GroupBox name="half-remote-options" style="margin-left: 0; margin-right: 0; margin-top: 0; margin-bottom: 0;">
-            <ui:TextField picking-mode="Ignore" label="Server IP" name="half-remote-ip" tooltip="IP address of the server. The server listens on it: 0.0.0.0 means every interface, 127.0.0.1 only this machine." binding-path="ipForHalfRemoteMode" />
+            <ui:TextField picking-mode="Ignore" label="Server IP" name="half-remote-ip" tooltip="IPv4 address of the server. The server listens on it: 0.0.0.0 means every interface, 127.0.0.1 only this machine. A client given 0.0.0.0 connects to 127.0.0.1." binding-path="ipForHalfRemoteMode" />
             <uie:IntegerField label="Server Web port" name="half-remote-web-port" tooltip="Port Web server listens on" binding-path="webPortForHalfRemoteMode" />
             <ui:GroupBox name="client-half-remote-options" style="margin-left: 3px; margin-right: 0; margin-top: 0; margin-bottom: 0; padding-left: 0; padding-right: 0; padding-top: 0; padding-bottom: 0;">
                 <uie:EnumField label="Reconcile" binding-path="reconciliationFrequency" style="margin-left: 0;" />

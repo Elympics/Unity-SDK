@@ -71,6 +71,32 @@ namespace Elympics.Tests
             Assert.That(settings.MatchmakerData, Is.EqualTo(new[] { 1.5f }));
         }
 
+        [Test]
+        public void ClientGivenEveryInterfaceAddressConnectsToLoopback()
+        {
+            var settings = HalfRemoteClientSettings.Resolve(new HalfRemoteClientLaunchData("0.0.0.0:9200"), _config);
+
+            Assert.That(settings.ServerEndPoint, Is.EqualTo(new IPEndPoint(IPAddress.Loopback, 9200)));
+        }
+
+        [Test]
+        public void ClientFromEveryInterfaceParameterConnectsToLoopback()
+        {
+            var envVariables = new Dictionary<string, string> { ["ELYMPICS_HALF_REMOTE_IP"] = "0.0.0.0" };
+            try
+            {
+                Assert.IsTrue(ApplicationParameters.Parameters.Initialize(envVariables, Array.Empty<string>(), new NameValueCollection(), new NameValueCollection()));
+
+                var settings = HalfRemoteClientSettings.Resolve(null, _config);
+
+                Assert.That(settings.ServerEndPoint.Address, Is.EqualTo(IPAddress.Loopback));
+            }
+            finally
+            {
+                _ = ApplicationParameters.InitializeParameters();
+            }
+        }
+
         #endregion
 
         #region Server
@@ -116,6 +142,29 @@ namespace Elympics.Tests
 
             Assert.That(settings.WebEndPoint, Is.EqualTo(new IPEndPoint(IPAddress.Any, 9002)));
             Assert.That(settings.PlayerCount, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void IPv6ServerHostnameIsInvalidPayload()
+        {
+            var data = new HalfRemoteServerLaunchData("::1");
+
+            Assert.That(data.TryValidate(_config, ElympicsLaunchPlatform.Unrestricted, out var failure), Is.False);
+            Assert.That(failure!.Code, Is.EqualTo(ElympicsLaunchErrorCode.InvalidPayload));
+            Assert.That(failure.message, Does.Contain("IPv4"));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void IPv6ConfigIpThrows(bool server)
+        {
+            JsonUtility.FromJsonOverwrite("{\"ipForHalfRemoteMode\":\"::1\"}", _config);
+
+            TestDelegate resolve = server
+                ? () => HalfRemoteServerSettings.Resolve(null, _config)
+                : () => HalfRemoteClientSettings.Resolve(null, _config);
+
+            Assert.That(Assert.Throws<ElympicsException>(resolve).Message, Does.Contain("IPv4"));
         }
 
         [Test]

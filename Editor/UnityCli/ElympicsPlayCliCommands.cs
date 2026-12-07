@@ -172,6 +172,9 @@ namespace Elympics.Editor.UnityCli
         [CliCommand("elympics_get_match_state",
             "Report Play mode, the match launcher, the last elympics_launch outcome (survives the Play mode reload), the live match "
             + "(tick, role, player) and client connection diagnostics (RTT, prediction, reconciliations). Never fails; poll it after elympics_launch. "
+            + "connection.recentReconciliations lists the latest client reconciliations with their cause (state_mismatch, factory_mismatch, client_behind "
+            + "or every_snapshot) and, for a mismatch, the first differing network ID and field (only the first difference per reconciliation is known; "
+            + "no detail in ELYMPICS_PRODUCTION builds). "
             + "A match.secondsSinceTickAdvanced well above the tick duration means the tick loop is stalled (check the Console for repeated exceptions), "
             + "unless the Editor is paused or the match hasn't started ticking (e.g. it's waiting for players).",
             Tags = new[] { "elympics/play" })]
@@ -254,6 +257,15 @@ namespace Elympics.Editor.UnityCli
             ticksAheadOfServer = diagnostics.TicksAheadOfServer,
             reanchoredReconciliations = diagnostics.ReanchoredCount,
             replayedReconciliations = diagnostics.ReplayedCount,
+            recentReconciliations = diagnostics.RecentReconciliations.Select(record => new
+            {
+                clientTick = record.ClientTick,
+                snapshotTick = record.SnapshotTick,
+                outcome = ToSnakeCase(record.Kind.ToString()),
+                cause = ToSnakeCase(record.Mismatch.Cause.ToString()),
+                networkId = record.Mismatch.NetworkId,
+                detail = record.Mismatch.Detail,
+            }).ToArray(),
         };
 
         private static object? TryDescribeVirtualPlayers()

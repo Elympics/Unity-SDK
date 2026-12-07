@@ -51,6 +51,8 @@ namespace Elympics
         private bool _hasReconciliationBase;
         private int _reanchoredCount;
         private int _replayedCount;
+        private readonly ReconciliationRecord[] _recentReconciliations = new ReconciliationRecord[ClientDiagnostics.RecentReconciliationCapacity];
+        private int _recordedReconciliationCount;
 
         internal ClientDiagnostics Diagnostics
         {
@@ -66,8 +68,26 @@ namespace Elympics
                     lastSnapshotTick,
                     lastSnapshotTick >= 0 ? Tick - lastSnapshotTick : null,
                     _reanchoredCount,
-                    _replayedCount);
+                    _replayedCount,
+                    CopyRecentReconciliations());
             }
+        }
+
+        /// <returns>The recorded reconciliations, oldest first.</returns>
+        private ReconciliationRecord[] CopyRecentReconciliations()
+        {
+            var capacity = _recentReconciliations.Length;
+            var count = Math.Min(_recordedReconciliationCount, capacity);
+            var records = new ReconciliationRecord[count];
+            for (var i = 0; i < count; i++)
+                records[i] = _recentReconciliations[(_recordedReconciliationCount - count + i) % capacity];
+            return records;
+        }
+
+        private void RecordReconciliation(in ReconciliationRecord record)
+        {
+            _recentReconciliations[_recordedReconciliationCount % _recentReconciliations.Length] = record;
+            _recordedReconciliationCount++;
         }
         private readonly ElympicsSnapshot _serverWorldState = ElympicsSnapshot.CreateEmpty();
 
@@ -321,6 +341,8 @@ namespace Elympics
             _hasReconciliationBase = false;
             _reanchoredCount = 0;
             _replayedCount = 0;
+            Array.Clear(_recentReconciliations, 0, _recentReconciliations.Length);
+            _recordedReconciliationCount = 0;
             _serverWorldState.ResetToEmpty();
             if (_readyState == ReadyState.Sent)
                 _readyState = ReadyState.Resend;
@@ -570,9 +592,11 @@ namespace Elympics
                 return ReconciliationResult.None;
 
             var clientWasBehind = receivedSnapshot.Tick > Tick;
+            var clientTick = Tick;
 
             ElympicsSnapshot? historySnapshot = null;
             ElympicsSnapshot newSnapshot;
+            PredictionMismatch mismatch = default;
 
             switch (clientWasBehind)
             {
@@ -582,7 +606,7 @@ namespace Elympics
                             $"Snapshot for {receivedSnapshot.Tick} was already dropped from the prediction buffer. Skipping reconciliation check.\nPrediction buffer size: {Config.PredictionBufferSize}\nTotal prediction limit: {Config.TotalPredictionLimitInTicks}.");
                     return ReconciliationResult.None;
                 case false
-                    when ElympicsBehavioursManager.AreSnapshotsEqualOnPredictableBehaviours(historySnapshot, receivedSnapshot)
+                    when ElympicsBehavioursManager.AreSnapshotsEqualOnPredictableBehaviours(historySnapshot, receivedSnapshot, out mismatch)
                          && Config.ReconciliationFrequency != ElympicsGameConfig.ReconciliationFrequencyEnum.OnEverySnapshot:
                     return ReconciliationResult.None;
                 case true:
@@ -639,9 +663,15 @@ namespace Elympics
                 }
 
             ElympicsBehavioursManager.OnPostReconcile();
-            return clientWasBehind
+            var result = clientWasBehind
                 ? ReconciliationResult.Reanchored(receivedSnapshot.Tick)
                 : ReconciliationResult.Replayed();
+            if (clientWasBehind)
+                mismatch = new PredictionMismatch(ReconciliationCause.ClientBehind, null, null);
+            else if (mismatch.Cause == ReconciliationCause.None)
+                mismatch = new PredictionMismatch(ReconciliationCause.EverySnapshot, null, null);
+            RecordReconciliation(new ReconciliationRecord(clientTick, receivedSnapshot.Tick, result.Kind, mismatch));
+            return result;
         }
 
         private void PredictionStateChanged(bool isBlocked, ClientTickCalculatorNetworkDetails results) => ElympicsBehavioursManager.OnPredictionStatusChanged(isBlocked, results);

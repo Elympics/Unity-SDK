@@ -340,8 +340,10 @@ namespace Elympics
                 synchronizable.OnPostStateDeserialize();
         }
 
-        internal bool AreStatesEqual(byte[] data1, byte[] data2, long tick)
+        /// <param name="mismatchDetail">What differs, or null if the states are equal or this is an ELYMPICS_PRODUCTION build.</param>
+        internal bool AreStatesEqual(byte[] data1, byte[] data2, long tick, out string mismatchDetail)
         {
+            mismatchDetail = null;
             _memoryStream1.Write(data1, 0, data1.Length);
             _ = _memoryStream1.Seek(0, SeekOrigin.Begin);
             _memoryStream2.Write(data2, 0, data2.Length);
@@ -356,11 +358,11 @@ namespace Elympics
                     if (!backingField.Equals(_binaryReader1, _binaryReader2, out var difference1, out var difference2))
                     {
 #if !ELYMPICS_PRODUCTION
+                        mismatchDetail = $"State not equal on field {_backingFieldsNames[backingField]} of {componentName} component "
+                            + $"attached to {gameObject.name} game object with network ID: {networkId} in history tick {tick}. "
+                            + $"Last simulated tick: {Elympics.Tick}. State in history: '{difference1}' received state: '{difference2}'.";
                         if (!ElympicsBase.IsServer)
-                            ElympicsLogger.WithUnityContext(this)
-                                .LogWarning($"State not equal on field {_backingFieldsNames[backingField]} of {componentName} component "
-                                    + $"attached to {gameObject.name} game object with network ID: {networkId} in history tick {tick}. "
-                                    + $"Last simulated tick: {Elympics.Tick}. State in history: '{difference1}' received state: '{difference2}'.");
+                            ElympicsLogger.WithUnityContext(this).LogWarning(mismatchDetail);
 #endif
                         areEqual = false;
                         break;

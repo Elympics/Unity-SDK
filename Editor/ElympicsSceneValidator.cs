@@ -33,9 +33,9 @@ namespace Elympics.Editor
 
     internal static class ElympicsSceneValidator
     {
-        internal const string SetUpSceneCommand = "elympics_set_up_scene";
-        internal const string ResetNetworkIdsCommand = "elympics_reset_network_ids";
-        internal const string SetActiveGameCommand = "elympics_set_active_game";
+        private const string SetUpSceneCommand = ElympicsCliNames.Group + " " + ElympicsCliNames.SetUpScene;
+        private const string ResetNetworkIdsCommand = ElympicsCliNames.Group + " " + ElympicsCliNames.ResetNetworkIds;
+        private const string SetActiveGameCommand = ElympicsCliNames.Group + " " + ElympicsCliNames.SetActiveGame;
         private const string AddSceneToBuildCommand = "scene add_to_build";
         private const string SaveSceneCommand = "scene save";
 

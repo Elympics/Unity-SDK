@@ -1,7 +1,13 @@
 #nullable enable
 
+using System;
+using System.IO;
 using System.Linq;
 using NUnit.Framework;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace Elympics.Editor.Tests
 {
@@ -22,5 +28,42 @@ namespace Elympics.Editor.Tests
 
             Assert.That(behaviours.Select(behaviour => behaviour.NetworkId), Is.EqualTo(new[] { first, first + 1, first + 2 }));
         }
+
+        [Test]
+        public void ReassignedIdsAreReportedUntilTheSceneIsSaved()
+        {
+            var folder = "Assets/NetworkIdTest_" + Path.GetRandomFileName().Replace(".", "");
+            var scenePath = $"{folder}/Saved.unity";
+            _ = Directory.CreateDirectory(folder);
+            var previousActive = SceneManager.GetActiveScene();
+            Scene scene = default;
+            try
+            {
+                File.WriteAllText(scenePath, "%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n");
+                AssetDatabase.ImportAsset(scenePath);
+                scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Additive);
+                var gameObject = new GameObject("Behaviour");
+                SceneManager.MoveGameObjectToScene(gameObject, scene);
+                gameObject.AddComponent<ElympicsBehaviour>().NetworkId = ElympicsBehaviour.UndefinedNetworkId;
+                _ = EditorSceneManager.MarkSceneDirty(scene);
+
+                SceneNetworkIdAssigner.ResetAllIds(scene);
+
+                Assert.That(ValidateNetworkIdCodes(scene), Is.EqualTo(new[] { ElympicsSceneValidator.NetworkIdsUnsaved }));
+                Assert.That(EditorSceneManager.SaveScene(scene), Is.True);
+                Assert.That(ValidateNetworkIdCodes(scene), Is.Empty);
+            }
+            finally
+            {
+                if (previousActive.IsValid() && previousActive.isLoaded)
+                    _ = SceneManager.SetActiveScene(previousActive);
+                if (scene.IsValid())
+                    _ = EditorSceneManager.CloseScene(scene, true);
+                _ = AssetDatabase.DeleteAsset(folder);
+            }
+        }
+
+        private static string[] ValidateNetworkIdCodes(Scene scene) =>
+            ElympicsSceneValidator.Validate(scene, null, Array.Empty<string>()).Select(finding => finding.Code).Where(code => code.StartsWith("NETWORK_ID", StringComparison.Ordinal)).ToArray();
     }
 }

@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using Elympics.Core.Logger;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -14,6 +16,9 @@ namespace Elympics
     /// </summary>
     internal static class SceneNetworkIdAssigner
     {
+        // Paths of open scenes whose IDs were reassigned since their last save. In SessionState, because a domain reload keeps the scene open and dirty.
+        internal const string UnsavedIdScenesKey = "Elympics.NetworkIds.UnsavedScenes";
+
         private static int? TryGetPredefinedIdFor(ElympicsBehaviour behaviour) =>
             behaviour.TryGetComponent<ElympicsUnityPhysicsSimulator>(out _)
                 ? NetworkIdConstants.PhysicsSimulatorNetworkId
@@ -29,6 +34,7 @@ namespace Elympics
             EditorApplication.playModeStateChanged += OnPlayModeStateChanged;
             EditorSceneManager.sceneSaved += OnSceneSaved;
             EditorSceneManager.sceneOpened += OnSceneOpened;
+            EditorSceneManager.sceneClosed += OnSceneClosed;
         }
 
         private static void OnPlayModeStateChanged(PlayModeStateChange state)
@@ -37,8 +43,13 @@ namespace Elympics
                 ResetAllIds(SceneManager.GetActiveScene());
         }
 
-        private static void OnSceneSaved(Scene scene) =>
+        private static void OnSceneSaved(Scene scene)
+        {
+            SetUnsavedIdChanges(scene.path, false);
             ResetAllIds(scene);
+        }
+
+        private static void OnSceneClosed(Scene scene) => SetUnsavedIdChanges(scene.path, false);
 
         private static void OnSceneOpened(Scene scene, OpenSceneMode mode)
         {
@@ -50,6 +61,7 @@ namespace Elympics
         internal static void ResetAllIds(Scene scene)
         {
             var behaviours = SceneObjectsFinder.FindObjectsOfType<ElympicsBehaviour>(scene, true);
+            var changed = false;
             foreach (var (behaviour, id) in ComputeIds(behaviours))
             {
                 if (id >= NetworkIdConstants.DefaultSceneObjectsReserved)
@@ -61,8 +73,31 @@ namespace Elympics
                 Undo.RecordObject(behaviour, "Assign network ID");
                 behaviour.NetworkId = id;
                 PrefabUtility.RecordPrefabInstancePropertyModifications(behaviour);
+                changed = true;
             }
+            if (changed)
+                SetUnsavedIdChanges(scene.path, true);
         }
+
+        /// <summary>Whether this Editor session reassigned network IDs in <paramref name="scene"/> that its saved file doesn't have yet.</summary>
+        internal static bool HasUnsavedIdChanges(Scene scene) =>
+            scene.isDirty && ReadUnsavedIdScenes().Contains(scene.path);
+
+        internal static void SetUnsavedIdChanges(string scenePath, bool unsaved)
+        {
+            if (string.IsNullOrEmpty(scenePath))
+                return;
+            var paths = ReadUnsavedIdScenes();
+            if (unsaved ? !paths.Add(scenePath) : !paths.Remove(scenePath))
+                return;
+            if (paths.Count == 0)
+                SessionState.EraseString(UnsavedIdScenesKey);
+            else
+                SessionState.SetString(UnsavedIdScenesKey, string.Join("\n", paths));
+        }
+
+        private static HashSet<string> ReadUnsavedIdScenes() =>
+            SessionState.GetString(UnsavedIdScenesKey, string.Empty).Split('\n', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
 
         /// <returns>The network IDs <see cref="ResetAllIds"/> would assign, without changing anything.</returns>
         internal static Dictionary<ElympicsBehaviour, int> ComputeIds(List<ElympicsBehaviour> behaviours)

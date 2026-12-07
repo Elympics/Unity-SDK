@@ -169,7 +169,7 @@ Important, non-obvious knowledge about this package. Use this file as your memor
 - **Time scope:** If `com.unity.test-framework` moves to an NUnit with `Has.One`, remove this.
 
 ### Run dotnet format on CI's SDK version
-- **Rule:** run the formatting check with the SDK major in `.gitlab-ci.yml` (`DOTNET_VERSION`): put a temporary `global.json` (`{"sdk":{"version":"<installed 8.0.x>","rollForward":"disable"}}`) in the host dir, run, then delete it. For a `UnityEngine.Object`, satisfy IDE0029 with Unity's bool operator (`x ? x : y`), not `??`, which skips the destroyed-object check.
+- **Rule:** run the formatting check with the SDK major in `.gitlab-ci.yml` (`DOTNET_VERSION`): put a temporary `global.json` (`{"sdk":{"version":"<installed 8.0.x>","rollForward":"disable"}}`) in the host dir, run, then delete it. The `dotnet-install` zip of SDK 8.0.428 lacks the `BuildHost-net472` exe that `dotnet format` needs for Unity's csprojs, so it fails; SDK 10's build host copied in made it hang for over 10 minutes. For a `UnityEngine.Object`, satisfy IDE0029 with Unity's bool operator (`x ? x : y`), not `??`, which skips the destroyed-object check.
 - **Reason:** newer SDKs report a different rule set: SDK 10 missed IDE0029 on `x != null ? x : y` and flagged an IDE0032 that SDK 8 doesn't.
 - **Example (2026-11-17):** `verify-formatting` failed on two `prefabRegistry != null ? prefabRegistry : …` lines that passed locally on SDK 10; the bool-operator fix passed with SDK 8 pinned.
 - **Time scope:** If CI's `DOTNET_VERSION` changes, update the version; if local and CI SDKs report the same rules, remove this.

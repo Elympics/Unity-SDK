@@ -15,12 +15,32 @@ namespace Elympics.Editor.Tests
         private void CreateRoot(params Type[] components) =>
             _roots.Add(EditorUtility.CreateGameObjectWithHideFlags("Root", HideFlags.HideAndDontSave, components));
 
+        private SimulationMode2D _previousSimulationMode;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _previousSimulationMode = Physics2D.simulationMode;
+            Physics2D.simulationMode = SimulationMode2D.FixedUpdate;
+        }
+
         [TearDown]
         public void TearDown()
         {
             foreach (var root in _roots)
                 Object.DestroyImmediate(root);
             _roots.Clear();
+            Physics2D.simulationMode = _previousSimulationMode;
+        }
+
+        [Test]
+        public void ElympicsSceneWith2DPhysicsInScriptSimulationModeIsNotReported()
+        {
+            Physics2D.simulationMode = SimulationMode2D.Script;
+            CreateRoot(typeof(ElympicsBehavioursManager));
+            CreateRoot(typeof(BoxCollider2D));
+
+            Assert.That(Physics2DSimulatorSceneCheck.LacksPhysics2DSimulator(_roots), Is.False);
         }
 
         [Test]

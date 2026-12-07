@@ -23,18 +23,6 @@ namespace Elympics.Editor.Tests
         public void TearDown() => Application.runInBackground = _runInBackground;
 
         [Test]
-        public void UsageStatisticsSenderIsRegisteredUnlessDisabled()
-        {
-            var sender = typeof(Physics2DSimulatorSceneCheck).Assembly.GetTypes().SingleOrDefault(type => type.Name == "UsageStatisticsSender");
-#if ELYMPICS_DISABLE_USAGE_STATISTICS
-            Assert.That(sender, Is.Null);
-#else
-            Assert.That(sender, Is.Not.Null);
-            Assert.That(sender.IsDefined(typeof(InitializeOnLoadAttribute), false), Is.True);
-#endif
-        }
-
-        [Test]
         public void BuildPreprocessorIsRegisteredUnlessDisabled()
         {
             var preprocessors = TypeCache.GetTypesDerivedFrom<IPreprocessBuildWithReport>()

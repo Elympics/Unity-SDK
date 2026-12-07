@@ -1,9 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.Net;
 using System.Runtime.InteropServices;
-using System.Threading;
 using AOT;
 using Elympics.Cysharp.Threading.Tasks;
 using Elympics.Core.Logger;
@@ -118,8 +116,6 @@ namespace Elympics.GameEngine.Libraries.WebRtc
             // There is no per-channel connect step.
             public void CreateAndBind()
             { }
-
-            public UniTask ConnectAsync(IPEndPoint remoteEndPoint, CancellationToken ct = default) => UniTask.CompletedTask;
 
             public void Send(byte[] payload) => WebRtcSendOnChannel(_instanceId, _channelId, payload, payload.Length);
 

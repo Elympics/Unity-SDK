@@ -1,3 +1,4 @@
+#if ELYMPICS_UNITY_PIPELINE
 #nullable enable
 
 using System;
@@ -15,3 +16,4 @@ namespace Elympics.Editor.Tests.UnityCli
         public void Dispose() => ElympicsConfig.PathInResources = _original;
     }
 }
+#endif

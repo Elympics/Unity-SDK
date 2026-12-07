@@ -1,3 +1,4 @@
+#if ELYMPICS_UNITY_PIPELINE
 #nullable enable
 
 using System;
@@ -533,3 +534,4 @@ namespace Elympics.Editor.Tests.UnityCli
         }
     }
 }
+#endif

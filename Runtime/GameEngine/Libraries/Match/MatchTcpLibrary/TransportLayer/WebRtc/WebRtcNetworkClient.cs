@@ -111,7 +111,7 @@ namespace MatchTcpLibrary.TransportLayer.WebRtc
                         throw ElympicsLogger.LogExceptionAndReturn(new ElympicsException("Created WebRTC offer is null or empty."));
 
                     var response = await WaitForWebResponseAsync(offer, ct);
-                    logger.LogInfo($"Answer:{Environment.NewLine}{response.answer}");
+                    logger.LogInfo($"Answer:{Environment.NewLine}{SdpLogRedaction.Redact(response.answer)}");
                     await _client!.OnAnswer(response.answer);
 
                     _client!.ConnectionStateChanged += OnConnectionStateChanged;

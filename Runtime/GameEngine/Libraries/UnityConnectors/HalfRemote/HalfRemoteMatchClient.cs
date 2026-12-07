@@ -30,7 +30,7 @@ namespace UnityConnectors.HalfRemote
         private readonly UnityGameEngineProtoClient _reliableClient;
         private readonly UnityGameEngineProtoClient _unreliableClient;
 
-        public HalfRemoteMatchClient(string userId, IProtoNetworkClient reliableClient, IProtoNetworkClient unreliableClient = null)
+        private HalfRemoteMatchClient(string userId, IProtoNetworkClient reliableClient, IProtoNetworkClient unreliableClient)
         {
             _userId = userId;
 
@@ -39,15 +39,10 @@ namespace UnityConnectors.HalfRemote
             _reliableClient.ReceivingEnded += () => ReliableReceivingEnded?.Invoke();
             _reliableClient.Receive();
 
-            _unreliableClient = unreliableClient != null
-                ? new UnityGameEngineProtoClient(unreliableClient, this, this, this)
-                : _reliableClient;
-
+            _unreliableClient = new UnityGameEngineProtoClient(unreliableClient, this, this, this);
             _unreliableClient.ReceivingError += error => UnreliableReceivingError?.Invoke(error);
             _unreliableClient.ReceivingEnded += () => UnreliableReceivingEnded?.Invoke();
-
-            if (unreliableClient != null)
-                _unreliableClient.Receive();
+            _unreliableClient.Receive();
         }
 
         public HalfRemoteMatchClient(string userId, IDataChannel reliableChannel, IDataChannel unreliableChannel)

@@ -30,14 +30,11 @@ namespace Elympics
         {
             _systemToken = new CancellationTokenSource();
             var settings = HalfRemoteServerSettings.Resolve(_data, elympicsGameConfig);
-            foreach (var warning in settings.Warnings)
-                ElympicsLogger.LogWarning(warning);
             // Null without a launcher session: the connector then quits the application.
             var sink = LifecycleSink;
             Action onAfterGameEnded = sink == null ? null : () => sink.MatchEnded(Guid.Empty);
             _halfRemoteGameEngineProtoConnector = new HalfRemoteGameEngineProtoConnector(
                 gameEngineAdapter,
-                settings.TcpUdpEndPoint,
                 settings.WebEndPoint,
                 onAfterGameEnded);
             _halfRemoteGameEngineProtoConnector.ReliableClientConnected += clientId =>
@@ -65,15 +62,10 @@ namespace Elympics
             ElympicsLogger.LogInfo($"Half-remote server custom matchmaking data: {customData}.");
 
             _halfRemoteGameEngineProtoConnector.Listen();
-            ElympicsLogger.LogInfo($"Half-remote server listening on {(settings.TcpUdpEndPoint != null ? $"TCP/UDP {settings.TcpUdpEndPoint}" : "")}"
-                + $"{(settings.TcpUdpEndPoint != null && settings.WebEndPoint != null ? " and " : "")}"
-                + $"{(settings.WebEndPoint != null ? $"WebRTC signaling {settings.WebEndPoint}" : "")}, for {players.Count} players.");
-            if (settings.WebEndPoint != null)
-            {
-                _signalingServer = new SimpleHttpSignalingServer(_halfRemoteGameEngineProtoConnector, settings.WebEndPoint);
-                _signalingServerCts = new CancellationTokenSource();
-                _signalingServer.RunAsync(_signalingServerCts.Token).Forget();
-            }
+            ElympicsLogger.LogInfo($"Half-remote server listening for WebRTC signaling on {settings.WebEndPoint}, for {players.Count} players.");
+            _signalingServer = new SimpleHttpSignalingServer(_halfRemoteGameEngineProtoConnector, settings.WebEndPoint);
+            _signalingServerCts = new CancellationTokenSource();
+            _signalingServer.RunAsync(_signalingServerCts.Token).Forget();
         }
         protected override SnapshotAnalysisCollector ProvideSnapSnapshotAnalysisCollector() =>
             GameConfig.RecordSnapshots ? new EditorSnapshotAnalysisCollector(GameConfig.SnapshotFilePath) : new NullSnapshotAnalysisCollector();

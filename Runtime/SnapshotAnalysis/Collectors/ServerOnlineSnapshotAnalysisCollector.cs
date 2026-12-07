@@ -30,6 +30,7 @@ namespace Elympics.SnapshotAnalysis
         private async ValueTask SerializeAndSendSnapshot(ElympicsSnapshotWithMetadata[] snapshotChunk)
         {
             Package.Snapshots = snapshotChunk;
+            Package.GameStartTick = GameStartTick;
             ResetMemoryStream(_memoryStream);
             await SnapshotSerializer.SerializeToStream(_memoryStream, Package);
             if (_memoryStream.TryGetBuffer(out var buffer))

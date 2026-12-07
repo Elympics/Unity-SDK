@@ -9,5 +9,6 @@ namespace Elympics
         public string Name;
         public string OrganizationId;
         public string Comment;
+        public string UrlPing;
     }
 }

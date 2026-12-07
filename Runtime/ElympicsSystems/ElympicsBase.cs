@@ -44,6 +44,15 @@ namespace Elympics
         internal DateTime TickLastAdvancedUtc { get; private set; }
         internal ElympicsGameConfig Config { get; private set; }
 
+        private ElympicsPrefabRegistry _prefabRegistry;
+
+        /// <summary>The prefabs this match can instantiate. Loaded on first use, unless set before.</summary>
+        internal ElympicsPrefabRegistry PrefabRegistry
+        {
+            get => _prefabRegistry ? _prefabRegistry : _prefabRegistry = ElympicsPrefabRegistry.LoadOrCreateEmpty();
+            set => _prefabRegistry = value;
+        }
+
         internal CallContext CurrentCallContext { get; private set; } = CallContext.None;
         internal double ElympicsUpdateDuration { get; private protected set; }
 
@@ -140,7 +149,7 @@ namespace Elympics
             lock (RpcMessagesToInvokeLock)
                 for (var i = RpcMessagesToInvoke.Count - 1; i >= 0; i--)
                 {
-                    if (RpcMessagesToInvoke[i].ExecuteNotBeforeTick > Tick)
+                    if (RpcMessagesToInvoke[i].ExecuteNotBeforeTick > Tick || ShouldHoldPlayerRpc(RpcMessagesToInvoke[i]))
                         continue;
                     _rpcMessagesToInvokeInCurrentTick.Insert(0, RpcMessagesToInvoke[i]);
                     RpcMessagesToInvoke.RemoveAt(i);
@@ -153,6 +162,9 @@ namespace Elympics
         }
 
         internal virtual bool ShouldIgnorePlayerRpc(ElympicsRpcMessage rpcMessage) => false;
+
+        /// <summary>Keeps the RPC queued, because <see cref="ShouldIgnorePlayerRpc"/> can't decide on it yet.</summary>
+        internal virtual bool ShouldHoldPlayerRpc(ElympicsRpcMessage rpcMessage) => false;
 
         internal void SendQueuedRpcMessages()
         {

@@ -69,7 +69,7 @@ namespace Elympics.Editor.UnityCli
                 .Select(guid => AssetDatabase.LoadAssetAtPath<ElympicsGameConfig>(AssetDatabase.GUIDToAssetPath(guid)))
                 .FirstOrDefault(game => CliGames.HasGameId(game, gameId));
             return asset ?? throw new ElympicsCliException(ElympicsCliErrors.GameNotFound, $"No ElympicsGameConfig asset in the project has the game ID {gameId}.",
-                "import a sample (elympics_import_sample), create a game with elympics_create_game --create_config true, or pass --config_asset.");
+                "import a sample (elympics_import_sample) or pass --config_asset.");
         }
 
         [CliCommand("elympics_set_config_game_version", "Set the game version of a game config (the active one by default) and save it.", Tags = new[] { "elympics/config" })]
@@ -112,7 +112,7 @@ namespace Elympics.Editor.UnityCli
 
             if (!match.Import(force ? Sample.ImportOptions.OverridePreviousImports : Sample.ImportOptions.None))
                 throw new ElympicsCliException(ElympicsCliErrors.SampleImportFailed, $"Importing the sample \"{match.displayName}\" failed.",
-                    "check the Console (console --level error) for the reason, fix it and retry.");
+                    "check the Console (console get --level error) for the reason, fix it and retry.");
 
             var importPath = ToAssetPath(match.importPath);
             AssetDatabase.Refresh();

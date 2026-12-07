@@ -7,26 +7,23 @@ using MatchTcpClients.Synchronizer;
 using MessagePack;
 using UnityConnectors.HalfRemote;
 using UnityConnectors.HalfRemote.Ntp;
-using Random = System.Random;
 
 namespace Elympics
 {
     public class HalfRemoteMatchClientAdapter : IMatchClient
     {
-        private const int MaxJitterMultiplier = 3;
-
         public event Action<TimeSynchronizationData> Synchronized;
         public event Action<ElympicsSnapshot> SnapshotReceived;
         public event Action<ElympicsRpcMessageList> RpcMessageListReceived;
+        public event Action<ElympicsServerHelloMessage> ServerHelloReceived;
+        public event Action<ElympicsGameStartMessage> GameStartReceived;
+        public event Action<ElympicsStartDelayMessage> StartDelayReceived;
         public event Action<Guid> MatchEnded;
         public event Action Disconnected;
 
         private readonly RingBufferElympicsDataWithTick<ElympicsInput> _input;
         private readonly ElympicsInput[] _inputsBuffer;
         private readonly List<ElympicsInput> _inputsToSend;
-
-        private readonly HalfRemoteLagConfig _lagConfig;
-        private readonly Random _lagRandom;
 
         private string _userId;
         private HalfRemoteMatchClient _client;
@@ -35,12 +32,9 @@ namespace Elympics
 
         public HalfRemoteMatchClientAdapter(ElympicsGameConfig config)
         {
-            _disposeToken = _disposeCts.Token;
             _input = new RingBufferElympicsDataWithTick<ElympicsInput>(config.InputsToSendBufferSize);
             _inputsBuffer = new ElympicsInput[config.InputsToSendBufferSize];
             _inputsToSend = new List<ElympicsInput>(config.InputsToSendBufferSize);
-            _lagConfig = config.HalfRemoteLagConfig;
-            _lagRandom = new Random(config.HalfRemoteLagConfig.RandomSeed);
         }
 
         internal void SetupClientCallbacks(string userId, HalfRemoteMatchClient client)
@@ -119,14 +113,18 @@ namespace Elympics
         public void SendRpcMessageList(ElympicsRpcMessageList rpcMessageList, bool reliable) =>
             SendRawDataToServer(MessagePackSerializer.Serialize<IToServer>(rpcMessageList), reliable);
 
-        public void SendReady() =>
-            SendRawDataToServer(MessagePackSerializer.Serialize<IToServer>(new ElympicsReadyMessage()), true);
+        public void SendReady(long? tick) =>
+            SendRawDataToServer(MessagePackSerializer.Serialize<IToServer>(new ElympicsReadyMessage { Tick = tick }), true);
+
+        public void SendClientHello(string prefabRegistryHash) =>
+            SendRawDataToServer(MessagePackSerializer.Serialize<IToServer>(new ElympicsClientHelloMessage { PrefabRegistryHash = prefabRegistryHash }), true);
 
         public void SendRawDataToServer(byte[] rawData, bool reliable)
         {
-            Action<byte[]> sendDataAsync = reliable ? _client.SendInputReliable : _client.SendInputUnreliable;
-
-            RunWithLag(() => sendDataAsync(rawData)).Forget();
+            if (reliable)
+                _client.SendInputReliable(rawData);
+            else
+                _client.SendInputUnreliable(rawData);
         }
 
         private void OnUnreliableInGameDataReceived(byte[] data, string userId)
@@ -157,6 +155,15 @@ namespace Elympics
                 case ElympicsRpcMessageList rpcMessageList:
                     RpcMessageListReceived?.Invoke(rpcMessageList);
                     break;
+                case ElympicsServerHelloMessage serverHello:
+                    ServerHelloReceived?.Invoke(serverHello);
+                    break;
+                case ElympicsGameStartMessage gameStart:
+                    GameStartReceived?.Invoke(gameStart);
+                    break;
+                case ElympicsStartDelayMessage startDelay:
+                    StartDelayReceived?.Invoke(startDelay);
+                    break;
                 // ReSharper disable once RedundantEmptySwitchSection
                 default:
                     //Do nothing.
@@ -164,41 +171,9 @@ namespace Elympics
             }
         }
 
-        private async UniTaskVoid RunWithLag(Action action)
-        {
-            GetNewLag(out var lost, out var lagMs);
-            if (lost)
-                return;
-            if (lagMs != 0 && await UniTask.Delay(lagMs, DelayType.Realtime, cancellationToken: _disposeToken).SuppressCancellationThrow())
-                return;
-
-            action.Invoke();
-        }
-
-        private void GetNewLag(out bool lost, out int lagMs)
-        {
-            lost = _lagRandom.NextDouble() < _lagConfig.PacketLoss;
-            lagMs = (int)NextGaussian(_lagConfig.DelayMs + _lagConfig.JitterMs, _lagConfig.JitterMs);
-            lagMs = Math.Max(lagMs, _lagConfig.DelayMs);
-            lagMs = Math.Min(lagMs, _lagConfig.DelayMs + MaxJitterMultiplier * _lagConfig.JitterMs);
-        }
-
-        private double NextGaussian(double mean = 0.0, double stdDev = 1.0)
-        {
-            var u1 = 1.0 - _lagRandom.NextDouble();
-            var u2 = 1.0 - _lagRandom.NextDouble();
-            var randStdNormal = Math.Sqrt(-2.0 * Math.Log(u1)) * Math.Sin(2.0 * Math.PI * u2);
-            return mean + stdDev * randStdNormal;
-        }
-
         private void OnNtpReceived(NtpData ntpData)
         {
-            GetNewLag(out var lost, out var lagMs);
-            if (lost)
-                return;
-
-            var rtt = TimeSpan.FromMilliseconds(2 * lagMs);
-            rtt += ntpData.RoundTripDelay;
+            var rtt = ntpData.RoundTripDelay;
             var timeSynchronizationData = new TimeSynchronizationData
             {
                 RoundTripDelay = rtt,
@@ -219,15 +194,9 @@ namespace Elympics
             if (_disposed)
                 return;
             _disposed = true;
-            // Drops lag-delayed sends, which would otherwise fire after the match is torn down.
-            _disposeCts.Cancel();
-            _disposeCts.Dispose();
             _input?.Dispose();
         }
 
-        private readonly CancellationTokenSource _disposeCts = new();
-        // Cached: reading CancellationTokenSource.Token after Dispose throws, and late sends are expected.
-        private readonly CancellationToken _disposeToken;
         private bool _disposed;
     }
 }

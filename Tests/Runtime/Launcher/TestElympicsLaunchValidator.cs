@@ -34,11 +34,15 @@ namespace Elympics.Tests
         [TearDown]
         public void TearDown() => UnityEngine.Object.DestroyImmediate(_game);
 
-        private static OnlineLaunchData Online(string serverAddress = "gs.example", bool? useTcpUdp = false, string userSecret = "secret", Guid? userId = null, Guid[]? players = null) =>
-            new(serverAddress, useTcpUdp, MatchId, userSecret, userId ?? UserId, players ?? new[] { OtherPlayerId, UserId }, "warsaw", new byte[] { 1, 2, 3 }, new[] { 0.5f });
+        private const string FakeJoinToken = "fake-header.fake-claims.fake-signature";
 
-        private static readonly ElympicsLaunchPlatform WebGlPlayer = new(canListen: false, canUseTcpUdp: false, hasLocalFiles: false);
-        private static readonly ElympicsLaunchPlatform IosPlayer = new(canListen: false, canUseTcpUdp: true, hasLocalFiles: true);
+        private static OnlineLaunchData Online(string serverAddress = "gs.example", string userSecret = "secret", Guid? userId = null, Guid[]? players = null,
+            string? joinToken = null) =>
+            new(serverAddress, MatchId, userSecret, userId ?? UserId, players ?? new[] { OtherPlayerId, UserId }, "warsaw", new byte[] { 1, 2, 3 }, new[] { 0.5f },
+                joinToken);
+
+        private static readonly ElympicsLaunchPlatform WebGlPlayer = new(canListen: false, hasLocalFiles: false);
+        private static readonly ElympicsLaunchPlatform IosPlayer = new(canListen: false, hasLocalFiles: true);
 
         private ElympicsLaunch Validate(LaunchData data, ElympicsLaunchOptions? options = null, ElympicsLaunchPlatform? platform = null, string gameId = GameId)
         {
@@ -181,7 +185,6 @@ namespace Elympics.Tests
             var json = JsonUtility.ToJson(new OnlineLaunchDataDto
             {
                 serverAddress = "gs.example",
-                transport = "webRtc",
                 matchId = MatchId.ToString(),
                 userSecret = "secret",
                 userId = UserId.ToString(),
@@ -194,7 +197,6 @@ namespace Elympics.Tests
             var data = (OnlineLaunchData)ParseData(ElympicsHostLaunchKind.Online, json);
 
             Assert.That(data.ServerAddress, Is.EqualTo("gs.example"));
-            Assert.That(data.UseTcpUdpInsteadOfWebRtc, Is.False);
             Assert.That(data.MatchId, Is.EqualTo(MatchId));
             Assert.That(data.UserSecret, Is.EqualTo("secret"));
             Assert.That(data.UserId, Is.EqualTo(UserId));
@@ -202,21 +204,32 @@ namespace Elympics.Tests
             Assert.That(data.RegionName, Is.EqualTo("warsaw"));
             Assert.That(data.GameEngineData, Is.EqualTo(new byte[] { 1, 2, 3 }));
             Assert.That(data.MatchmakerData, Is.EqualTo(new[] { 0.5f }));
+            Assert.That(data.JoinToken, Is.Empty);
             _ = Validate(data);
         }
 
-        [TestCase("", null)]
-        [TestCase("webRtc", false)]
-        [TestCase("tcpUdp", true)]
-        public void TransportSentinelsMapToOverride(string transport, bool? expected)
+        [Test]
+        public void OnlineWireDataCarriesJoinToken()
         {
-            var json = "{\"transport\":\"" + transport + "\",\"matchId\":\"" + MatchId + "\",\"userId\":\"" + UserId + "\"}";
-            Assert.That(((OnlineLaunchData)ParseData(ElympicsHostLaunchKind.Online, json)).UseTcpUdpInsteadOfWebRtc, Is.EqualTo(expected));
+            var json = "{\"serverAddress\":\"gs.example\",\"matchId\":\"" + MatchId + "\",\"userId\":\"" + UserId + "\",\"matchedPlayers\":[\"" + UserId
+                + "\"],\"joinToken\":\"" + FakeJoinToken + "\"}";
+
+            var data = (OnlineLaunchData)ParseData(ElympicsHostLaunchKind.Online, json);
+
+            Assert.That(data.JoinToken, Is.EqualTo(FakeJoinToken));
+            Assert.That(data.UserSecret, Is.Empty);
+            _ = Validate(data);
+        }
+
+        [Test]
+        public void OnlineJoinTokenOrUserSecretIsEnough()
+        {
+            _ = Validate(Online(userSecret: "", joinToken: FakeJoinToken));
+            _ = Validate(Online(joinToken: FakeJoinToken));
         }
 
         private static IEnumerable<TestCaseData> BrokenOnlineWireData()
         {
-            yield return Case("bad transport", "{\"transport\":\"udp\",\"matchId\":\"" + MatchId + "\",\"userId\":\"" + UserId + "\"}");
             yield return Case("missing matchId", "{\"userId\":\"" + UserId + "\"}");
             yield return Case("bad matchId", "{\"matchId\":\"x\",\"userId\":\"" + UserId + "\"}");
             yield return Case("missing userId", "{\"matchId\":\"" + MatchId + "\"}");
@@ -234,7 +247,7 @@ namespace Elympics.Tests
         private static IEnumerable<TestCaseData> BrokenOnlineData()
         {
             yield return Case("no server address", Online(serverAddress: ""));
-            yield return Case("no user secret", Online(userSecret: ""));
+            yield return Case("no user secret and no join token", Online(userSecret: ""));
             yield return Case("no players", Online(players: Array.Empty<Guid>()));
             yield return Case("duplicate players", Online(players: new[] { UserId, UserId }));
             yield return Case("user not among players", Online(players: new[] { OtherPlayerId }));
@@ -248,29 +261,10 @@ namespace Elympics.Tests
             Assert.That(GetValidateFailure(data).Code, Is.EqualTo(ElympicsLaunchErrorCode.InvalidPayload));
 
         [Test]
-        public void OnlineTcpUdpAddressWithoutPortIsInvalidPayload()
-        {
-            Assert.That(GetValidateFailure(Online(serverAddress: "127.0.0.1", useTcpUdp: true)).Code, Is.EqualTo(ElympicsLaunchErrorCode.InvalidPayload));
-            _ = Validate(Online(serverAddress: "127.0.0.1:9000", useTcpUdp: true));
-        }
+        public void OnlineWebRtcAddressNeedsNoPort() => _ = Validate(Online(serverAddress: "gs.example"));
 
         [Test]
-        public void TcpUdpOnWebGlIsUnsupportedMode()
-        {
-            Assert.That(GetValidateFailure(Online(serverAddress: "127.0.0.1:9000", useTcpUdp: true), platform: WebGlPlayer).Code, Is.EqualTo(ElympicsLaunchErrorCode.UnsupportedMode));
-            Assert.That(GetValidateFailure(new HalfRemoteClientLaunchData(useTcpUdpInsteadOfWebRtc: true), platform: WebGlPlayer).Code, Is.EqualTo(ElympicsLaunchErrorCode.UnsupportedMode));
-            _ = Validate(Online(serverAddress: "gs.example", useTcpUdp: false), platform: WebGlPlayer);
-        }
-
-        [Test]
-        public void OnlineWebRtcAddressNeedsNoPort() => _ = Validate(Online(serverAddress: "gs.example", useTcpUdp: false));
-
-        [Test]
-        public void OnlineTransportFallsBackToGameConfig()
-        {
-            var data = Online(serverAddress: "gs.example", useTcpUdp: null);
-            Assert.That(data.UsesTcpUdp(_game), Is.EqualTo(!_game.UseWeb));
-        }
+        public void OnlineOnWebGlIsAccepted() => _ = Validate(Online(serverAddress: "gs.example"), platform: WebGlPlayer);
 
         [Test]
         public void OnlineDataCopiesArrays()
@@ -330,7 +324,6 @@ namespace Elympics.Tests
             var data = (HalfRemoteClientLaunchData)ParseData(ElympicsHostLaunchKind.HalfRemoteClient, "");
 
             Assert.That(data.ServerAddress, Is.Null);
-            Assert.That(data.UseTcpUdpInsteadOfWebRtc, Is.Null);
             Assert.That(data.PlayerIndex, Is.Null);
             Assert.That(data.RegionName, Is.Null);
             Assert.That(data.QueueName, Is.Null);
@@ -342,11 +335,10 @@ namespace Elympics.Tests
         [Test]
         public void HalfRemoteClientWireDataMapsToLaunchData()
         {
-            var json = "{\"serverAddress\":\"10.0.0.1:9101\",\"transport\":\"webRtc\",\"playerIndex\":2,\"regionName\":\"r\",\"queueName\":\"q\",\"gameEngineData\":\"AQI=\",\"matchmakerData\":[2.5]}";
+            var json = "{\"serverAddress\":\"10.0.0.1:9101\",\"playerIndex\":2,\"regionName\":\"r\",\"queueName\":\"q\",\"gameEngineData\":\"AQI=\",\"matchmakerData\":[2.5]}";
             var data = (HalfRemoteClientLaunchData)ParseData(ElympicsHostLaunchKind.HalfRemoteClient, json);
 
             Assert.That(data.ServerAddress, Is.EqualTo("10.0.0.1:9101"));
-            Assert.That(data.UseTcpUdpInsteadOfWebRtc, Is.False);
             Assert.That(data.PlayerIndex, Is.EqualTo(2));
             Assert.That(data.RegionName, Is.EqualTo("r"));
             Assert.That(data.QueueName, Is.EqualTo("q"));
@@ -359,9 +351,17 @@ namespace Elympics.Tests
         public void HalfRemoteClientPlayerIndexBelowSentinelIsInvalidPayload() =>
             Assert.That(GetParseDataFailure(ElympicsHostLaunchKind.HalfRemoteClient, "{\"playerIndex\":-2}").Code, Is.EqualTo(ElympicsLaunchErrorCode.InvalidPayload));
 
-        [Test]
-        public void HalfRemoteClientBadAddressIsInvalidPayload() =>
-            Assert.That(GetValidateFailure(new HalfRemoteClientLaunchData("localhost")).Code, Is.EqualTo(ElympicsLaunchErrorCode.InvalidPayload));
+        [TestCase("localhost")]
+        [TestCase("localhost:9101")]
+        [TestCase("https://user@dev.example")]
+        [TestCase("https://dev.example/?key=value")]
+        public void HalfRemoteClientBadAddressIsInvalidPayload(string address) =>
+            Assert.That(GetValidateFailure(new HalfRemoteClientLaunchData(address)).Code, Is.EqualTo(ElympicsLaunchErrorCode.InvalidPayload));
+
+        [TestCase("127.0.0.1:9101")]
+        [TestCase("https://dev.example")]
+        [TestCase("https://dev.example:8443/signaling")]
+        public void HalfRemoteClientAddressIsAccepted(string address) => _ = Validate(new HalfRemoteClientLaunchData(address));
 
         [Test]
         public void HalfRemoteClientNegativePlayerIndexIsInvalidPayload() =>
@@ -371,31 +371,12 @@ namespace Elympics.Tests
 
         #region Half-remote server
 
-        [TestCase("", null)]
-        [TestCase("tcpUdp", ElympicsHalfRemoteProtocols.TcpUdp)]
-        [TestCase("webRtc", ElympicsHalfRemoteProtocols.WebRtc)]
-        [TestCase("both", ElympicsHalfRemoteProtocols.Both)]
-        public void HalfRemoteServerProtocolsWireValuesAreParsed(string protocols, ElympicsHalfRemoteProtocols? expected)
-        {
-            var data = (HalfRemoteServerLaunchData)ParseData(ElympicsHostLaunchKind.HalfRemoteServer, "{\"protocols\":\"" + protocols + "\"}");
-            Assert.That(data.Protocols, Is.EqualTo(expected));
-            _ = Validate(data);
-        }
-
-        [TestCase("tcp")]
-        [TestCase("Both")]
-        public void UnknownHalfRemoteServerProtocolsAreInvalidPayload(string protocols) =>
-            Assert.That(GetParseDataFailure(ElympicsHostLaunchKind.HalfRemoteServer, "{\"protocols\":\"" + protocols + "\"}").Code,
-                Is.EqualTo(ElympicsLaunchErrorCode.InvalidPayload));
-
         [Test]
         public void HalfRemoteServerWireSentinelsAreUnset()
         {
             var data = (HalfRemoteServerLaunchData)ParseData(ElympicsHostLaunchKind.HalfRemoteServer, "{}");
 
-            Assert.That(data.Protocols, Is.Null);
             Assert.That(data.ServerHostname, Is.Null);
-            Assert.That(data.TcpUdpPort, Is.Null);
             Assert.That(data.SignalingPort, Is.Null);
             Assert.That(data.MaxPlayers, Is.Null);
         }
@@ -404,10 +385,9 @@ namespace Elympics.Tests
         public void HalfRemoteServerWireDataMapsToLaunchData()
         {
             var data = (HalfRemoteServerLaunchData)ParseData(ElympicsHostLaunchKind.HalfRemoteServer,
-                "{\"serverHostname\":\"0.0.0.0\",\"tcpUdpPort\":9001,\"signalingPort\":9002,\"maxPlayers\":2}");
+                "{\"serverHostname\":\"0.0.0.0\",\"signalingPort\":9002,\"maxPlayers\":2}");
 
             Assert.That(data.ServerHostname, Is.EqualTo("0.0.0.0"));
-            Assert.That(data.TcpUdpPort, Is.EqualTo(9001));
             Assert.That(data.SignalingPort, Is.EqualTo(9002));
             Assert.That(data.MaxPlayers, Is.EqualTo(2));
             _ = Validate(data);
@@ -456,10 +436,7 @@ namespace Elympics.Tests
 
         private static IEnumerable<TestCaseData> BrokenHalfRemoteServerData()
         {
-            yield return Case("no protocols", new HalfRemoteServerLaunchData(default(ElympicsHalfRemoteProtocols)));
-            yield return Case("unknown protocol flag", new HalfRemoteServerLaunchData((ElympicsHalfRemoteProtocols)4));
             yield return Case("hostname", new HalfRemoteServerLaunchData(serverHostname: "localhost"));
-            yield return Case("tcp port", new HalfRemoteServerLaunchData(tcpUdpPort: 70000));
             yield return Case("signaling port", new HalfRemoteServerLaunchData(signalingPort: 0));
             yield return Case("zero players", new HalfRemoteServerLaunchData(maxPlayers: 0));
             yield return Case("more players than max", new HalfRemoteServerLaunchData(maxPlayers: 5));
@@ -488,7 +465,7 @@ namespace Elympics.Tests
         [Test]
         public void HalfRemoteClientWithoutItInThePlayerIsUnsupportedMode()
         {
-            var platform = new ElympicsLaunchPlatform(canListen: false, canUseTcpUdp: false, hasLocalFiles: false, hasHalfRemoteClient: false);
+            var platform = new ElympicsLaunchPlatform(canListen: false, hasLocalFiles: false, hasHalfRemoteClient: false);
             var failure = GetValidateFailure(new HalfRemoteClientLaunchData(), platform: platform);
             Assert.That(failure.Code, Is.EqualTo(ElympicsLaunchErrorCode.UnsupportedMode));
             Assert.That(failure.message, Does.Contain(ElympicsLaunchPlatform.NoHalfRemoteClientMessage));

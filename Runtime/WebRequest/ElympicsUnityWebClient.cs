@@ -39,7 +39,8 @@ namespace Elympics
             request.SetSdkVersionHeader();
             request.SetTestCertificateHandlerIfNeeded();
 
-            ElympicsLogger.LogDebug($"Sending Web request: {method} {url}\n{(string.IsNullOrEmpty(bodyString) ? "No request body." : bodyString)}");
+            // Request and response bodies stay out of the debug logs: they may carry credentials (e.g. a guest refresh token, a JWT).
+            ElympicsLogger.LogDebug($"Sending Web request: {method} {url} ({(string.IsNullOrEmpty(bodyString) ? "no request body" : $"request body: {bodyString.Length} chars")})");
             var asyncOperation = request.SendWebRequest();
             CallCallbackOnCompleted(asyncOperation, callback, ct);
         }
@@ -78,7 +79,7 @@ namespace Elympics
                     return;
                 }
                 ElympicsLogger.LogDebug($"Received response {requestOp.webRequest.responseCode} "
-                    + $"from {requestOp.webRequest.url}\n{requestOp.webRequest.downloadHandler.text}");
+                    + $"from {requestOp.webRequest.url} (response body: {requestOp.webRequest.downloadedBytes} bytes)");
                 if (requestOp.webRequest.responseCode != 200)
                 {
                     RunCallback(Result<T, Exception>.Failure(
@@ -90,7 +91,7 @@ namespace Elympics
                 if (typeof(T) == typeof(string))
                 {
                     var text = requestOp.webRequest.downloadHandler.text;
-                    if (text[0] == '"' && text[^1] == '"' && text?.Count(x => x == '"') == 2)
+                    if (text is { Length: >= 2 } && text[0] == '"' && text[^1] == '"' && text.Count(x => x == '"') == 2)
                         text = text[1..^1];
                     RunCallback(Result<T, Exception>.Success((T)(object)text));
                     return;
@@ -103,7 +104,7 @@ namespace Elympics
                 }
                 catch (Exception e)
                 {
-                    RunCallback(Result<T, Exception>.Failure(new ElympicsException($"{requestOp.webRequest.responseCode} - {e.Message}\n{requestOp.webRequest.downloadHandler.text}\n{e}")));
+                    RunCallback(Result<T, Exception>.Failure(new ElympicsException($"{requestOp.webRequest.responseCode} - could not deserialize the response body into {typeof(T).Name}: {e.Message}\n{e}")));
                     return;
                 }
                 RunCallback(Result<T, Exception>.Success(response));

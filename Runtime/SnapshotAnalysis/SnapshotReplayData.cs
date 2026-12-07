@@ -8,5 +8,6 @@ namespace Elympics.SnapshotAnalysis
     {
         public SnapshotSaverInitData InitData { get; init; }
         public Dictionary<long, ElympicsSnapshotWithMetadata> Snapshots { get; init; }
+        public long? GameStartTick { get; init; }
     }
 }

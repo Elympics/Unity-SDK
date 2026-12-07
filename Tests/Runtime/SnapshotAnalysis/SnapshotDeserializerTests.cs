@@ -76,6 +76,47 @@ namespace Elympics.Tests.SnapshotAnalysis
             }
         });
 
+        [TestCase(null)]
+        [TestCase(123L)]
+        public void PackageGameStartTickSurvivesSerialization(long? startTick)
+        {
+            var package = new SnapshotSerializationPackage { Snapshots = new[] { CreateTestSnapshot(0) }, GameStartTick = startTick };
+
+            var deserialized = MessagePack.MessagePackSerializer.Deserialize<SnapshotSerializationPackage>(MessagePack.MessagePackSerializer.Serialize(package));
+
+            Assert.AreEqual(startTick, deserialized.GameStartTick);
+        }
+
+        [UnityTest]
+        public IEnumerator DeserializerReturnsTheLastGameStartTickOfThePackages() => UniTask.ToCoroutine(async () =>
+        {
+            MemoryStream stream = new();
+            await _sut.SerializeVersionToStream(stream, SerializationUtil.LatestVersion);
+            await _sut.SerializeToStream(stream, CreateTestInitData());
+            await _sut.SerializeToStream(stream, new SnapshotSerializationPackage { Snapshots = new[] { CreateTestSnapshot(0) } });
+            await _sut.SerializeToStream(stream, new SnapshotSerializationPackage { Snapshots = new[] { CreateTestSnapshot(1) }, GameStartTick = 40 });
+            await _sut.SerializeToStream(stream, new SnapshotSerializationPackage { Snapshots = new[] { CreateTestSnapshot(2) } });
+
+            stream.Position = 0;
+            var deserialized = SnapshotDeserializer.DeserializeSnapshots(stream);
+
+            Assert.AreEqual(40L, deserialized.GameStartTick);
+        });
+
+        [UnityTest]
+        public IEnumerator DeserializerReturnsNoGameStartTickWhenNoPackageHasOne() => UniTask.ToCoroutine(async () =>
+        {
+            MemoryStream stream = new();
+            await _sut.SerializeVersionToStream(stream, SerializationUtil.LatestVersion);
+            await _sut.SerializeToStream(stream, CreateTestInitData());
+            await _sut.SerializeToStream(stream, new SnapshotSerializationPackage { Snapshots = new[] { CreateTestSnapshot(0) } });
+
+            stream.Position = 0;
+            var deserialized = SnapshotDeserializer.DeserializeSnapshots(stream);
+
+            Assert.IsNull(deserialized.GameStartTick);
+        });
+
         private static void AssertSnapshotsAreEqual(ElympicsSnapshotWithMetadata snapshot, ElympicsSnapshotWithMetadata retrievedSnapshot)
         {
             Assert.AreEqual(snapshot.Tick, retrievedSnapshot.Tick);
@@ -99,8 +140,8 @@ namespace Elympics.Tests.SnapshotAnalysis
                 (
                     new()
                     {
-                        { 27, new(29, new(1, new() { { 30, new(31, new[] { 32 }, "tst1") } } )) },
-                        { 33, new(34, new(1, new() { { 35, new(36, new[] { 37 }, "tst2") } } )) },
+                        { 27, new(29, new(1, new() { { 30, new(31, new[] { 32 }, 1) } } )) },
+                        { 33, new(34, new(1, new() { { 35, new(36, new[] { 37 }, 2) } } )) },
                     }
                 ),
                 new() { { 27, new byte[] { 1, 2, 3 } }, { 28, new byte[] { 1, 2, 3 } } },

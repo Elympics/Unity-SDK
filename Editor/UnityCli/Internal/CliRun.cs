@@ -44,7 +44,7 @@ namespace Elympics.Editor.UnityCli
         public static void RequireNoCompileErrors()
         {
             if (EditorUtility.scriptCompilationFailed)
-                throw new ElympicsCliException(ElympicsCliErrors.CompileErrors, "Scripts have compile errors.", "fix the errors listed by console --level error, recompile, then retry.");
+                throw new ElympicsCliException(ElympicsCliErrors.CompileErrors, "Scripts have compile errors.", "fix the errors listed by console get --level error, script recompile, then retry.");
         }
 
         private static bool IsInContract(Exception exception) =>

@@ -1,3 +1,4 @@
+#if ELYMPICS_UNITY_PIPELINE
 #nullable enable
 
 using System;
@@ -18,7 +19,6 @@ namespace Elympics.Editor.Tests.UnityCli
         public void StatusWorksWithoutAConfig()
         {
             using var _ = ConfigPathScope.Missing();
-            using var __ = new EditorApiScope(new FakeLoginStore());
             var status = ToJson(ElympicsStatusCliCommands.GetStatus());
             Assert.That((string?)status["status"], Is.EqualTo("ok"));
             Assert.That((bool)status["config"]!["present"]!, Is.False);
@@ -29,14 +29,11 @@ namespace Elympics.Editor.Tests.UnityCli
         [Test]
         public void StatusNeverReportsCredentials()
         {
-            var login = new FakeLoginStore { AuthToken = "secret-auth-7f3a", RefreshToken = "secret-refresh-9c1d" };
-            using var _ = new EditorApiScope(login);
             var status = ToJson(ElympicsStatusCliCommands.GetStatus());
-            Assert.That((bool)status["login"]!["loggedIn"]!, Is.True);
+            Assert.That(status.ContainsKey("login"), Is.False);
             Assert.That(((JObject)status["sdk"]!).Remove("resolvedPath"), Is.True);
             var json = status.ToString();
             Assert.That(json, Does.Not.Contain("token").IgnoreCase.And.Not.Contain("password").IgnoreCase.And.Not.Contain("username").IgnoreCase);
-            Assert.That(json, Does.Not.Contain("secret-auth-7f3a").And.Not.Contain("secret-refresh-9c1d"));
         }
 
         [Test]
@@ -108,3 +105,4 @@ namespace Elympics.Editor.Tests.UnityCli
             CliAssert.Throws(() => ElympicsSceneCliCommands.ValidateScene("Assets/NoSuchScene.unity"), ElympicsCliErrors.SceneNotOpen);
     }
 }
+#endif

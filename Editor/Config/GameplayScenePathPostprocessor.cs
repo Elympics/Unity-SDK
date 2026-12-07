@@ -6,7 +6,7 @@ using UnityEditor;
 
 namespace Elympics.Editor.Config
 {
-    /// <summary>Keeps <see cref="ElympicsGameConfig.GameplayScene"/> in step with scene assets that are moved, renamed or reimported.</summary>
+    /// <summary>Keeps <see cref="ElympicsGameConfig.GameplayScene"/> and <see cref="ElympicsConfig.BootScene"/> in step with scene assets that are moved, renamed or reimported.</summary>
     internal class GameplayScenePathPostprocessor : AssetPostprocessor
     {
 #pragma warning disable IDE0060
@@ -19,6 +19,7 @@ namespace Elympics.Editor.Config
             {
                 AssetDatabase.LoadAssetAtPath<ElympicsGameConfig>(AssetDatabase.GUIDToAssetPath(guid))?.RefreshGameplayScene();
             }
+            ElympicsConfig.Load()?.RefreshBootScene();
         }
 
         private static bool IsScene(string path) => path.EndsWith(".unity", StringComparison.OrdinalIgnoreCase);

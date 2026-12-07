@@ -19,26 +19,19 @@ namespace Elympics
         [Key(4)] public Dictionary<int, TickToPlayerInput>? TickToPlayersInputData { get; set; }
         // Keys 5 and 6 are taken by ElympicsSnapshotWithMetadata.
         // TODO: extract a key-less superclass of both snapshot types, so that each numbers its keys contiguously ~dsygocki 2026-11-02
-        /// <summary>The tick the game starts at, or null while the start isn't scheduled.</summary>
-        [Key(7)] public long? GameStartTick { get; set; }
 
         public ElympicsSnapshot(FactoryState factory, Dictionary<int, byte[]>? data) : this(-1, default, factory, data, null) { }
 
-        protected ElympicsSnapshot(ElympicsSnapshot snapshot) : this(snapshot.Tick, snapshot.TickStartUtc, snapshot.Factory, snapshot.Data, snapshot.TickToPlayersInputData, snapshot.GameStartTick) { }
+        protected ElympicsSnapshot(ElympicsSnapshot snapshot) : this(snapshot.Tick, snapshot.TickStartUtc, snapshot.Factory, snapshot.Data, snapshot.TickToPlayersInputData) { }
 
-        // GameStartTick isn't a parameter: MessagePack matches parameters to keys by position, and keys 5 and 6 are missing here.
         [SerializationConstructor]
         public ElympicsSnapshot(long tick, DateTime tickStartUtc, FactoryState factory, Dictionary<int, byte[]>? data, Dictionary<int, TickToPlayerInput>? tickToPlayersInputData)
-            : this(tick, tickStartUtc, factory, data, tickToPlayersInputData, null) { }
-
-        public ElympicsSnapshot(long tick, DateTime tickStartUtc, FactoryState factory, Dictionary<int, byte[]>? data, Dictionary<int, TickToPlayerInput>? tickToPlayersInputData, long? gameStartTick)
         {
             Tick = tick;
             TickStartUtc = tickStartUtc;
             Factory = factory;
             Data = data;
             TickToPlayersInputData = tickToPlayersInputData;
-            GameStartTick = gameStartTick;
         }
 
         public static ElympicsSnapshot CreateEmpty() => new(new FactoryState(new Dictionary<int, FactoryPartState>()), new Dictionary<int, byte[]>());
@@ -54,11 +47,10 @@ namespace Elympics
             Factory.Parts.Clear();
             Data?.Clear();
             TickToPlayersInputData?.Clear();
-            GameStartTick = null;
         }
 
         /// <summary>Turns this instance into non-recursive deep copy of <paramref name="other"/>.</summary>
-        internal static ElympicsSnapshot CreateDeepCopy(ElympicsSnapshot other) => new(other.Tick, other.TickStartUtc, new(new(other.Factory.Parts)), new(other.Data), new(other.TickToPlayersInputData), other.GameStartTick);
+        internal static ElympicsSnapshot CreateDeepCopy(ElympicsSnapshot other) => new(other.Tick, other.TickStartUtc, new(new(other.Factory.Parts)), new(other.Data), new(other.TickToPlayersInputData));
 
         /// <summary>Add data for objects not contained in this snapshot that is present in <paramref name="source"/> to this snapshot.</summary>
         /// <remarks>
@@ -94,7 +86,6 @@ namespace Elympics
 
             Tick = receivedSnapshot.Tick;
             TickStartUtc = receivedSnapshot.TickStartUtc;
-            GameStartTick = receivedSnapshot.GameStartTick ?? GameStartTick;
 
             if (Data != null)
             {

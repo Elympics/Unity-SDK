@@ -12,7 +12,7 @@ using WebRtcWrapper;
 
 namespace UnityConnectors.HalfRemote.Server
 {
-    internal class WebHalfRemoteGameEngineServer : IHalfRemoteGameEngineServer, IWebClientInitializer
+    internal class WebHalfRemoteGameEngineServer : IDisposable, IWebClientInitializer
     {
         public event Action<Guid, string> ClientConnectingError;
 

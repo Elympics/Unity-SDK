@@ -52,7 +52,7 @@ The code is split across many asmdefs. The main ones:
 - `Elympics` (Runtime)
 - `Elympics.Core`
 - `Elympics.Editor`, `Elympics.Editor.Weaving`, `Unity.Elympics.Editor.CodeGen`
-- `Elympics.Editor.UnityCli` (`[CliCommand]`s for com.unity.pipeline, a package dependency with 0.8 as the floor; the attributes live in `Unity.Pipeline.Attributes`)
+- `Elympics.Editor.UnityCli` (`[CliCommand]`s for com.unity.pipeline, an optional package: the assembly compiles only with pipeline 1.0 or newer (`ELYMPICS_UNITY_PIPELINE`); the attributes live in `Unity.Pipeline.Attributes`)
 - `GameEngineCore`, `Elympics.Proto`, `Elympics.MatchConnection`, `UnityConnectors`
 - WebRtc: `Elympics.WebRtc`, `Elympics.WebRtc.Common`, `Elympics.WebRtc.Other`, `Elympics.WebRtc.WebGl`
 - Opt-in components: `Elympics.Physics2D` (Rigidbody2D synchronizer, 2D physics simulator) and `Elympics.Animation` (Animator synchronizer). Runtime code in the other assemblies must never reference them (only Editor code may), or every WebGL player links the 2D physics and Animation modules again.
@@ -76,6 +76,7 @@ Used directly with `#if` or `[Conditional]` (not wrapped):
 - `ELYMPICS_PRODUCTION`: strips dev-time checks.
 - `UNITY_WEBGL && !UNITY_EDITOR`.
 - `ELYMPICS_DISABLE_PHYSICS2D_SCENE_CHECK`: turns off the Editor's 2D physics simulator scene check.
+- `ELYMPICS_KEEP_SERVER_BUILD_ONLY_CODE`: client players keep `[ElympicsServerBuildOnly]` code, so single-player and half-remote server matches run it instead of stubs. The build-only ILPP reads it from `compiledAssembly.Defines`; `BuildOnlyStubs` compiles it into a constant that the post-build scan reads (`Documentation~/BuildOnlyStripping.md`).
 
 ## Conventions
 

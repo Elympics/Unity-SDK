@@ -46,15 +46,19 @@ namespace Elympics
         public const string SaltLakeCity = "saltlakecity";
         public const string LasVegas = "lasvegas";
 
-        public static async UniTask<List<string>> GetAvailableRegions()
+        public static async UniTask<List<string>> GetAvailableRegions() =>
+            (await GetAvailableRegionModels() ?? throw new ElympicsException("Could not retrieve the available regions.")).Select(x => x.Name).ToList();
+
+        /// <returns>Null when the request failed.</returns>
+        internal static async UniTask<List<RegionResponseModel>> GetAvailableRegionModels()
         {
             var config = ElympicsConfig.Load();
             var gameId = config.GetCurrentGameConfig().gameId;
             var completionSource = new UniTaskCompletionSource<AvailableRegionsResponseModel>();
-            ElympicsWebClient.SendGetRequest<AvailableRegionsResponseModel>(config.GameAvailableRegionsUrl(gameId), null, null, OnResponse);
+            ElympicsWebClient.SendGetRequest<AvailableRegionsResponseModel>(ElympicsEndpoints.GetGameAvailableRegionsUrl(gameId), null, null, OnResponse);
 
             var result = await completionSource.Task;
-            return result.Regions.Select(x => x.Name).ToList();
+            return result?.Regions?.ToList();
 
             void OnResponse(Result<AvailableRegionsResponseModel, Exception> responseModels)
             {

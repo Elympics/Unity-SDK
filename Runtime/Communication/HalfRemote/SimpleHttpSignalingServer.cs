@@ -22,9 +22,13 @@ namespace Plugins.Elympics.Runtime.Communication.HalfRemote
             _webClientInitializer = webClientInitializer;
 
             _listener = new HttpListener();
-            _uri = $"http://*:{endPoint.Port}/";
+            _uri = FormatPrefix(endPoint);
             _listener.Prefixes.Add(_uri);
         }
+
+        /// <summary>0.0.0.0 listens on every interface. Any other address accepts only requests addressed to it.</summary>
+        internal static string FormatPrefix(IPEndPoint endPoint) =>
+            $"http://{(endPoint.Address.Equals(IPAddress.Any) ? "*" : endPoint.Address.ToString())}:{endPoint.Port}/";
 
         public async UniTaskVoid RunAsync(CancellationToken ct)
         {
@@ -45,6 +49,9 @@ namespace Plugins.Elympics.Runtime.Communication.HalfRemote
             catch (ObjectDisposedException)
             { }
             catch (OperationCanceledException)
+            { }
+            // A request in flight when the server stops fails with whatever the closed connection throws.
+            catch (Exception) when (ct.IsCancellationRequested)
             { }
             catch (Exception e)
             {
@@ -70,12 +77,13 @@ namespace Plugins.Elympics.Runtime.Communication.HalfRemote
 
         private async UniTask HandleRequest(CancellationToken ct)
         {
+            HttpListenerResponse response = null;
             try
             {
                 var ctx = await _listener.GetContextAsync().AsUniTask().AttachExternalCancellation(ct);
 
                 var request = ctx.Request;
-                var response = ctx.Response;
+                response = ctx.Response;
 
                 Debug.Log($"Received {request.HttpMethod} request at path {request.Url.AbsolutePath}");
                 switch (request.HttpMethod)
@@ -93,6 +101,11 @@ namespace Plugins.Elympics.Runtime.Communication.HalfRemote
                                 offer = await readStream.ReadToEndAsync();
 
                             var answer = await _webClientInitializer.InitClientAndCreateAnswer(JsonUtility.FromJson<OfferWithCandidates>(offer));
+                            if (string.IsNullOrEmpty(answer))
+                            {
+                                response.StatusCode = (int)HttpStatusCode.InternalServerError;
+                                break;
+                            }
                             var responseJson = JsonUtility.ToJson(new SignalingResponse
                             {
                                 answer = answer,
@@ -103,7 +116,7 @@ namespace Plugins.Elympics.Runtime.Communication.HalfRemote
                             response.AddHeader("Content-Type", "application/json");
                             using var writeStream = new StreamWriter(response.OutputStream, Encoding.ASCII);
                             await writeStream.WriteAsync(responseJson);
-                            Debug.Log($"Answered {request.HttpMethod} request at path {request.Url.AbsolutePath}:\n{responseJson}");
+                            Debug.Log($"Answered {request.HttpMethod} request at path {request.Url.AbsolutePath}:\n{WebRtcWrapper.SdpLogRedaction.Redact(responseJson)}");
                         }
 
                         break;
@@ -122,9 +135,26 @@ namespace Plugins.Elympics.Runtime.Communication.HalfRemote
 
                 response.Close();
             }
-            catch (IOException e)
+            // One bad request, such as a body that isn't an offer, mustn't stop the server.
+            catch (Exception e) when ((response != null || e is IOException) && !ct.IsCancellationRequested && _listener.IsListening)
             {
                 ElympicsLogger.LogException(e);
+                if (response != null)
+                    FailResponse(response);
+            }
+        }
+
+        // Mono's Abort() sends the default 200 when no headers went out yet.
+        private static void FailResponse(HttpListenerResponse response)
+        {
+            try
+            {
+                response.StatusCode = (int)HttpStatusCode.InternalServerError;
+                response.Close();
+            }
+            catch (Exception)
+            {
+                response.Abort();
             }
         }
     }

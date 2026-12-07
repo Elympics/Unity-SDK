@@ -23,7 +23,7 @@ namespace Elympics
 
         private const int SceneObjectsReserved = NetworkIdConstants.TotalSceneObjectsReserved;
 
-        internal static int IndicesPerPlayer { get; private set; }
+        internal static int IndicesPerPlayer { get; set; }
 
         internal static void ResetStatics() => IndicesPerPlayer = 0;
 
@@ -42,7 +42,7 @@ namespace Elympics
                 maxPlayerCount,
                 ElympicsPlayer.SpawnableSpecialPlayerIndices.Length);
 
-            factory.Initialize(elympicsBase, AddNewBehaviour, RemoveBehaviour);
+            factory.Initialize(elympicsBase, elympicsBase.PrefabRegistry, AddNewBehaviour, RemoveBehaviour);
 
             _elympicsBehaviours = new ElympicsBehavioursContainer(_elympics.Player);
             var foundElympicsBehaviours = FindElympicsBehavioursSorted();
@@ -159,7 +159,7 @@ namespace Elympics
             }
 
             // Reset factory state — new Initialize replaces old _elympicsFactoryParts.
-            factory.Initialize(_elympics, AddNewBehaviour, RemoveBehaviour);
+            factory.Initialize(_elympics, _elympics.PrefabRegistry, AddNewBehaviour, RemoveBehaviour);
         }
 
         internal List<GameObject> GetAllElympicsBehavioursGO()
@@ -219,7 +219,6 @@ namespace Elympics
             var snapshot = new ElympicsSnapshot(factory.GetState(), new Dictionary<int, byte[]>(_elympicsBehaviours.Behaviours.Count))
             {
                 TickStartUtc = _elympics.TickStartUtc,
-                GameStartTick = _elympics.GameStartTick,
             };
 
             //Behaviours should always be added to snapshot in that order, so they remain ordered by ID and other code can use that for optimization
@@ -421,6 +420,12 @@ namespace Elympics
         {
             foreach (var (_, elympicsBehaviour) in _elympicsBehaviours.Behaviours)
                 elympicsBehaviour.OnGameStarted(startTick);
+        }
+
+        internal void OnGameStartMoved(long predictedStartTick, long actualStartTick)
+        {
+            foreach (var (_, elympicsBehaviour) in _elympicsBehaviours.Behaviours)
+                elympicsBehaviour.OnGameStartMoved(predictedStartTick, actualStartTick);
         }
 
         internal void OnAuthenticatedFailed(string errorMessage)

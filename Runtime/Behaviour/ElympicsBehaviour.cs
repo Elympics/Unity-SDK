@@ -29,6 +29,7 @@ namespace Elympics
         [SerializeField] internal ElympicsPlayer visibleFor = ElympicsPlayer.All;
         [SerializeField] internal ReplicationPriority replicationPriority = ReplicationPriority.Normal;
         [SerializeField] internal int netUpdateIntervalInTicks = 1;
+        [SerializeField] internal bool instantiable;
 
         private ElympicsComponentsContainer _componentsContainer;
 
@@ -526,6 +527,19 @@ namespace Elympics
                 catch (Exception e)
                 {
                     ElympicsLogger.LogException(new ElympicsException($"{handler.GetType().Name}.{nameof(IGameStartHandler.OnGameStarted)} failed", e));
+                }
+        }
+
+        internal void OnGameStartMoved(long predictedStartTick, long actualStartTick)
+        {
+            foreach (var handler in _componentsContainer.GameStartHandlers)
+                try
+                {
+                    handler.OnGameStartMoved(predictedStartTick, actualStartTick);
+                }
+                catch (Exception e)
+                {
+                    ElympicsLogger.LogException(new ElympicsException($"{handler.GetType().Name}.{nameof(IGameStartHandler.OnGameStartMoved)} failed", e));
                 }
         }
 

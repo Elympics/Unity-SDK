@@ -12,6 +12,9 @@ namespace Elympics
         public event Action<TimeSynchronizationData> Synchronized;
         public event Action<ElympicsSnapshot> SnapshotReceived;
         public event Action<ElympicsRpcMessageList> RpcMessageListReceived;
+        public event Action<ElympicsServerHelloMessage> ServerHelloReceived;
+        public event Action<ElympicsGameStartMessage> GameStartReceived;
+        public event Action<ElympicsStartDelayMessage> StartDelayReceived;
 
         private readonly IGameServerClient _gameServerClient;
         private readonly RingBufferElympicsDataWithTick<ElympicsInput> _input;
@@ -48,6 +51,15 @@ namespace Elympics
                 case ElympicsRpcMessageList rpcMessageList:
                     RpcMessageListReceived?.Invoke(rpcMessageList);
                     break;
+                case ElympicsServerHelloMessage serverHello:
+                    ServerHelloReceived?.Invoke(serverHello);
+                    break;
+                case ElympicsGameStartMessage gameStart:
+                    GameStartReceived?.Invoke(gameStart);
+                    break;
+                case ElympicsStartDelayMessage startDelay:
+                    StartDelayReceived?.Invoke(startDelay);
+                    break;
                 // ReSharper disable once RedundantEmptySwitchSection
                 default:
                     //Do Nothing.
@@ -80,7 +92,10 @@ namespace Elympics
         public void SendRpcMessageList(ElympicsRpcMessageList rpcMessageList, bool reliable) =>
             SendDataToServer(rpcMessageList, reliable);
 
-        public void SendReady() => SendDataToServer(new ElympicsReadyMessage(), true);
+        public void SendReady(long? tick) => SendDataToServer(new ElympicsReadyMessage { Tick = tick }, true);
+
+        public void SendClientHello(string prefabRegistryHash) =>
+            SendDataToServer(new ElympicsClientHelloMessage { PrefabRegistryHash = prefabRegistryHash }, true);
 
         private void SendDataToServer(IToServer data, bool reliable)
         {

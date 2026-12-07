@@ -79,9 +79,9 @@ namespace Elympics.Editor.UnityCli
                     if (dirty.Length > 0 && !saveScenes)
                         throw new ElympicsCliException(ElympicsCliErrors.UnsavedScenes,
                             $"These open scenes have unsaved changes: {string.Join(", ", dirty.Select(EditorMatchLaunchQueue.DescribeScene))}.",
-                            "save them (save_all), or repeat with --save_scenes true to save them before launching.");
+                            "save them (editor save_all), or repeat with --save_scenes true to save them before launching.");
                     if (EditorApplication.isCompiling)
-                        throw new ElympicsCliException(ElympicsCliErrors.Compiling, "Scripts are compiling.", "wait until recompile_status reports completion, then retry.");
+                        throw new ElympicsCliException(ElympicsCliErrors.Compiling, "Scripts are compiling.", "wait until script recompile_status reports completion, then retry.");
                     CliRun.RequireNoCompileErrors();
                 }
 
@@ -237,12 +237,12 @@ namespace Elympics.Editor.UnityCli
 
         private static string LaunchFailureFix(string code) => code switch
         {
-            nameof(ElympicsLaunchErrorCode.Timeout) => "check the Console (console --level error) for why the gameplay scene didn't start the match, "
+            nameof(ElympicsLaunchErrorCode.Timeout) => "check the Console (console get --level error) for why the gameplay scene didn't start the match, "
                 + "then launch again, with a larger --launch_timeout_seconds if it is just slow.",
             nameof(ElympicsLaunchErrorCode.UnknownGame) => "check the game config and its gameplay scene with elympics_status and elympics_validate_scene.",
             nameof(ElympicsLaunchErrorCode.SceneLoadFailed) => "add the gameplay scene to Build Settings and fix the errors elympics_validate_scene reports.",
             nameof(ElympicsLaunchErrorCode.ConnectionFailed) => "for half-remote, start the half_remote_server first and check the half-remote IP and port in the game config.",
-            _ => "read the message and the Console (console --level error), fix the cause and launch again.",
+            _ => "read the message and the Console (console get --level error), fix the cause and launch again.",
         };
 
         private static object DescribeDiagnostics(ClientDiagnostics diagnostics) => new

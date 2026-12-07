@@ -19,12 +19,14 @@ namespace Elympics.SnapshotAnalysis.Serialization
                 var snapshots = new Dictionary<long, ElympicsSnapshotWithMetadata>();
 
                 var lastSnapshot = 0L;
+                long? gameStartTick = null;
                 var unchangedIds = new List<int>();
                 while (stream.Position < stream.Length)
                 {
 
                     var deserializedSnapshots = MessagePackSerializer.Deserialize<SnapshotSerializationPackage>(stream, _options);
                     Debug.Log($"Found snapshots {deserializedSnapshots.Snapshots.Length}");
+                    gameStartTick = deserializedSnapshots.GameStartTick ?? gameStartTick;
                     foreach (var deserialized in deserializedSnapshots.Snapshots)
                     {
                         // A null state is unchanged since the last snapshot that had one. Filled in after enumerating,
@@ -47,7 +49,7 @@ namespace Elympics.SnapshotAnalysis.Serialization
                 }
                 Debug.Log($"Last deserialized snapshot is {lastSnapshot}");
 
-                return new SnapshotReplayData { InitData = initData, Snapshots = snapshots };
+                return new SnapshotReplayData { InitData = initData, Snapshots = snapshots, GameStartTick = gameStartTick };
             }
         }
     }

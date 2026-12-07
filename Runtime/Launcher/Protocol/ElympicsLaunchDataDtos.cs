@@ -46,28 +46,6 @@ namespace Elympics
 
     internal static class ElympicsLaunchDtoParsing
     {
-        public const string TransportWebRtc = "webRtc";
-        public const string TransportTcpUdp = "tcpUdp";
-
-        public static bool TryParseTransport(string? value, out bool? useTcpUdp, out ElympicsLaunchFailure? failure)
-        {
-            failure = null;
-            useTcpUdp = null;
-            switch (value)
-            {
-                case null or "":
-                    return true;
-                case TransportWebRtc:
-                    useTcpUdp = false;
-                    return true;
-                case TransportTcpUdp:
-                    useTcpUdp = true;
-                    return true;
-                default:
-                    return Fail($"transport must be \"\", \"{TransportWebRtc}\" or \"{TransportTcpUdp}\", got \"{value}\".", out failure);
-            }
-        }
-
         public static bool TryParseGuid(string? value, string name, bool required, out Guid? guid, out ElympicsLaunchFailure? failure)
         {
             failure = null;
@@ -157,7 +135,6 @@ namespace Elympics
     internal class OnlineLaunchDataDto : ILaunchDataDto
     {
         public string serverAddress = "";
-        public string transport = "";
         public string matchId = "";
         public string userSecret = "";
         public string userId = "";
@@ -165,18 +142,22 @@ namespace Elympics
         public string regionName = "";
         public string gameEngineData = "";
         public float[] matchmakerData = Array.Empty<float>();
+        public IceServer[] iceServers = Array.Empty<IceServer>();
+        public string joinToken = "";
 
         public bool TryToLaunchData(out LaunchData? data, out ElympicsLaunchFailure? failure)
         {
             data = null;
-            if (!ElympicsLaunchDtoParsing.TryParseTransport(transport, out var useTcpUdp, out failure)
-                || !ElympicsLaunchDtoParsing.TryParseGuid(matchId, nameof(matchId), true, out var parsedMatchId, out failure)
+            if (!ElympicsLaunchDtoParsing.TryParseGuid(matchId, nameof(matchId), true, out var parsedMatchId, out failure)
                 || !ElympicsLaunchDtoParsing.TryParseGuid(userId, nameof(userId), true, out var parsedUserId, out failure)
                 || !ElympicsLaunchDtoParsing.TryParseGuids(matchedPlayers, nameof(matchedPlayers), out var players, out failure)
                 || !ElympicsLaunchDtoParsing.TryParseBase64(gameEngineData, nameof(gameEngineData), out var engineData, out failure))
                 return false;
-            data = new OnlineLaunchData(serverAddress, useTcpUdp, parsedMatchId!.Value, userSecret, parsedUserId!.Value, players,
-                ElympicsLaunchDtoParsing.NullIfEmpty(regionName), engineData, matchmakerData);
+            data = new OnlineLaunchData(serverAddress, parsedMatchId!.Value, userSecret, parsedUserId!.Value, players,
+                ElympicsLaunchDtoParsing.NullIfEmpty(regionName), engineData, matchmakerData, joinToken)
+            {
+                IceServers = iceServers,
+            };
             return true;
         }
     }
@@ -208,7 +189,6 @@ namespace Elympics
     internal class HalfRemoteClientLaunchDataDto : ILaunchDataDto
     {
         public string serverAddress = "";
-        public string transport = "";
         public int playerIndex = -1;
         public string regionName = "";
         public string queueName = "";
@@ -219,13 +199,12 @@ namespace Elympics
         public bool TryToLaunchData(out LaunchData? data, out ElympicsLaunchFailure? failure)
         {
             data = null;
-            if (!ElympicsLaunchDtoParsing.TryParseTransport(transport, out var useTcpUdp, out failure)
-                || !ElympicsLaunchDtoParsing.TryParseBase64(gameEngineData, nameof(gameEngineData), out var engineData, out failure)
+            if (!ElympicsLaunchDtoParsing.TryParseBase64(gameEngineData, nameof(gameEngineData), out var engineData, out failure)
                 || !ElympicsLaunchDtoParsing.TryParseKeyValues(customMatchmakingData, nameof(customMatchmakingData), out var customData, out failure))
                 return false;
             if (playerIndex < -1)
                 return ElympicsLaunchDtoParsing.Fail($"{nameof(playerIndex)} must be -1 (default) or an index, got {playerIndex}.", out failure);
-            data = new HalfRemoteClientLaunchData(ElympicsLaunchDtoParsing.NullIfEmpty(serverAddress), useTcpUdp, playerIndex < 0 ? null : playerIndex,
+            data = new HalfRemoteClientLaunchData(ElympicsLaunchDtoParsing.NullIfEmpty(serverAddress), playerIndex < 0 ? null : playerIndex,
                 ElympicsLaunchDtoParsing.NullIfEmpty(regionName), ElympicsLaunchDtoParsing.NullIfEmpty(queueName), engineData,
                 ElympicsLaunchDtoParsing.NullIfEmpty(matchmakerData), customData);
             return true;
@@ -235,13 +214,7 @@ namespace Elympics
     [Serializable]
     internal class HalfRemoteServerLaunchDataDto : ILaunchDataDto
     {
-        public const string ProtocolsTcpUdp = "tcpUdp";
-        public const string ProtocolsWebRtc = "webRtc";
-        public const string ProtocolsBoth = "both";
-
-        public string protocols = "";
         public string serverHostname = "";
-        public int tcpUdpPort;
         public int signalingPort;
         public int maxPlayers;
         public KeyValueDto[] customMatchmakingData = Array.Empty<KeyValueDto>();
@@ -251,27 +224,8 @@ namespace Elympics
             data = null;
             if (!ElympicsLaunchDtoParsing.TryParseKeyValues(customMatchmakingData, nameof(customMatchmakingData), out var customData, out failure))
                 return false;
-            ElympicsHalfRemoteProtocols? parsedProtocols;
-            switch (protocols)
-            {
-                case null or "":
-                    parsedProtocols = null;
-                    break;
-                case ProtocolsTcpUdp:
-                    parsedProtocols = ElympicsHalfRemoteProtocols.TcpUdp;
-                    break;
-                case ProtocolsWebRtc:
-                    parsedProtocols = ElympicsHalfRemoteProtocols.WebRtc;
-                    break;
-                case ProtocolsBoth:
-                    parsedProtocols = ElympicsHalfRemoteProtocols.Both;
-                    break;
-                default:
-                    return ElympicsLaunchDtoParsing.Fail(
-                        $"{nameof(protocols)} must be \"\", \"{ProtocolsTcpUdp}\", \"{ProtocolsWebRtc}\" or \"{ProtocolsBoth}\", got \"{protocols}\".", out failure);
-            }
-            data = new HalfRemoteServerLaunchData(parsedProtocols, ElympicsLaunchDtoParsing.NullIfEmpty(serverHostname),
-                tcpUdpPort == 0 ? null : tcpUdpPort, signalingPort == 0 ? null : signalingPort, maxPlayers == 0 ? null : maxPlayers, customData);
+            data = new HalfRemoteServerLaunchData(ElympicsLaunchDtoParsing.NullIfEmpty(serverHostname),
+                signalingPort == 0 ? null : signalingPort, maxPlayers == 0 ? null : maxPlayers, customData);
             return true;
         }
     }

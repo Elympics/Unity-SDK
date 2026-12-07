@@ -10,7 +10,7 @@ using Unity.CompilationPipeline.Common.ILPostProcessing;
 namespace Elympics.Editor.CodeGen
 {
     /// <summary>
-    /// Resolves assemblies strictly from compiledAssembly.References - no directory scanning.
+    /// Resolves assemblies strictly from compiledAssembly.References - no directory scanning unless <c>searchReferenceDirectories</c> is set.
     /// <remarks>
     /// <see cref="DefaultAssemblyResolver"/>searches all reference directories (including Library/ScriptAssemblies),
     /// which can make Cecil accidentally import references to editor-only assemblies (e.g. Unity.Elympics.Editor.CodeGen)
@@ -22,10 +22,15 @@ namespace Elympics.Editor.CodeGen
         private readonly ICompiledAssembly _compiledAssembly;
         private readonly Dictionary<string, string> _referencesByName;
         private readonly Dictionary<string, AssemblyDefinition> _cache = new();
+        private readonly List<string> _fallbackDirectories = new();
         private AssemblyDefinition? _selfAssembly;
         private readonly ILogger? _logger;
 
-        public ILPostProcessorAssemblyResolver(ICompiledAssembly compiledAssembly, ILogger? logger = null)
+        /// <param name="searchReferenceDirectories">
+        /// Also look for assemblies missing from the references in the directories of the references (the build's script assembly folder).
+        /// <c>compiledAssembly.References</c> isn't transitive. Only for reading metadata: types resolved this way must never be imported.
+        /// </param>
+        public ILPostProcessorAssemblyResolver(ICompiledAssembly compiledAssembly, ILogger? logger = null, bool searchReferenceDirectories = false)
         {
             _logger = logger;
             _compiledAssembly = compiledAssembly;
@@ -35,6 +40,8 @@ namespace Elympics.Editor.CodeGen
                 var name = Path.GetFileNameWithoutExtension(reference);
                 if (!string.IsNullOrEmpty(name))
                     _referencesByName[name] = reference;
+                if (searchReferenceDirectories && Path.GetDirectoryName(reference) is { Length: > 0 } directory && !_fallbackDirectories.Contains(directory))
+                    _fallbackDirectories.Add(directory);
             }
         }
 
@@ -52,7 +59,7 @@ namespace Elympics.Editor.CodeGen
             if (_cache.TryGetValue(name.Name, out var cached))
                 return cached;
 
-            if (!_referencesByName.TryGetValue(name.Name, out var path) || !File.Exists(path))
+            if (FindAssemblyPath(name.Name) is not { } path)
             {
                 _logger?.LogInfo("Cannot find assembly: " + name.Name + "| cache: " + string.Join(", ", _cache.Keys) + "| references: " + string.Join(", ", _referencesByName.Keys));
                 return null;
@@ -62,6 +69,19 @@ namespace Elympics.Editor.CodeGen
                 new ReaderParameters { ReadingMode = ReadingMode.Immediate, InMemory = true, AssemblyResolver = this });
             _cache[name.Name] = assemblyDefinition;
             return assemblyDefinition;
+        }
+
+        private string? FindAssemblyPath(string name)
+        {
+            if (_referencesByName.TryGetValue(name, out var path) && File.Exists(path))
+                return path;
+            foreach (var directory in _fallbackDirectories)
+            {
+                path = Path.Combine(directory, name + ".dll");
+                if (File.Exists(path))
+                    return path;
+            }
+            return null;
         }
 
         public void Dispose()

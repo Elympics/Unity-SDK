@@ -1,3 +1,4 @@
+#if ELYMPICS_UNITY_PIPELINE
 #nullable enable
 
 using System.Collections.Generic;
@@ -283,3 +284,4 @@ namespace Elympics.Editor.Tests.UnityCli
         public void VersionsCompareNumerically(string a, string b, int sign) => Assert.That(System.Math.Sign(ElympicsRefPolicy.CompareVersions(a, b)), Is.EqualTo(sign));
     }
 }
+#endif

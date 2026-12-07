@@ -20,6 +20,10 @@ namespace Elympics
         public int? ArgumentIndex { get; init; }
         /// <summary>Describes the values that pass validation, for the error message.</summary>
         public string ExpectedFormat { get; init; }
+        /// <summary>The value is a secret, so logs show <see cref="RedactedValue"/> instead.</summary>
+        public bool IsSensitive { get; init; }
+
+        public const string RedactedValue = "<redacted>";
 
         protected bool IsPresent { get; private set; }
         protected string RawValue { get; private set; }
@@ -127,11 +131,15 @@ namespace Elympics
         private T _parsedValue;
         private bool _isParsed;
         private readonly Func<string, T> _parse;
+        private readonly Func<T, ValueSource, string> _checkValue;
 
+        /// <param name="checkValue">Runs on the parsed value and its source. Returns an error message to reject the value, or null.</param>
         public Parameter(string envVarName = null, string queryKey = null, string longArgName = null,
-            char? shortArgName = null, int? argIndex = null, Func<string, bool> validate = null, Func<string, T> parse = null)
+            char? shortArgName = null, int? argIndex = null, Func<string, bool> validate = null, Func<string, T> parse = null,
+            Func<T, ValueSource, string> checkValue = null)
             : base(envVarName, queryKey, longArgName, shortArgName, argIndex, validate)
         {
+            _checkValue = checkValue;
             _parse = parse;
             _parse ??= rawValue => (T)Convert.ChangeType(rawValue, typeof(T));
         }
@@ -149,7 +157,11 @@ namespace Elympics
         {
             if (!IsPresent)
                 return;
-            _parsedValue = _parse(RawValue);
+            var parsedValue = _parse(RawValue);
+            var error = _checkValue?.Invoke(parsedValue, ValueSource);
+            if (error != null)
+                throw new ArgumentException(error);
+            _parsedValue = parsedValue;
             _isParsed = true;
         }
 

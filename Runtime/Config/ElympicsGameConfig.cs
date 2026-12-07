@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Net;
 using UnityEngine;
 #if UNITY_EDITOR
 using UnityEditor;
@@ -11,7 +10,7 @@ using UnityEditor;
 namespace Elympics
 {
     [CreateAssetMenu(fileName = "ElympicsGameConfig", menuName = "Elympics/GameConfig")]
-    public class ElympicsGameConfig : ScriptableObject
+    public class ElympicsGameConfig : ScriptableObject, ISerializationCallbackReceiver
     {
         private const int InputsToSendBufferSizeDefault = 3;
 
@@ -24,7 +23,6 @@ namespace Elympics
         [SerializeField] internal SceneAsset? gameplaySceneAsset;
 #endif
 
-        [SerializeField] private bool useWeb;
         [SerializeField] private bool enableReconnect;
         [SerializeField] private ClientConnectionSettings connectionConfig = new();
 
@@ -47,9 +45,14 @@ namespace Elympics
         [Tooltip("The server ends the match with no result if no player connects within this time from the server init.")]
         [Min(30)]
         [SerializeField] private float noPlayerTimeoutSeconds = 180;
-        [Tooltip("How far ahead the server schedules the game start once all players are ready. It's at least the total prediction limit plus 2 ticks.")]
+        [Tooltip("How long after the tick of the last IElympics.MarkReady() call the game starts. "
+            + "With more than one human player or without reconciliation, it's at least the total prediction limit plus 2 ticks (not in local modes).")]
         [Min(0)]
-        [SerializeField] private float gameStartDelaySeconds = 1;
+        [SerializeField] private float startDelayAfterReadySeconds;
+        /// <summary>Replaced by <see cref="startDelayAfterReadySeconds"/>. A value other than its old default is migrated on load.</summary>
+        [SerializeField, HideInInspector] private float gameStartDelaySeconds = NoLegacyStartDelay;
+        private const float NoLegacyStartDelay = -1;
+        private const float LegacyDefaultStartDelaySeconds = 1;
         [Tooltip("After the game start, the server ends the match if any or all (human) players leave.")]
         [SerializeField] private TerminationOption terminateWhenPlayersLeave = TerminationOption.All;
         [Tooltip("How long the server waits for players to rejoin before ending the match because they left. 0 ends it at once.")]
@@ -60,7 +63,6 @@ namespace Elympics
 
         // Launch defaults: used by the Match Launcher window, ELYMPICS_LAUNCH_MODE and launch data that leaves them unset.
         [SerializeField] private string ipForHalfRemoteMode = "127.0.0.1";
-        [SerializeField] private ushort tcpPortForHalfRemoteMode = 9101;
         [SerializeField] private ushort webPortForHalfRemoteMode = 9102;
         [SerializeField] private bool recordSnapshots;
         [SerializeField] private string snapshotFilePath = "";
@@ -85,14 +87,6 @@ namespace Elympics
         public int MaxPlayers => Math.Clamp(maxPlayers, MinPlayersAllowed, MaxPlayersAllowed);
         public string GameplayScene => gameplayScene;
 
-        public bool UseWeb =>
-#if UNITY_WEBGL
-            true;
-#else
-            ApplicationParameters.Parameters.ShouldUseWebRtc.Priority >= ApplicationParameters.Parameters.ShouldUseTcpUdp.Priority
-                ? ApplicationParameters.Parameters.ShouldUseWebRtc.GetValue(useWeb)
-                : !ApplicationParameters.Parameters.ShouldUseTcpUdp.GetValue(!useWeb);
-#endif
         public bool ReconnectEnabled => enableReconnect;
         public ClientConnectionSettings ConnectionConfig => connectionConfig;
 
@@ -104,10 +98,8 @@ namespace Elympics
         public int InputLagTicks => inputLagTicks;
 
         public bool DetailedNetworkLog => detailedNetworkLog;
-        public string IpForHalfRemoteMode => ApplicationParameters.Parameters.HalfRemoteIp.GetValue(IPAddress.Parse(ipForHalfRemoteMode)).ToString();
-        public ushort PortForHalfRemoteMode => GetPortForHalfRemoteMode(UseWeb);
-        internal ushort GetPortForHalfRemoteMode(bool useWeb) => ApplicationParameters.Parameters.HalfRemotePort.GetValue(useWeb ? WebPortForHalfRemoteMode : TcpPortForHalfRemoteMode);
-        public ushort TcpPortForHalfRemoteMode => tcpPortForHalfRemoteMode;
+        public string IpForHalfRemoteMode => ApplicationParameters.Parameters.HalfRemoteIp.GetValue()?.ToString() ?? ipForHalfRemoteMode;
+        public ushort PortForHalfRemoteMode => ApplicationParameters.Parameters.HalfRemotePort.GetValue(WebPortForHalfRemoteMode);
         public ushort WebPortForHalfRemoteMode => webPortForHalfRemoteMode;
         public bool RecordSnapshots => recordSnapshots;
         public string SnapshotFilePath => snapshotFilePath;
@@ -117,11 +109,19 @@ namespace Elympics
         public int TotalPredictionLimitInTicks => inputLagTicks + snapshotSendingPeriodInTicks + predictionLimitInTicks;
         public float ReadyTimeoutSeconds => readyTimeoutSeconds;
         public float NoPlayerTimeoutSeconds => noPlayerTimeoutSeconds;
-        /// <summary>Added to the total prediction limit, so that no client has predicted past the start.</summary>
-        internal const int GameStartDelayMarginTicks = 2;
-        internal long GameStartDelayTicks => Math.Max((long)Math.Ceiling(gameStartDelaySeconds * ticksPerSecond), TotalPredictionLimitInTicks + GameStartDelayMarginTicks);
-        /// <summary>The effective start delay: the configured one, rounded up to whole ticks and at least the total prediction limit plus <see cref="GameStartDelayMarginTicks"/>.</summary>
-        public float GameStartDelaySeconds => GameStartDelayTicks * TickDuration;
+        private const int PredictionHorizonMarginTicks = 2;
+        /// <summary>How far past the server's tick a client may have predicted: the total prediction limit plus a margin.</summary>
+        internal long PredictionHorizonTicks => TotalPredictionLimitInTicks + PredictionHorizonMarginTicks;
+        /// <summary>The configured start delay, without the minimum of <see cref="GetStartDelayTicks"/>.</summary>
+        internal long GameStartDelayTicks => (long)Math.Ceiling(startDelayAfterReadySeconds * ticksPerSecond);
+        /// <summary>A mispredicted start is corrected only by reconciliation, so without it no client predicts the start.</summary>
+        internal bool IsGameStartPredictable => ReconciliationFrequency != ReconciliationFrequencyEnum.Never;
+        /// <summary>
+        /// Unless the only human player predicts the start from its ready tick, the delay is at least <see cref="PredictionHorizonTicks"/>,
+        /// so that every client learns about the start before predicting it.
+        /// </summary>
+        internal long GetStartDelayTicks(int humanCount, bool isReadyTickKnown) =>
+            humanCount == 1 && isReadyTickKnown && IsGameStartPredictable ? GameStartDelayTicks : Math.Max(GameStartDelayTicks, PredictionHorizonTicks);
         public TerminationOption TerminateWhenPlayersLeave => terminateWhenPlayersLeave;
         public float RejoinTimeoutSeconds => rejoinTimeoutSeconds;
         internal long RejoinTimeoutTicks => (long)Math.Ceiling(rejoinTimeoutSeconds * ticksPerSecond);
@@ -133,15 +133,7 @@ namespace Elympics
         public InitialMatchData TestMatchData => testMatchData;
         public List<InitialUserData> TestPlayers => testPlayers;
 
-        [SerializeField] private HalfRemoteLagConfig halfRemoteLagConfig = new();
         [SerializeField] private ReconciliationFrequencyEnum reconciliationFrequency = ReconciliationFrequencyEnum.OnlyIfNeeded;
-        public HalfRemoteLagConfig HalfRemoteLagConfig
-        {
-            get => halfRemoteLagConfig;
-#if UNITY_EDITOR
-            set => halfRemoteLagConfig = value;
-#endif
-        }
 
         public ReconciliationFrequencyEnum ReconciliationFrequency
         {
@@ -154,22 +146,15 @@ namespace Elympics
 
         internal void ProcessElympicsConfigDataChanged() => DataChanged?.Invoke();
 
-        public static bool GetUseWeb(bool defaultUseWeb)
-        {
-#if UNITY_WEBGL
-            return true;
-#else
-            return defaultUseWeb;
-#endif
-        }
+        void ISerializationCallbackReceiver.OnBeforeSerialize() { }
 
-        public static bool IsOverridenByWebGL()
+        void ISerializationCallbackReceiver.OnAfterDeserialize() => MigrateLegacyStartDelay();
+
+        private void MigrateLegacyStartDelay()
         {
-#if UNITY_WEBGL
-            return true;
-#else
-            return false;
-#endif
+            if (gameStartDelaySeconds is >= 0 and not LegacyDefaultStartDelaySeconds)
+                startDelayAfterReadySeconds = gameStartDelaySeconds;
+            gameStartDelaySeconds = NoLegacyStartDelay;
         }
 
 #if UNITY_EDITOR

@@ -32,6 +32,7 @@ namespace Elympics
         private static void RegisterValidationCallbacks()
         {
             EditorApplication.playModeStateChanged += OnPlayModeStateChanged;
+            EditorSceneManager.sceneSaving += OnSceneSaving;
             EditorSceneManager.sceneSaved += OnSceneSaved;
             EditorSceneManager.sceneOpened += OnSceneOpened;
             EditorSceneManager.sceneClosed += OnSceneClosed;
@@ -42,6 +43,9 @@ namespace Elympics
             if (state == PlayModeStateChange.ExitingEditMode)
                 ResetAllIds(SceneManager.GetActiveScene());
         }
+
+        // Assigned before the write, so one save stores them.
+        private static void OnSceneSaving(Scene scene, string path) => ResetAllIds(scene);
 
         private static void OnSceneSaved(Scene scene)
         {

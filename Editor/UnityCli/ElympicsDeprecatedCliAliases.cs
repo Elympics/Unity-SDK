@@ -23,9 +23,10 @@ namespace Elympics.Editor.UnityCli
         [InitializeOnLoadMethod]
         private static void RegisterAliases()
         {
-            foreach (var method in typeof(ElympicsDeprecatedCliAliases).Assembly.GetTypes()
-                         .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)))
+            foreach (var method in TypeCache.GetMethodsWithAttribute<CliCommandAttribute>())
             {
+                if (method.DeclaringType?.Assembly != typeof(ElympicsDeprecatedCliAliases).Assembly)
+                    continue;
                 var command = method.GetCustomAttribute<CliCommandAttribute>();
                 if (command?.Group != ElympicsCliNames.Group)
                     continue;

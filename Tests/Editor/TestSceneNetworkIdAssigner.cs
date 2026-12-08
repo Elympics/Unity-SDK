@@ -30,7 +30,27 @@ namespace Elympics.Editor.Tests
         }
 
         [Test]
-        public void ReassignedIdsAreReportedUntilTheSceneIsSaved()
+        public void ReassignedIdsAreReportedUntilTheSceneIsSaved() => RunInSavedSceneWithUnassignedBehaviour((scene, _, _) =>
+        {
+            SceneNetworkIdAssigner.ResetAllIds(scene);
+
+            Assert.That(ValidateNetworkIdCodes(scene), Is.EqualTo(new[] { ElympicsSceneValidator.NetworkIdsUnsaved }));
+            Assert.That(EditorSceneManager.SaveScene(scene), Is.True);
+            Assert.That(ValidateNetworkIdCodes(scene), Is.Empty);
+        });
+
+        [Test]
+        public void OneSaveWritesTheAssignedIds() => RunInSavedSceneWithUnassignedBehaviour((scene, scenePath, behaviour) =>
+        {
+            Assert.That(EditorSceneManager.SaveScene(scene), Is.True);
+
+            Assert.That(behaviour.NetworkId, Is.EqualTo(NetworkIdConstants.PredefinedBehaviourCount));
+            Assert.That(scene.isDirty, Is.False);
+            Assert.That(ValidateNetworkIdCodes(scene), Is.Empty);
+            Assert.That(File.ReadAllText(scenePath), Does.Contain($"networkId: {NetworkIdConstants.PredefinedBehaviourCount}"));
+        });
+
+        private static void RunInSavedSceneWithUnassignedBehaviour(Action<Scene, string, ElympicsBehaviour> test)
         {
             var folder = "Assets/NetworkIdTest_" + Path.GetRandomFileName().Replace(".", "");
             var scenePath = $"{folder}/Saved.unity";
@@ -44,14 +64,10 @@ namespace Elympics.Editor.Tests
                 scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Additive);
                 var gameObject = new GameObject("Behaviour");
                 SceneManager.MoveGameObjectToScene(gameObject, scene);
-                gameObject.AddComponent<ElympicsBehaviour>().NetworkId = ElympicsBehaviour.UndefinedNetworkId;
+                var behaviour = gameObject.AddComponent<ElympicsBehaviour>();
+                behaviour.NetworkId = ElympicsBehaviour.UndefinedNetworkId;
                 _ = EditorSceneManager.MarkSceneDirty(scene);
-
-                SceneNetworkIdAssigner.ResetAllIds(scene);
-
-                Assert.That(ValidateNetworkIdCodes(scene), Is.EqualTo(new[] { ElympicsSceneValidator.NetworkIdsUnsaved }));
-                Assert.That(EditorSceneManager.SaveScene(scene), Is.True);
-                Assert.That(ValidateNetworkIdCodes(scene), Is.Empty);
+                test(scene, scenePath, behaviour);
             }
             finally
             {

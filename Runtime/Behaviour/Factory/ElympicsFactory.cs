@@ -188,7 +188,7 @@ namespace Elympics
             Destroy(go);
         }
 
-        /// <param name="mismatchDetail">What differs, or null if the states are equal.</param>
+        /// <param name="mismatchDetail">What differs, or null if the states are equal (or, in ELYMPICS_PRODUCTION builds, differ only in content).</param>
         internal bool ArePredictableStatesEqual(FactoryState historyState, FactoryState receivedState, long historyTick, long lastSimulatedTick, out string mismatchDetail)
         {
             return ArePredictableStatesEqualForPlayer(historyState, receivedState, _player, historyTick, lastSimulatedTick, out mismatchDetail) && ArePredictableStatesEqualForPlayer(historyState, receivedState, ElympicsPlayer.All, historyTick, lastSimulatedTick, out mismatchDetail);

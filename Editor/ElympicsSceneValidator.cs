@@ -159,7 +159,7 @@ namespace Elympics.Editor
             else if (SceneNetworkIdAssigner.HasUnsavedIdChanges(scene))
                 findings.Add(new SceneFinding(NetworkIdsUnsaved, SceneFindingSeverity.Error,
                     "The Editor reassigned network IDs in this scene, but the scene file still has the old ones, which builds would use.",
-                    $"save the scene (File > Save, or {SaveSceneCommand} --path {scene.path}) and commit it."));
+                    $"save the scene (File > Save, or {SaveSceneCommand} --path \"{scene.path}\") and commit it."));
         }
 
         private static void CheckBehaviours(List<ElympicsBehaviour> behaviours, List<SceneFinding> findings)

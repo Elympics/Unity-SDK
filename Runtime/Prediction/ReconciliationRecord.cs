@@ -17,7 +17,7 @@ namespace Elympics
         public readonly ReconciliationCause Cause;
         /// <summary>The network ID of the behaviour whose state differs; null for a factory mismatch.</summary>
         public readonly int? NetworkId;
-        /// <summary>What differs; null in ELYMPICS_PRODUCTION builds.</summary>
+        /// <summary>What differs; may be null in ELYMPICS_PRODUCTION builds.</summary>
         public readonly string? Detail;
 
         public PredictionMismatch(ReconciliationCause cause, int? networkId, string? detail)

@@ -262,8 +262,12 @@ namespace Elympics
             if (!HasElapsed(firstConnectedUtc, Config.ReadyTimeoutSeconds))
                 return;
             var notReady = string.Join(", ", HumanPlayers.Where(player => !ReadyPlayers.Contains(player)));
+            var localModeHint = HandlingClientsInServer
+                ? $" In single player, {nameof(IInitializable)}.{nameof(IInitializable.InitializedByServer)}() never runs (no client receives snapshots), "
+                + "so a call placed only there never happens."
+                : "";
             _logger.LogError($"Ending the match without a result, because not all players were ready within {Config.ReadyTimeoutSeconds} s from the first connection. "
-                + $"Not ready: {notReady}. Fix: call {nameof(IElympics)}.{nameof(MarkReady)}() on every player client from a player action.");
+                + $"Not ready: {notReady}. Fix: call {nameof(IElympics)}.{nameof(MarkReady)}() on every player client from a player action.{localModeHint}");
             EndGame();
         }
 

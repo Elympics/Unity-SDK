@@ -4,6 +4,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Elympics.Cysharp.Threading.Tasks;
 using Elympics.SnapshotAnalysis;
 using Elympics.SnapshotAnalysis.Retrievers;
@@ -498,6 +499,22 @@ namespace Elympics.Tests
 
             await WaitUntil(() => _launcher.State == MatchLauncherState.Idle);
 
+            var tail = _events.Skip(_events.FindIndex(e => e.Type == "matchEnded")).Select(e => (e.Type, e.RequestId));
+            Assert.That(tail, Is.EqualTo(new[] { ("matchEnded", ""), ("matchEndTimedOut", ""), ("idle", "") }));
+        });
+
+        [UnityTest]
+        public IEnumerator PostMatchReminderWarnsAndKeepsTheFullTimeout() => UniTask.ToCoroutine(async () =>
+        {
+            _launcher.PostMatchReminderDelay = TimeSpan.FromSeconds(0.2);
+            var (_, sink) = await LaunchToRunning(Request(postMatchTimeout: 1));
+            LogAssert.Expect(LogType.Warning, new Regex("hasn't returned to boot yet.*ReturnToBootAsync"));
+            var endedUtc = DateTime.UtcNow;
+            sink.MatchEnded(Guid.Empty);
+
+            await WaitUntil(() => _launcher.State == MatchLauncherState.Idle);
+
+            Assert.That(DateTime.UtcNow - endedUtc, Is.GreaterThanOrEqualTo(TimeSpan.FromSeconds(0.9)));
             var tail = _events.Skip(_events.FindIndex(e => e.Type == "matchEnded")).Select(e => (e.Type, e.RequestId));
             Assert.That(tail, Is.EqualTo(new[] { ("matchEnded", ""), ("matchEndTimedOut", ""), ("idle", "") }));
         });

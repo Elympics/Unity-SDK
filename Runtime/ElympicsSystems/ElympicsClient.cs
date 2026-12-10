@@ -36,6 +36,15 @@ namespace Elympics
         internal IMatchConnectClient MatchConnectClient => _matchConnectClient ?? throw new ElympicsException("Elympics not initialized! Did you change ScriptExecutionOrder?");
         private IMatchConnectClient _matchConnectClient;
 
+        internal const string ConnectOnStartFix = "Fix: remove the game's own connect call, since ElympicsClient connects by itself while Connect On Start is on, "
+            + "or turn Connect On Start off on the ElympicsClient.";
+
+        internal const string NoClientConnectionMessage = "This Elympics instance has no client connection to open: "
+            + "single player and game servers run the match without one. Fix: remove the game's own connect call. "
+            + "When the match has a game server, ElympicsClient connects by itself (Connect On Start).";
+
+        private IMatchConnectClient GetMatchConnectClientToConnect() => _matchConnectClient ?? throw new ElympicsException(NoClientConnectionMessage);
+
         /// <summary>Disposes the match connection even if initialization did not finish. Safe to use in teardown, unlike <see cref="MatchConnectClient"/>.</summary>
         internal void DisposeMatchConnectClient() => _matchConnectClient?.Dispose();
         private IMatchClient _matchClient;
@@ -654,8 +663,8 @@ namespace Elympics
 
         #region IElympics
 
-        public override UniTask ConnectAndJoinAsPlayerAsync(CancellationToken ct) => MatchConnectClient.ConnectAndJoinAsPlayerAsync(ct);
-        public override UniTask ConnectAndJoinAsSpectatorAsync(CancellationToken ct) => MatchConnectClient.ConnectAndJoinAsSpectatorAsync(ct);
+        public override UniTask ConnectAndJoinAsPlayerAsync(CancellationToken ct) => GetMatchConnectClientToConnect().ConnectAndJoinAsPlayerAsync(ct);
+        public override UniTask ConnectAndJoinAsSpectatorAsync(CancellationToken ct) => GetMatchConnectClientToConnect().ConnectAndJoinAsSpectatorAsync(ct);
         public override void Disconnect() => MatchConnectClient.Disconnect();
 
         #endregion

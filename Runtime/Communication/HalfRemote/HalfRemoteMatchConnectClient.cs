@@ -43,6 +43,8 @@ namespace Elympics
         private readonly HttpSignalingClient _signalingClient;
 
         private IWebRtcClient _webRtcClient;
+        private bool _connecting;
+        private bool _connected;
 
         /// <param name="serverUrl">The server's signaling base URL, see <see cref="HalfRemoteClientSettings.ServerUrl"/>.</param>
         public HalfRemoteMatchConnectClient(HalfRemoteMatchClientAdapter halfRemoteMatchClientAdapter, ElympicsGameConfig gameConfig, Uri serverUrl,
@@ -67,12 +69,25 @@ namespace Elympics
         private void OnDisconnected()
         {
             ElympicsLogger.LogInfo("Disconnected by server!");
+            _connected = false;
             DisconnectedByServer?.Invoke();
         }
 
         public async UniTask ConnectAndJoinAsPlayerAsync(CancellationToken ct)
         {
-            var client = await ConnectWebAsync(ct);
+            if (_connecting || _connected)
+                throw new InvalidOperationException($"Already {(_connecting ? "connecting" : "connected")} to the half-remote server. {ElympicsClient.ConnectOnStartFix}");
+            _connecting = true;
+            HalfRemoteMatchClient client;
+            try
+            {
+                client = await ConnectWebAsync(ct);
+            }
+            finally
+            {
+                _connecting = false;
+            }
+            _connected = true;
 
             _halfRemoteMatchClientAdapter.SetupClientCallbacks(_userId.ToString(), client);
 
@@ -203,6 +218,7 @@ namespace Elympics
 
         public void Disconnect()
         {
+            _connected = false;
             _halfRemoteMatchClientAdapter.PlayerDisconnected();
             _webRtcClient?.Dispose();
             ElympicsLogger.LogInfo("Disconnected by client!");

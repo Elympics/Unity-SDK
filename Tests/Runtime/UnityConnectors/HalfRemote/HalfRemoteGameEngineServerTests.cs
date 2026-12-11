@@ -244,6 +244,14 @@ namespace Elympics.Tests.UnityConnectors.HalfRemote
                 // Joining sends PlayerConnectedMsg right away, so the data channels must already be open.
                 await client.ConnectAndJoinAsPlayerAsync(clientCts.Token);
                 await WaitUntilOrTimeout(() => !connectedUserIds.IsEmpty);
+                try
+                {
+                    await client.ConnectAndJoinAsPlayerAsync(clientCts.Token);
+                    Assert.Fail("A second connect must throw while connected.");
+                }
+                catch (InvalidOperationException)
+                {
+                }
                 client.Disconnect();
                 await WaitUntilOrTimeout(() => !disconnectedUserIds.IsEmpty);
             }

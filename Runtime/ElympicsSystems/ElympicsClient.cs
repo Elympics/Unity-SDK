@@ -36,12 +36,12 @@ namespace Elympics
         internal IMatchConnectClient MatchConnectClient => _matchConnectClient ?? throw new ElympicsException("Elympics not initialized! Did you change ScriptExecutionOrder?");
         private IMatchConnectClient _matchConnectClient;
 
-        internal const string ConnectOnStartFix = "Fix: remove the game's own connect call, since ElympicsClient connects by itself while Connect On Start is on, "
-            + "or turn Connect On Start off on the ElympicsClient.";
+        internal const string ConnectOnStartFix = "Fix: connect only once. If Connect On Start is on, ElympicsClient already connects by itself: "
+            + "remove the game's own connect call or turn Connect On Start off on the ElympicsClient.";
 
         internal const string NoClientConnectionMessage = "This Elympics instance has no client connection to open: "
-            + "single player and game servers run the match without one. Fix: remove the game's own connect call. "
-            + "When the match has a game server, ElympicsClient connects by itself (Connect On Start).";
+            + "single player and game servers run the match without one. Fix: skip the connect call when this instance has no client connection, "
+            + "or leave connecting to Connect On Start on the ElympicsClient.";
 
         private IMatchConnectClient GetMatchConnectClientToConnect() => _matchConnectClient ?? throw new ElympicsException(NoClientConnectionMessage);
 

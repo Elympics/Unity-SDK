@@ -75,7 +75,7 @@ namespace Elympics
         private bool _bootNotSetLogged;
         private ElympicsMatchSession? _session;
         private UniTaskCompletionSource<ElympicsLaunchResult>? _launchCompletion;
-        /// <summary>How long after the match end the launcher warns that the game hasn't returned to boot.</summary>
+        /// <summary>How long after the match end or a lost connection the launcher warns that the game hasn't returned to boot.</summary>
         internal TimeSpan PostMatchReminderDelay { get; set; } = TimeSpan.FromSeconds(10);
 
         private CancellationTokenSource? _timerCts;
@@ -273,8 +273,8 @@ namespace Elympics
             var timeout = session.Launch.PostMatchTimeout;
             var fallback = timeout == null
                 ? "The launcher waits for it with no timeout."
-                : $"The launcher returns on its own {timeout.Value.TotalSeconds:0.#} s after the match end.";
-            _logger.LogWarning($"The match ended {PostMatchReminderDelay.TotalSeconds:0.#} s ago and the game hasn't returned to boot yet. {fallback} "
+                : $"The launcher returns on its own {timeout.Value.TotalSeconds:0.#} s after that.";
+            _logger.LogWarning($"The match ended or the connection was lost {PostMatchReminderDelay.TotalSeconds:0.#} s ago, and the game hasn't returned to boot yet. {fallback} "
                 + $"Fix: call {nameof(ElympicsMatchLauncher)}.{nameof(Instance)}.{nameof(ReturnToBootAsync)}() when the game's end-of-match screen is done.");
             if (timeout != null)
                 ArmTimer(timeout - PostMatchReminderDelay, () => OnPostMatchTimeout(session));

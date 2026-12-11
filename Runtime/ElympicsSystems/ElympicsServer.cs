@@ -126,6 +126,9 @@ namespace Elympics
 
         protected override bool ShouldDoElympicsUpdate() => Initialized;
 
+        /// <remarks>Callbacks wait for the first tick. Once the game has ended, the rest run every frame.</remarks>
+        protected override bool ShouldDispatchWhileIdle(bool hasTerminalCallback) => _gameEnded;
+
         internal override void ElympicsFixedUpdate()
         {
             using (ElympicsMarkers.Elympics_GatheringClientInputMarker.Auto())
@@ -371,28 +374,34 @@ namespace Elympics
             return true;
         }
 
-        private void OnPlayerConnected(ElympicsPlayer player) => Enqueue(() =>
+        private void OnPlayerConnected(ElympicsPlayer player)
         {
-            // A rejoin from another client (e.g. a refreshed browser tab) can arrive without a disconnect.
-            _ = _playersGreeted.Remove(player);
-            ElympicsBehavioursManager.OnPlayerConnected(player);
-            if (!HumanPlayers.Contains(player))
-                return;
-            _ = ConnectedHumans.Add(player);
-            // A rejoin can replace a connection whose disconnect is never reported, so a new connection gets the start messages again.
-            _ = _gameStartSentTo.Remove(player);
-            _ = _startDelaySentTo.Remove(player);
-            FirstHumanConnectedUtc ??= DateTime.UtcNow;
-        });
+            QueueTickCallback(() => ElympicsBehavioursManager.OnPlayerConnected(player));
+            Enqueue(() =>
+            {
+                // A rejoin from another client (e.g. a refreshed browser tab) can arrive without a disconnect.
+                _ = _playersGreeted.Remove(player);
+                if (!HumanPlayers.Contains(player))
+                    return;
+                _ = ConnectedHumans.Add(player);
+                // A rejoin can replace a connection whose disconnect is never reported, so a new connection gets the start messages again.
+                _ = _gameStartSentTo.Remove(player);
+                _ = _startDelaySentTo.Remove(player);
+                FirstHumanConnectedUtc ??= DateTime.UtcNow;
+            });
+        }
 
-        private void OnPlayerDisconnected(ElympicsPlayer player) => Enqueue(() =>
+        private void OnPlayerDisconnected(ElympicsPlayer player)
         {
-            ElympicsBehavioursManager.OnPlayerDisconnected(player);
-            _ = ConnectedHumans.Remove(player);
-            _ = _playersGreeted.Remove(player);
-            _ = _gameStartSentTo.Remove(player);
-            _ = _startDelaySentTo.Remove(player);
-        });
+            QueueTickCallback(() => ElympicsBehavioursManager.OnPlayerDisconnected(player));
+            Enqueue(() =>
+            {
+                _ = ConnectedHumans.Remove(player);
+                _ = _playersGreeted.Remove(player);
+                _ = _gameStartSentTo.Remove(player);
+                _ = _startDelaySentTo.Remove(player);
+            });
+        }
 
         /// <summary>Ends the match once players have left (see <see cref="ElympicsGameConfig.TerminateWhenPlayersLeave"/>) and haven't rejoined in time.</summary>
         private void TerminateIfPlayersLeft()

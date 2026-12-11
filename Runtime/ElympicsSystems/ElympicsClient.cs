@@ -310,7 +310,7 @@ namespace Elympics
             if (predictedStartTick is not { } predicted || predicted == startTick)
                 return;
             _logger.WithMethodName().LogInfo($"The server moved the game start from the predicted tick {predicted} to {startTick}.");
-            ElympicsBehavioursManager.OnGameStartMoved(predicted, startTick);
+            QueueTickCallback(() => ElympicsBehavioursManager.OnGameStartMoved(predicted, startTick));
         }
 
         private void OnStartDelayReceived(ElympicsStartDelayMessage message) => Enqueue(() => _startDelayTicks = message.DelayTicks);
@@ -378,6 +378,9 @@ namespace Elympics
 
         protected override bool ShouldDoElympicsUpdate() => Initialized && _started;
 
+        /// <remarks>Before the first snapshot, callbacks wait for tick 1 unless no tick will come. After a disconnect, they run every frame until the client restarts.</remarks>
+        protected override bool ShouldDispatchWhileIdle(bool hasTerminalCallback) => _wasEverStarted || hasTerminalCallback;
+
         internal override void ElympicsFixedUpdate()
         {
             // Before applying snapshots: a failing spawn mustn't keep the server from reporting a registry mismatch.
@@ -425,6 +428,7 @@ namespace Elympics
 
                     _snapshotTracker.InitializeNewBehaviours();
 
+                    DispatchTickCallbacks();
                     InvokeQueuedRpcMessages();
 
                     using (ElympicsMarkers.Elympics_ApplyingInputMarker.Auto())

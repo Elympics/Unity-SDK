@@ -313,10 +313,12 @@ namespace Elympics.Tests
             yield return null;
         }
 
+        /// <remarks>Game callbacks such as <see cref="IGameStartHandler.OnGameStartMoved"/> wait for the tick's dispatch point.</remarks>
         private IEnumerator ReceiveGameStart(long startTick)
         {
             _matchClient.RaiseGameStart(new ElympicsGameStartMessage { StartTick = startTick });
             yield return null;
+            _client.DispatchTickCallbacks();
         }
 
         private class RecordingGameStartHandler : MonoBehaviour, IGameStartHandler

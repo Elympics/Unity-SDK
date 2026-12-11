@@ -235,7 +235,6 @@ namespace Elympics
             _connected = false;
             _halfRemoteMatchClientAdapter.PlayerDisconnected();
             _webRtcClient?.Dispose();
-            _webRtcClient = null;
             ElympicsLogger.LogInfo("Disconnected by client!");
             DisconnectedByClient?.Invoke();
         }

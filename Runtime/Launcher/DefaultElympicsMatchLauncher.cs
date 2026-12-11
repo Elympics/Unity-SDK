@@ -284,7 +284,7 @@ namespace Elympics
         {
             if (session != _session || State != MatchLauncherState.Ended)
                 return;
-            _logger.LogWarning($"The host did not return to boot within {session.Launch.PostMatchTimeout?.TotalSeconds:0.#} s after the match ended. Returning on its own.");
+            _logger.LogWarning($"The host did not return to boot within {session.Launch.PostMatchTimeout?.TotalSeconds:0.#} s after the match ended or the connection was lost. Returning on its own.");
             Emit(ElympicsHostProtocol.Events.MatchEndTimedOut, string.Empty,
                 new ElympicsMatchEndedInfo { matchId = session.Launch.MatchId.ToString() });
             BeginTeardown(string.Empty);

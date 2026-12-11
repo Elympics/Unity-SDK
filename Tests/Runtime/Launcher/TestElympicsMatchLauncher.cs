@@ -510,14 +510,14 @@ namespace Elympics.Tests
         public IEnumerator PostMatchReminderWarnsAndKeepsTheFullTimeout() => UniTask.ToCoroutine(async () =>
         {
             _launcher.PostMatchReminderDelay = TimeSpan.FromSeconds(1);
-            var (_, sink) = await LaunchToRunning(Request(postMatchTimeout: 2));
+            var (_, sink) = await LaunchToRunning(Request(postMatchTimeout: 3));
             LogAssert.Expect(LogType.Warning, new Regex("hasn't returned to boot yet.*ReturnToBootAsync"));
             var endedUtc = DateTime.UtcNow;
             sink.MatchEnded(Guid.Empty);
 
             await WaitUntil(() => _launcher.State == MatchLauncherState.Idle);
 
-            Assert.That(DateTime.UtcNow - endedUtc, Is.InRange(TimeSpan.FromSeconds(1.9), TimeSpan.FromSeconds(2.7)));
+            Assert.That(DateTime.UtcNow - endedUtc, Is.InRange(TimeSpan.FromSeconds(2.9), TimeSpan.FromSeconds(3.9)));
             var tail = _events.Skip(_events.FindIndex(e => e.Type == "matchEnded")).Select(e => (e.Type, e.RequestId));
             Assert.That(tail, Is.EqualTo(new[] { ("matchEnded", ""), ("matchEndTimedOut", ""), ("idle", "") }));
         });

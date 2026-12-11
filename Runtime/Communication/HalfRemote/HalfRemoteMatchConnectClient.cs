@@ -91,7 +91,14 @@ namespace Elympics
                     _connecting = false;
             }
             if (attempt != _attempt)
+            {
+                if (!_connecting && !_connected)
+                {
+                    _webRtcClient?.Dispose();
+                    _webRtcClient = null;
+                }
                 throw new OperationCanceledException("The connection attempt was abandoned by Disconnect().");
+            }
             _connected = true;
 
             _halfRemoteMatchClientAdapter.SetupClientCallbacks(_userId.ToString(), client);
@@ -228,6 +235,7 @@ namespace Elympics
             _connected = false;
             _halfRemoteMatchClientAdapter.PlayerDisconnected();
             _webRtcClient?.Dispose();
+            _webRtcClient = null;
             ElympicsLogger.LogInfo("Disconnected by client!");
             DisconnectedByClient?.Invoke();
         }

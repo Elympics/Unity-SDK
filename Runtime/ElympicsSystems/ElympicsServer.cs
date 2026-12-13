@@ -127,7 +127,7 @@ namespace Elympics
         protected override bool ShouldDoElympicsUpdate() => Initialized;
 
         /// <remarks>Callbacks wait for the first tick. Once the game has ended, the rest run every frame.</remarks>
-        protected override bool ShouldDispatchWhileIdle(bool hasTerminalCallback) => _gameEnded;
+        protected override bool ShouldDispatchWhileIdle() => _gameEnded;
 
         internal override void ElympicsFixedUpdate()
         {

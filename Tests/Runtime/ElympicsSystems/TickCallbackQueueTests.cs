@@ -74,19 +74,6 @@ namespace Elympics.Tests
         }
 
         [Test]
-        public void TerminalFlagIsSetByATerminalCallbackAndClearedByDispatch()
-        {
-            _queue.Enqueue(() => _calls.Add("a"));
-            Assert.That(_queue.HasTerminal, Is.False);
-
-            _queue.Enqueue(() => _calls.Add("b"), terminal: true);
-            Assert.That(_queue.HasTerminal, Is.True);
-
-            _queue.Dispatch(CancellationToken.None);
-            Assert.That(_queue.HasTerminal, Is.False);
-        }
-
-        [Test]
         public void CancelledTokenDropsTheCallbacks()
         {
             using var cts = new CancellationTokenSource();

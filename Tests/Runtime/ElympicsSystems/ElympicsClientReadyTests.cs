@@ -287,6 +287,14 @@ namespace Elympics.Tests
             LogAssert.Expect(LogType.Error, new Regex("server's prefab registry .* differs from this client's.*Fix:"));
         }
 
+        [UnityTest]
+        public IEnumerator CallbackRaisedBeforeTheFirstSnapshotRunsWithoutATick()
+        {
+            yield return null;
+
+            Assert.That(_handler.StandaloneClientInits, Is.EqualTo(1));
+        }
+
         [Test]
         public void GameStartUtcIsServerOnly() => _ = Assert.Throws<SupportedOnlyByServerException>(() => _ = _client.GameStartUtc);
 
@@ -313,7 +321,7 @@ namespace Elympics.Tests
             yield return null;
         }
 
-        /// <remarks>Game callbacks such as <see cref="IGameStartHandler.OnGameStartMoved"/> wait for the tick's dispatch point.</remarks>
+        /// <remarks>Game callbacks such as <see cref="IGameStartHandler.OnGameStartMoved"/> run at the tick's dispatch point, called here directly.</remarks>
         private IEnumerator ReceiveGameStart(long startTick)
         {
             _matchClient.RaiseGameStart(new ElympicsGameStartMessage { StartTick = startTick });
@@ -321,9 +329,11 @@ namespace Elympics.Tests
             _client.DispatchTickCallbacks();
         }
 
-        private class RecordingGameStartHandler : MonoBehaviour, IGameStartHandler
+        private class RecordingGameStartHandler : MonoBehaviour, IGameStartHandler, IClientHandlerGuid
         {
             public List<(long Predicted, long Actual)> Moves { get; } = new();
+            public int StandaloneClientInits { get; private set; }
+            void IClientHandlerGuid.OnStandaloneClientInit(InitialMatchPlayerDataGuid data) => StandaloneClientInits++;
             public void OnGameStarted(long startTick) { }
             public void OnGameStartMoved(long predictedStartTick, long actualStartTick) => Moves.Add((predictedStartTick, actualStartTick));
         }

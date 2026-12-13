@@ -378,8 +378,12 @@ namespace Elympics
 
         protected override bool ShouldDoElympicsUpdate() => Initialized && _started;
 
-        /// <remarks>Before the first snapshot, callbacks wait for tick 1 unless no tick will come. After a disconnect, they run every frame until the client restarts.</remarks>
-        protected override bool ShouldDispatchWhileIdle(bool hasTerminalCallback) => _wasEverStarted || hasTerminalCallback;
+        /// <remarks>
+        /// Callbacks raised before the first snapshot run in the frame after they arrive, at "tick 0":
+        /// a game may connect from one of them, and no tick can run before it connects.
+        /// After a disconnect, they run every frame until the client restarts.
+        /// </remarks>
+        protected override bool ShouldDispatchWhileIdle() => true;
 
         internal override void ElympicsFixedUpdate()
         {

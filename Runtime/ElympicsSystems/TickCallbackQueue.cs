@@ -15,25 +15,11 @@ namespace Elympics
         private readonly object _lock = new();
         private List<Action> _pending = new();
         private List<Action> _dispatching = new();
-        private bool _hasTerminal;
 
-        /// <summary>True once a queued callback means no tick may follow (a failure, a disconnect or the match end).</summary>
-        public bool HasTerminal
-        {
-            get
-            {
-                lock (_lock)
-                    return _hasTerminal;
-            }
-        }
-
-        public void Enqueue(Action callback, bool terminal = false)
+        public void Enqueue(Action callback)
         {
             lock (_lock)
-            {
                 _pending.Add(callback);
-                _hasTerminal |= terminal;
-            }
         }
 
         /// <summary>Runs the callbacks queued so far. Callbacks queued meanwhile wait for the next dispatch. A throwing callback doesn't stop the next one.</summary>
@@ -44,7 +30,6 @@ namespace Elympics
                 if (_pending.Count == 0)
                     return;
                 (_pending, _dispatching) = (_dispatching, _pending);
-                _hasTerminal = false;
             }
 
             try

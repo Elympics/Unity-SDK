@@ -94,7 +94,7 @@ namespace Elympics
         {
             if (!ShouldDoElympicsUpdate())
             {
-                if (ShouldDispatchWhileIdle(_tickCallbacks.HasTerminal))
+                if (ShouldDispatchWhileIdle())
                     DispatchTickCallbacks();
                 return;
             }
@@ -331,15 +331,15 @@ namespace Elympics
 
         protected void OnStandaloneClientInit(InitialMatchPlayerDataGuid data) => QueueTickCallback(() => ElympicsBehavioursManager.OnStandaloneClientInit(data));
         protected void OnSynchronized(TimeSynchronizationData data) => QueueTickCallback(() => ElympicsBehavioursManager.OnSynchronized(data));
-        protected void OnDisconnectedByServer() => QueueTickCallback(ElympicsBehavioursManager.OnDisconnectedByServer, terminal: true);
-        protected void OnDisconnectedByClient() => QueueTickCallback(ElympicsBehavioursManager.OnDisconnectedByClient, terminal: true);
+        protected void OnDisconnectedByServer() => QueueTickCallback(ElympicsBehavioursManager.OnDisconnectedByServer);
+        protected void OnDisconnectedByClient() => QueueTickCallback(ElympicsBehavioursManager.OnDisconnectedByClient);
         protected void OnConnected(TimeSynchronizationData data) => QueueTickCallback(() => ElympicsBehavioursManager.OnConnected(data));
-        protected void OnConnectingFailed() => QueueTickCallback(ElympicsBehavioursManager.OnConnectingFailed, terminal: true);
+        protected void OnConnectingFailed() => QueueTickCallback(ElympicsBehavioursManager.OnConnectingFailed);
         protected void OnAuthenticated(Guid userId) => QueueTickCallback(() => ElympicsBehavioursManager.OnAuthenticated(userId));
-        protected void OnAuthenticatedFailed(string errorMessage) => QueueTickCallback(() => ElympicsBehavioursManager.OnAuthenticatedFailed(errorMessage), terminal: true);
+        protected void OnAuthenticatedFailed(string errorMessage) => QueueTickCallback(() => ElympicsBehavioursManager.OnAuthenticatedFailed(errorMessage));
         protected void OnMatchJoinedWithInitData(MatchInitialData matchInitData) => QueueTickCallback(() => ElympicsBehavioursManager.OnMatchJoinedWithInitData(matchInitData));
-        protected void OnMatchEnded(Guid matchId) => QueueTickCallback(() => ElympicsBehavioursManager.OnMatchEnded(matchId), terminal: true);
-        protected void OnMatchJoinedFailed(string errorMessage) => QueueTickCallback(() => ElympicsBehavioursManager.OnMatchJoinedFailed(errorMessage), terminal: true);
+        protected void OnMatchEnded(Guid matchId) => QueueTickCallback(() => ElympicsBehavioursManager.OnMatchEnded(matchId));
+        protected void OnMatchJoinedFailed(string errorMessage) => QueueTickCallback(() => ElympicsBehavioursManager.OnMatchJoinedFailed(errorMessage));
 
         #endregion
 
@@ -347,16 +347,14 @@ namespace Elympics
         /// <remarks>For SDK state only. Game callbacks go through <see cref="QueueTickCallback"/>.</remarks>
         protected void Enqueue(Action action) => MainThread.Post(action, MatchToken, this);
 
-        /// <summary>Called from any thread. Runs <paramref name="callback"/> at the dispatch point of the next tick, before its RPCs.</summary>
-        /// <param name="callback">The game callback.</param>
-        /// <param name="terminal">No tick may follow, so the callback may run outside a tick (see <see cref="ShouldDispatchWhileIdle"/>).</param>
-        protected void QueueTickCallback(Action callback, bool terminal = false) => _tickCallbacks.Enqueue(callback, terminal);
+        /// <summary>Called from any thread. Runs <paramref name="callback"/> at the dispatch point of the next tick, before its RPCs, or in the next frame without ticks (see <see cref="ShouldDispatchWhileIdle"/>).</summary>
+        protected void QueueTickCallback(Action callback) => _tickCallbacks.Enqueue(callback);
 
         /// <summary>The dispatch point: runs the game callbacks queued so far. Called once per tick, never while reconciling.</summary>
         internal void DispatchTickCallbacks() => _tickCallbacks.Dispatch(MatchToken);
 
-        /// <summary>Whether a frame without ticks runs the queued callbacks, because no tick will come to run them.</summary>
-        protected virtual bool ShouldDispatchWhileIdle(bool hasTerminalCallback) => false;
+        /// <summary>Whether a frame without ticks runs the queued callbacks.</summary>
+        protected virtual bool ShouldDispatchWhileIdle() => false;
 
         /// <summary>Resets the time accumulator so the next ElympicsFixedUpdate fires fresh after reconnect.</summary>
         internal void ResetTimer()

@@ -9,7 +9,7 @@ namespace Elympics.Editor.UnityCli
 {
     public static class ElympicsBackendCliCommands
     {
-        [CliCommand("elympics_list_regions", "List the regions an Elympics game can run in, or every region of the Elympics cloud with --all true.",
+        [CliCommand(ElympicsCliNames.Group, "list_regions", "List the regions an Elympics game can run in, or every region of the Elympics cloud with --all true.",
             Tags = new[] { "elympics/backend" })]
         public static Task<object> ListRegions(
             [CliArg("game_id", CliWeb.GameIdDescription)] string gameId = "",

@@ -310,13 +310,17 @@ namespace Elympics
             }
         }
 
-        internal bool AreSnapshotsEqualOnPredictableBehaviours(ElympicsSnapshot historySnapshot, ElympicsSnapshot receivedSnapshot)
+        internal bool AreSnapshotsEqualOnPredictableBehaviours(ElympicsSnapshot historySnapshot, ElympicsSnapshot receivedSnapshot, out PredictionMismatch mismatch)
         {
+            mismatch = default;
             var historyTick = receivedSnapshot.Tick;
             var lastSimulatedTick = _elympics.Tick;
 
-            if (!factory.ArePredictableStatesEqual(historySnapshot.Factory, receivedSnapshot.Factory, historyTick, lastSimulatedTick))
+            if (!factory.ArePredictableStatesEqual(historySnapshot.Factory, receivedSnapshot.Factory, historyTick, lastSimulatedTick, out var factoryDetail))
+            {
+                mismatch = new PredictionMismatch(ReconciliationCause.FactoryMismatch, null, factoryDetail);
                 return false;
+            }
 
             var chosenElympicsBehaviours = _elympicsBehaviours.BehavioursPredictable;
             var finder = new NetworkBehaviourFinder(historySnapshot, receivedSnapshot);
@@ -329,9 +333,10 @@ namespace Elympics
                 if (!chosenElympicsBehaviours.TryGetValue(behaviourPair.NetworkId, out var elympicsBehaviour))
                     continue;
 
-                if (elympicsBehaviour.AreStatesEqual(behaviourPair.DataFromFirst, behaviourPair.DataFromSecond, historyTick))
+                if (elympicsBehaviour.AreStatesEqual(behaviourPair.DataFromFirst, behaviourPair.DataFromSecond, historyTick, out var stateDetail))
                     continue;
 
+                mismatch = new PredictionMismatch(ReconciliationCause.StateMismatch, behaviourPair.NetworkId, stateDetail);
                 return false;
             }
             return true;

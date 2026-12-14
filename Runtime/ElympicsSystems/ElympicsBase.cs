@@ -403,8 +403,8 @@ namespace Elympics
 
         #region Client
 
-        public virtual UniTask ConnectAndJoinAsPlayerAsync(CancellationToken ct) => throw new SupportedOnlyByClientException();
-        public virtual UniTask ConnectAndJoinAsSpectatorAsync(CancellationToken ct) => throw new SupportedOnlyByClientException();
+        public virtual UniTask ConnectAndJoinAsPlayerAsync(CancellationToken ct) => throw new SupportedOnlyByClientException(ElympicsClient.NoClientConnectionMessage);
+        public virtual UniTask ConnectAndJoinAsSpectatorAsync(CancellationToken ct) => throw new SupportedOnlyByClientException(ElympicsClient.NoClientConnectionMessage);
 
         public virtual IEnumerator ConnectAndJoinAsPlayer(Action<bool> connectedCallback, CancellationToken ct) =>
             WrapConnectTask(ConnectAndJoinAsPlayerAsync(ct), connectedCallback).ToCoroutine();

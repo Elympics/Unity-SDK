@@ -119,9 +119,9 @@ namespace Elympics
         {
             var logger = _logger.WithMethodName();
             if (_connectingTcs != null)
-                throw new InvalidOperationException("Already connecting");
+                throw new InvalidOperationException($"Already connecting to the game server. {ElympicsClient.ConnectOnStartFix}");
             if (_connected)
-                throw new InvalidOperationException("Already connected");
+                throw new InvalidOperationException($"Already connected to the game server. {ElympicsClient.ConnectOnStartFix}");
 
             _connectingTcs = new UniTaskCompletionSource();
             setupCallbacks();

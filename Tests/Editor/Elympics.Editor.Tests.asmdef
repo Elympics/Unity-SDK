@@ -14,7 +14,8 @@
         "Elympics.WebRtc.Common",
         "Elympics.WebRtc.Other",
         "Elympics.Physics2D",
-        "Elympics.Editor.UnityCli"
+        "Elympics.Editor.UnityCli",
+        "Unity.Pipeline"
     ],
     "includePlatforms": [
         "Editor"

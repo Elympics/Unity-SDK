@@ -11,7 +11,7 @@ namespace Elympics.Editor.UnityCli
 {
     public static class ElympicsStatusCliCommands
     {
-        [CliCommand("elympics_status",
+        [CliCommand(ElympicsCliNames.Group, "status",
             "Report the Elympics SDK version, ElympicsConfig, the active and configured games, endpoints and Editor state. "
             + "Works offline and without a config.",
             Tags = new[] { "elympics/status" })]

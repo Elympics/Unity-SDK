@@ -33,10 +33,11 @@ namespace Elympics.Editor
 
     internal static class ElympicsSceneValidator
     {
-        internal const string SetUpSceneCommand = "elympics_set_up_scene";
-        internal const string ResetNetworkIdsCommand = "elympics_reset_network_ids";
-        internal const string SetActiveGameCommand = "elympics_set_active_game";
+        private const string SetUpSceneCommand = ElympicsCliNames.Group + " " + ElympicsCliNames.SetUpScene;
+        private const string ResetNetworkIdsCommand = ElympicsCliNames.Group + " " + ElympicsCliNames.ResetNetworkIds;
+        private const string SetActiveGameCommand = ElympicsCliNames.Group + " " + ElympicsCliNames.SetActiveGame;
         private const string AddSceneToBuildCommand = "scene add_to_build";
+        private const string SaveSceneCommand = "scene save";
 
         public const string NoActiveGameConfig = "NO_ACTIVE_GAME_CONFIG";
         public const string NoElympicsSystem = "NO_ELYMPICS_SYSTEM";
@@ -44,6 +45,7 @@ namespace Elympics.Editor
         public const string NetworkIdUnassigned = "NETWORK_ID_UNASSIGNED";
         public const string NetworkIdDuplicate = "NETWORK_ID_DUPLICATE";
         public const string NetworkIdsStale = "NETWORK_IDS_STALE";
+        public const string NetworkIdsUnsaved = "NETWORK_IDS_UNSAVED";
         public const string GameplaySceneNotSet = "GAMEPLAY_SCENE_NOT_SET";
         public const string SceneNotGameplayScene = "SCENE_NOT_GAMEPLAY_SCENE";
         public const string SceneNotInBuild = "SCENE_NOT_IN_BUILD";
@@ -68,7 +70,7 @@ namespace Elympics.Editor
             CheckElympicsSystem(scene, findings);
 
             var behaviours = SceneObjectsFinder.FindObjectsOfType<ElympicsBehaviour>(scene, true);
-            CheckNetworkIds(behaviours, findings);
+            CheckNetworkIds(scene, behaviours, findings);
             CheckBehaviours(behaviours, findings);
 #if !ELYMPICS_DISABLE_PHYSICS2D_SCENE_CHECK
             if (Physics2DSimulatorSceneCheck.LacksPhysics2DSimulator(scene.GetRootGameObjects()))
@@ -128,7 +130,7 @@ namespace Elympics.Editor
                     "keep a single Elympics system prefab instance and delete the others.", GetPath(systems[1].transform)));
         }
 
-        private static void CheckNetworkIds(List<ElympicsBehaviour> behaviours, List<SceneFinding> findings)
+        private static void CheckNetworkIds(Scene scene, List<ElympicsBehaviour> behaviours, List<SceneFinding> findings)
         {
             const string ResetIdsFix = "run " + ResetNetworkIdsCommand + " (or " + ElympicsEditorMenuPaths.ResetIdsMenuPath + "), then save the scene.";
 
@@ -154,6 +156,10 @@ namespace Elympics.Editor
             if (stale > 0)
                 findings.Add(new SceneFinding(NetworkIdsStale, SceneFindingSeverity.Warning,
                     $"{stale} network ID(s) differ from what the automatic assignment would give.", ResetIdsFix));
+            else if (SceneNetworkIdAssigner.HasUnsavedIdChanges(scene))
+                findings.Add(new SceneFinding(NetworkIdsUnsaved, SceneFindingSeverity.Error,
+                    "The Editor reassigned network IDs in this scene, but the scene file still has the old ones, which builds would use.",
+                    $"save the scene (File > Save, or {SaveSceneCommand} --path \"{scene.path}\") and commit it."));
         }
 
         private static void CheckBehaviours(List<ElympicsBehaviour> behaviours, List<SceneFinding> findings)

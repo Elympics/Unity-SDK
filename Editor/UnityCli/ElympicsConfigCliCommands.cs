@@ -14,20 +14,20 @@ namespace Elympics.Editor.UnityCli
 {
     public static class ElympicsConfigCliCommands
     {
-        [CliCommand(ElympicsSceneValidator.SetActiveGameCommand,
+        [CliCommand(ElympicsCliNames.Group, ElympicsCliNames.SetActiveGame,
             "Make a game config the active one (ElympicsConfig's first game) and save ElympicsConfig. "
             + "A game config asset that isn't in ElympicsConfig yet is registered first (found by --game_id, or given by --config_asset).",
             Tags = new[] { "elympics/config" })]
         public static object SetActiveGame(
             [CliArg("game_id", "Elympics game ID of the game config to activate.")] string gameId = "",
-            [CliArg("index", "Index of the game in ElympicsConfig (see elympics_status), instead of --game_id.")] int index = -1,
-            [CliArg("config_asset", "Asset path of an ElympicsGameConfig to register and activate, e.g. after elympics_import_sample.")] string configAsset = "",
+            [CliArg("index", "Index of the game in ElympicsConfig (see elympics status), instead of --game_id.")] int index = -1,
+            [CliArg("config_asset", "Asset path of an ElympicsGameConfig to register and activate, e.g. after elympics import_sample.")] string configAsset = "",
             [CliArg("create_if_missing", "Create ElympicsConfig (Assets/Resources/Elympics) if the project has none.")] bool createIfMissing = false) => CliRun.Run(() =>
         {
             var given = new[] { !string.IsNullOrWhiteSpace(gameId), index >= 0, !string.IsNullOrWhiteSpace(configAsset) }.Count(isGiven => isGiven);
             if (given != 1)
                 throw ElympicsCliErrors.InvalidArgumentException("Pass exactly one of --game_id, --index and --config_asset.",
-                    "pass e.g. --game_id <id from elympics_status> or --config_asset Assets/.../GameConfig.asset.");
+                    "pass e.g. --game_id <id from elympics status> or --config_asset Assets/.../GameConfig.asset.");
 
             var assetGameConfig = !string.IsNullOrWhiteSpace(configAsset) ? LoadGameConfigAsset(configAsset) : null;
             var config = CliGames.RequireConfig(createIfMissing);
@@ -56,7 +56,7 @@ namespace Elympics.Editor.UnityCli
         {
             if (index >= config.availableGames.Count || config.availableGames[index] == null)
                 throw ElympicsCliErrors.InvalidArgumentException($"ElympicsConfig has no game at index {index}.",
-                    "use an index listed under \"games\" by elympics_status.");
+                    "use an index listed under \"games\" by elympics status.");
             return config.availableGames[index];
         }
 
@@ -69,10 +69,10 @@ namespace Elympics.Editor.UnityCli
                 .Select(guid => AssetDatabase.LoadAssetAtPath<ElympicsGameConfig>(AssetDatabase.GUIDToAssetPath(guid)))
                 .FirstOrDefault(game => CliGames.HasGameId(game, gameId));
             return asset ?? throw new ElympicsCliException(ElympicsCliErrors.GameNotFound, $"No ElympicsGameConfig asset in the project has the game ID {gameId}.",
-                "import a sample (elympics_import_sample) or pass --config_asset.");
+                "import a sample (elympics import_sample) or pass --config_asset.");
         }
 
-        [CliCommand("elympics_set_config_game_version", "Set the game version of a game config (the active one by default) and save it.", Tags = new[] { "elympics/config" })]
+        [CliCommand(ElympicsCliNames.Group, "set_config_game_version", "Set the game version of a game config (the active one by default) and save it.", Tags = new[] { "elympics/config" })]
         public static object SetConfigGameVersion(
             [CliArg("version", "New game version: 1-63 Latin letters, digits, dashes and dots.", Required = true)] string version,
             [CliArg("game_id", CliWeb.ConfigGameIdDescription)] string gameId = "") => CliRun.Run(() =>
@@ -86,9 +86,9 @@ namespace Elympics.Editor.UnityCli
             return new { status = "updated", gameId = gameConfig.GameId, oldVersion, newVersion = version };
         });
 
-        [CliCommand("elympics_import_sample",
+        [CliCommand(ElympicsCliNames.Group, "import_sample",
             "Import a sample of the Elympics package into Assets/Samples. Refuses a sample that is already imported unless --force true --confirm true. "
-            + "Doesn't change ElympicsConfig: make an imported game config active with elympics_set_active_game --config_asset.",
+            + "Doesn't change ElympicsConfig: make an imported game config active with elympics set_active_game --config_asset.",
             Tags = new[] { "elympics/config" })]
         public static object ImportSample(
             [CliArg("sample", "Sample display name or directory name, case-insensitive (e.g. \"Button Clicker [Game]\" or ButtonClicker).", Required = true)] string sample,

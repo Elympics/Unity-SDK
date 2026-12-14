@@ -10,7 +10,7 @@ namespace Elympics.Editor.UnityCli
 {
     public static class ElympicsBuildCliCommands
     {
-        [CliCommand("elympics_build_server",
+        [CliCommand(ElympicsCliNames.Group, "build_server",
             "Build the active game's Linux dedicated server into serverbuild/Engine (the Linux Dedicated Server module must be installed). "
             + "Takes minutes: run it with --detach, or raise the CLI's --timeout.",
             Tags = new[] { "elympics/build" })]

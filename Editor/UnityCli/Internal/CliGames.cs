@@ -8,8 +8,8 @@ namespace Elympics.Editor.UnityCli
     internal static class CliGames
     {
         private const string CreateConfigFix = "repeat the call with --create_if_missing true, or use Tools > Elympics > Select or Create Config.";
-        private const string AddGameFix = "import a sample (elympics_import_sample) or add a game in the config, "
-            + "then make it active with elympics_set_active_game.";
+        private const string AddGameFix = "import a sample (elympics import_sample) or add a game in the config, "
+            + "then make it active with elympics set_active_game.";
 
         public static ElympicsConfig RequireConfig(bool createIfMissing = false)
         {
@@ -35,7 +35,7 @@ namespace Elympics.Editor.UnityCli
             return config.AvailableGames.FirstOrDefault(game => HasGameId(game, explicitId))
                 ?? throw new ElympicsCliException(ElympicsCliErrors.GameNotFound,
                     $"No game config in ElympicsConfig has the game ID {explicitId}.",
-                    "list the configured games with elympics_status, or register one with elympics_set_active_game --config_asset <path>.");
+                    "list the configured games with elympics status, or register one with elympics set_active_game --config_asset <path>.");
         }
 
         public static bool HasGameId(ElympicsGameConfig? game, string gameId) => game != null && string.Equals(game.GameId, gameId, StringComparison.OrdinalIgnoreCase);

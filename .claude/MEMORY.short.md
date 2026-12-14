@@ -17,6 +17,7 @@ Generated from `MEMORY.md`; don't edit by hand. Details, reasons, examples and t
 
 ## API and compatibility
 - **com.unity.pipeline is optional, 1.0+:** never in `package.json`; CLI asms gated by `ELYMPICS_UNITY_PIPELINE`; verify by listing.
+- **Old elympics_* CLI names are deprecated aliases:** name the grouped form (`elympics launch`); rename only with the alias.
 
 ## Verification
 - **dotnet format --include:** file paths, `folder/` or a glob; nothing outside the host dir (use the csproj); no match exits 0.

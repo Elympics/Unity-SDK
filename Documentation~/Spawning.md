@@ -14,7 +14,7 @@ Snapshots identify a spawned prefab by an ID taken from its asset GUID. A prefab
   be spawned with the obsolete overloads that take a path in Resources.
 
 The Editor keeps the registry up to date when prefabs are imported, moved or deleted, and rescans the project before
-every build. To rescan it by hand, use **Tools > Elympics > Rescan Prefab Registry** or the `elympics_rescan_prefab_registry`
+every build. To rescan it by hand, use **Tools > Elympics > Rescan Prefab Registry** or the `elympics rescan_prefab_registry`
 CLI command. Commit the registry asset together with the prefabs.
 
 Every registered prefab is included in builds and loaded when a match starts.

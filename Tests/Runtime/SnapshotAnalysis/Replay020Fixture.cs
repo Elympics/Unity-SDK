@@ -1,0 +1,59 @@
+using System;
+using System.Collections.Generic;
+
+namespace Elympics.Tests.SnapshotAnalysis
+{
+    /// <summary>Content of the committed replay-0.2.0.bytes, written by the 0.2.0 collector and serializer.</summary>
+    internal static class Replay020Fixture
+    {
+        public const string ResourceName = "replay-0.2.0.bytes";
+        public const int SnapshotCount = 1100;
+        public const long GameStartTick = 10;
+        public const long LastTick = SnapshotCount - 1;
+        public static readonly Guid FirstUserId = new("11111111-1111-1111-1111-111111111111");
+        public static readonly Guid SecondUserId = new("22222222-2222-2222-2222-222222222222");
+        public static readonly DateTime StartUtc = new(2026, 12, 14, 12, 0, 0, DateTimeKind.Utc);
+
+        public static List<InitialMatchPlayerDataGuid> CreatePlayers() => new()
+        {
+            new InitialMatchPlayerDataGuid(ElympicsPlayer.FromIndex(0), new byte[] { 7 }, new[] { 1f }) { UserId = FirstUserId },
+            new InitialMatchPlayerDataGuid(ElympicsPlayer.FromIndex(1), new byte[] { 8 }, new[] { 2f }) { UserId = SecondUserId, IsBot = true, BotDifficulty = 0.5 },
+        };
+
+        public static byte[] CreateInput(long tick, int player) => new[] { (byte)(tick % 251), (byte)player };
+
+        public static bool HasInput(long tick) => tick >= GameStartTick;
+
+        public static byte[] CreateState(int networkId, long tick) => networkId switch
+        {
+            1 => new[] { (byte)tick, (byte)(tick >> 8), (byte)1 },
+            2 => new[] { (byte)(tick / 10), (byte)2 },
+            _ => new byte[] { 3, 3, 3 },
+        };
+
+        public static ElympicsSnapshotWithMetadata CreateSnapshot(long tick)
+        {
+            var inputs = new Dictionary<int, TickToPlayerInput>();
+            for (var player = 0; player < 2; player++)
+            {
+                var data = new Dictionary<long, ElympicsSnapshotPlayerInput>();
+                for (var t = Math.Max(GameStartTick, tick - 4); t <= tick + 2; t++)
+                    data.Add(t, new ElympicsSnapshotPlayerInput { Data = new List<KeyValuePair<int, byte[]>> { new(10, CreateInput(t, player)) } });
+                inputs[player] = new TickToPlayerInput { Data = data };
+            }
+            return new ElympicsSnapshotWithMetadata(
+                tick,
+                StartUtc.AddMilliseconds(tick * 50),
+                new FactoryState(new Dictionary<int, FactoryPartState> { { 0, new FactoryPartState(100, new DynamicElympicsBehaviourInstancesDataState(1, new Dictionary<int, DynamicElympicsBehaviourInstanceData> { { 50, new DynamicElympicsBehaviourInstanceData(51, new[] { 52 }, 1) } })) } }),
+                new Dictionary<int, byte[]> { { 1, CreateState(1, tick) }, { 2, CreateState(2, tick) }, { 3, CreateState(3, tick) } },
+                inputs,
+                StartUtc.AddMilliseconds(tick * 50 + 5),
+                new List<ElympicsBehaviourMetadata>
+                {
+                    new() { Name = "Ball", NetworkId = 1, PredictableFor = ElympicsPlayer.All, PrefabName = "BallPrefab" },
+                    new() { Name = "Score", NetworkId = 2, PredictableFor = ElympicsPlayer.FromIndex(0), PrefabName = "" },
+                    new() { Name = "Arena", NetworkId = 3, PredictableFor = ElympicsPlayer.World, PrefabName = "" },
+                });
+        }
+    }
+}

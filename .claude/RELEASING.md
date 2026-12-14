@@ -17,5 +17,6 @@ The full process is in the GitLab wiki page "Contributing and releasing". `devel
 - Build, test and verify jobs run only for code changes (`.code_paths` in `.gitlab-ci.yml`). Feature branches and a newly pushed release branch compare with `develop`; later pushes compare with the previous push. A newly pushed `hotfix/v*` branch has no previous push, so it runs them all. So a docs-only push to a branch whose last code push failed can still go green.
 - The `main` pipeline of a release merge skips them (`detect-tested-release-merge`) when the release branch adds no code beyond its cut commit and a successful `develop` pipeline ran `test:editmode` on that commit. This relies on the unedited `Merge branch 'release/vX.Y.Z' into 'main'` message (step 4) and on `GITLAB_ACCESS_TOKEN`.
 - Tag pipelines run only the release jobs.
+- The jobs for other Unity versions (`*:newest`, `test:editmode:unity-versions`) skip feature-branch pushes. They run on `develop`, `main`, release and hotfix branches, and from "Run pipeline".
 - "Run pipeline" in GitLab runs everything. With `RELEASE_ONLY` set to `true`, it runs only the non-code jobs (version, changelog and release jobs).
 - Code coverage is measured and reported only on `develop`, because it slows the tests.

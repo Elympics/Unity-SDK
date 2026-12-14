@@ -410,7 +410,7 @@ build:sample:newest:
     - job: create-testing-project
   before_script:
     - *unity_code_before_script
-    - ./.scripts/ci/apt_install.sh jq xsltproc
+    - ./.scripts/ci/install_xsltproc.sh
   script:
     - ./.scripts/ci/test.sh
   artifacts:
@@ -550,7 +550,6 @@ verify-formatting:
   before_script:
     - *unity_code_before_script
     - *install_dotnet
-    - ./.scripts/ci/apt_install.sh jq
   script:
     # Library/ comes from create-testing-project, so Unity resolves packages and writes the csprojs here.
     - ./.scripts/ci/generate_solution_files.sh
@@ -576,7 +575,6 @@ audit:project-auditor:
     GIT_DEPTH: 1
   before_script:
     - *unity_code_before_script
-    - ./.scripts/ci/apt_install.sh jq
   script:
     - ./.scripts/ci/project_auditor.sh
   artifacts:

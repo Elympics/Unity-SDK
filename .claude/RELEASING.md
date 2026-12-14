@@ -10,7 +10,7 @@ The full process is in the GitLab wiki page "Contributing and releasing". `devel
    - Removals made with `chore:`/`refactor:` commits that have no `BREAKING CHANGE` footer don't show up at all.
    - To preview the entry before pushing, run `npx conventional-changelog-cli@2.2.2 -p angular -i CHANGELOG.md -s -c .conventional-changelog-context.json -n .conventional-changelog-config.js` in a full-history clone with `package.json` set to the new version.
 4. **Merge into `main`:** open an MR from the release branch to `main` and merge it with the Merge button, without squashing and without editing the message.
-5. **Publish:** on the `main` pipeline, trigger the manual `release:gitlab` job. It creates the tag and the GitLab release from the `CHANGELOG.md` entry, extracted with `.scripts/ci/parse_changelog.js` and `changelog-parser@3`. The tag pipeline then runs `release:github` (needs `GH_TOKEN`/`GH_REPO`). If it fails because the tag hasn't reached GitHub yet, retry it.
+5. **Publish:** on the `main` pipeline, trigger the manual `release:gitlab` job. It creates the tag and the GitLab release from the `CHANGELOG.md` entry, extracted with `.scripts/ci/parse_changelog.js` and `changelog-parser@3`. The tag reaches GitHub through the mirror. CI doesn't create GitHub releases for now (`release:github` was removed).
 6. **Merge back:** open an MR from `main` to `develop` and merge it.
 
 ## What CI runs

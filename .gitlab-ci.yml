@@ -727,13 +727,3 @@ release:gitlab:
   release:
     tag_name: $RELEASE_TAG_VERSION
     description: ./release.description
-
-release:github:
-  stage: release
-  image: ghcr.io/supportpal/github-gh-cli:latest
-  extends:
-    - .cond.release.post
-  needs:
-    - job: get-changelog-for-release
-  script:
-    - gh release create "$CI_COMMIT_TAG" -t "$CI_COMMIT_TAG" -F ./release.description --repo "$GH_REPO" --verify-tag

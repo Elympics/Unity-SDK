@@ -165,6 +165,21 @@ namespace Elympics.Tests
         }
 
         [UnityTest]
+        public IEnumerator CallbackRunsInATickOfAStartedClientWhosePredictionIsBlocked()
+        {
+            typeof(ElympicsClient).GetField("_started", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(_client, true);
+            yield return ReceiveStartDelay(3);
+            _client.MarkReady();
+            _client.SendReadyIfPending(Tick);
+            _matchClient.RaiseGameStart(new ElympicsGameStartMessage { StartTick = Tick + 5 });
+
+            for (var i = 0; i < 100 && _handler.Moves.Count == 0; i++)
+                yield return null;
+
+            Assert.That(_handler.Moves, Is.EqualTo(new[] { (Tick + 3, Tick + 5) }));
+        }
+
+        [UnityTest]
         public IEnumerator StartEqualToThePredictionDoesNotCallOnGameStartMoved()
         {
             yield return ReceiveStartDelay(3);

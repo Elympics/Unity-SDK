@@ -347,7 +347,7 @@ namespace Elympics
         /// <remarks>For SDK state only. Game callbacks go through <see cref="QueueTickCallback"/>.</remarks>
         protected void Enqueue(Action action) => MainThread.Post(action, MatchToken, this);
 
-        /// <summary>Called from any thread. Runs <paramref name="callback"/> at the dispatch point of the next tick, before its RPCs, or in the next frame without ticks (see <see cref="ShouldDispatchWhileIdle"/>).</summary>
+        /// <summary>Called from any thread. Runs <paramref name="callback"/> at the dispatch point of the next tick, before its RPCs (a client tick with blocked prediction dispatches too, but runs no RPCs), or in the next frame without ticks (see <see cref="ShouldDispatchWhileIdle"/>).</summary>
         protected void QueueTickCallback(Action callback) => _tickCallbacks.Enqueue(callback);
 
         /// <summary>The dispatch point: runs the game callbacks queued so far. Called once per tick, never while reconciling.</summary>

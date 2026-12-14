@@ -684,6 +684,35 @@ namespace Elympics.Tests
             Assert.That(recorder.Calls, Is.EqualTo(new[] { "connected 1", "started" }));
         }
 
+        [UnityTest]
+        public IEnumerator PlayerDisconnectedWaitsForTheTickDispatchPoint()
+        {
+            var recorder = CreateRegisteredCallbackRecorder();
+            AttachRecordingAdapter();
+            UseTheDefaultUpdateLoop();
+
+            yield return DisconnectThroughTheCallback(1);
+            Assert.That(recorder.Calls, Is.Empty);
+
+            _server.RunTick();
+
+            Assert.That(recorder.Calls, Is.EqualTo(new[] { "disconnected 1" }));
+        }
+
+        [UnityTest]
+        public IEnumerator CallbackQueuedAfterTheGameEndedRunsInTheNextFrameWithoutATick()
+        {
+            var recorder = CreateRegisteredCallbackRecorder();
+            AttachRecordingAdapter();
+            UseTheDefaultUpdateLoop();
+            _server.EndGame();
+            _server.RunTick();
+
+            yield return DisconnectThroughTheCallback(1);
+
+            Assert.That(recorder.Calls, Is.EqualTo(new[] { "disconnected 1" }));
+        }
+
         private CallbackRecorder CreateRegisteredCallbackRecorder()
         {
             var recorderObject = new GameObject("Callback Recorder", typeof(ElympicsBehaviour), typeof(CallbackRecorder));

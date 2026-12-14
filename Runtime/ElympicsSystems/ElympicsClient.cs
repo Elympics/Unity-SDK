@@ -381,6 +381,7 @@ namespace Elympics
         /// <remarks>
         /// Callbacks raised before the first snapshot run in the frame after they arrive, at "tick 0":
         /// a game may connect from one of them, and no tick can run before it connects.
+        /// A started client whose prediction is blocked dispatches in its ticks.
         /// After a disconnect, they run every frame until the client restarts.
         /// </remarks>
         protected override bool ShouldDispatchWhileIdle() => true;
@@ -449,6 +450,8 @@ namespace Elympics
 
                     _previousTick = Tick;
                 }
+                else
+                    DispatchTickCallbacks();
 
             ElympicsUpdateDuration = 1 / _clientTickCalculator.Results.ElympicsUpdateTickRate;
 

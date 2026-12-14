@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
@@ -28,7 +29,7 @@ namespace Elympics
         private static readonly object RpcMessagesToInvokeLock = new();
         internal readonly ElympicsRpcMessageList RpcMessagesToInvoke = new();
         private readonly List<ElympicsRpcMessage> _rpcMessagesToInvokeInCurrentTick = new();
-        private readonly TickCallbackQueue _tickCallbacks = new();
+        private readonly ConcurrentQueue<Action> _tickCallbacks = new();
 
         private readonly Stopwatch _elympicsUpdateStopwatch = new();
         private double _timer;
@@ -351,7 +352,25 @@ namespace Elympics
         protected void QueueTickCallback(Action callback) => _tickCallbacks.Enqueue(callback);
 
         /// <summary>The dispatch point: runs the game callbacks queued so far. Called once per tick, never while reconciling.</summary>
-        internal void DispatchTickCallbacks() => _tickCallbacks.Dispatch(MatchToken);
+        internal void DispatchTickCallbacks() => RunQueuedCallbacks(_tickCallbacks, MatchToken);
+
+        /// <summary>Runs the callbacks queued so far. Callbacks queued meanwhile wait for the next call. A throwing callback doesn't stop the next one; a cancelled token drops them.</summary>
+        internal static void RunQueuedCallbacks(ConcurrentQueue<Action> callbacks, CancellationToken token)
+        {
+            for (var count = callbacks.Count; count > 0 && callbacks.TryDequeue(out var callback); count--)
+            {
+                if (token.IsCancellationRequested)
+                    continue;
+                try
+                {
+                    callback();
+                }
+                catch (Exception e)
+                {
+                    ElympicsLogger.LogException(e);
+                }
+            }
+        }
 
         /// <summary>Whether a frame without ticks runs the queued callbacks.</summary>
         protected virtual bool ShouldDispatchWhileIdle() => false;

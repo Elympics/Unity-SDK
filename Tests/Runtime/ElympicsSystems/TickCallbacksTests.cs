@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -10,17 +11,19 @@ namespace Elympics.Tests
 {
     [TestFixture]
     [Category("Core")]
-    public class TickCallbackQueueTests
+    public class TickCallbacksTests
     {
-        private TickCallbackQueue _queue;
+        private ConcurrentQueue<Action> _queue;
         private List<string> _calls;
 
         [SetUp]
         public void SetUp()
         {
-            _queue = new TickCallbackQueue();
+            _queue = new ConcurrentQueue<Action>();
             _calls = new List<string>();
         }
+
+        private void Dispatch(CancellationToken token) => ElympicsBase.RunQueuedCallbacks(_queue, token);
 
         [Test]
         public void CallbacksRunOnlyAtDispatchInArrivalOrder()
@@ -29,7 +32,7 @@ namespace Elympics.Tests
             _queue.Enqueue(() => _calls.Add("b"));
 
             Assert.That(_calls, Is.Empty);
-            _queue.Dispatch(CancellationToken.None);
+            Dispatch(CancellationToken.None);
 
             Assert.That(_calls, Is.EqualTo(new[] { "a", "b" }));
         }
@@ -39,8 +42,8 @@ namespace Elympics.Tests
         {
             _queue.Enqueue(() => _calls.Add("a"));
 
-            _queue.Dispatch(CancellationToken.None);
-            _queue.Dispatch(CancellationToken.None);
+            Dispatch(CancellationToken.None);
+            Dispatch(CancellationToken.None);
 
             Assert.That(_calls, Is.EqualTo(new[] { "a" }));
         }
@@ -54,10 +57,10 @@ namespace Elympics.Tests
                 _queue.Enqueue(() => _calls.Add("b"));
             });
 
-            _queue.Dispatch(CancellationToken.None);
+            Dispatch(CancellationToken.None);
             Assert.That(_calls, Is.EqualTo(new[] { "a" }));
 
-            _queue.Dispatch(CancellationToken.None);
+            Dispatch(CancellationToken.None);
             Assert.That(_calls, Is.EqualTo(new[] { "a", "b" }));
         }
 
@@ -68,7 +71,7 @@ namespace Elympics.Tests
             _queue.Enqueue(() => _calls.Add("b"));
 
             LogAssert.Expect(LogType.Exception, new Regex("test"));
-            _queue.Dispatch(CancellationToken.None);
+            Dispatch(CancellationToken.None);
 
             Assert.That(_calls, Is.EqualTo(new[] { "b" }));
         }
@@ -80,8 +83,8 @@ namespace Elympics.Tests
             _queue.Enqueue(() => _calls.Add("a"));
             cts.Cancel();
 
-            _queue.Dispatch(cts.Token);
-            _queue.Dispatch(CancellationToken.None);
+            Dispatch(cts.Token);
+            Dispatch(CancellationToken.None);
 
             Assert.That(_calls, Is.Empty);
         }

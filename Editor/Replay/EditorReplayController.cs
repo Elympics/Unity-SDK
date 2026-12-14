@@ -97,7 +97,7 @@ namespace Elympics.Editor.Replay
         {
             _currentTick = -1;
             _lastTick = data.Snapshots.Keys.Max();
-            _tickListDisplayer.SetSnapshots(data.Snapshots.Values, data.Source, data.InitData.Players,1000 * ElympicsConfig.LoadCurrentElympicsGameConfig().TickDuration);
+            _tickListDisplayer.SetSnapshots(data.Snapshots.Values, data.Source, data.InitData.Players, 1000 * ElympicsConfig.LoadCurrentElympicsGameConfig().TickDuration);
             _tickDataDisplayer.InitializeInputs(data.InitData.PlayerData.Select(player => player.IsBot).ToArray());
 
             _replayClient = replayClient;

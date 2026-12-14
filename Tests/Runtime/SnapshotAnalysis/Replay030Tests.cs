@@ -92,7 +92,7 @@ namespace Elympics.Tests.SnapshotAnalysis
                     _collector.RecordRpcInvoked(tick, rpc, RpcInvokeOutcome.Invoked);
                 if (tick == 1050)
                     _collector.RecordSentRpcs(tick, true, new ElympicsRpcMessageList { Messages = new List<ElympicsRpcMessage> { rpc } });
-                if (tick == 7 || tick == 1020)
+                if (tick is 7 or 1020)
                     _collector.RecordDispatchedCallback(tick, tick == 7 ? ReplayCallbackKind.PlayerConnected : ReplayCallbackKind.PlayerDisconnected, 1);
                 _collector.RecordSentSnapshot(tick, 1, new Dictionary<int, byte[]> { { 9, null }, { 2, null }, { 40, null } });
             });
@@ -165,7 +165,7 @@ namespace Elympics.Tests.SnapshotAnalysis
         [Test]
         public void ReceivedInputBytesAreKeptOnlyWhenTheyAreNeverApplied()
         {
-            ElympicsInput CreateInput(long tick) => new() { Tick = tick, Data = new List<KeyValuePair<int, byte[]>> { new(1, new byte[] { 1 }) } };
+            static ElympicsInput CreateInput(long tick) => new() { Tick = tick, Data = new List<KeyValuePair<int, byte[]>> { new(1, new byte[] { 1 }) } };
             _collector.RecordReceivedInputPacket(0, ReplayChannel.Reliable, 0, new[]
             {
                 new ReceivedInputRecord { Tick = 10, Outcome = ReceivedInputOutcome.Buffered, Input = CreateInput(10) },
@@ -191,7 +191,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             var bytes = WriteFile();
             bytes[^1] ^= 0xFF;
 
-            Assert.Throws<InvalidDataException>(() => Deserialize(bytes));
+            _ = Assert.Throws<InvalidDataException>(() => Deserialize(bytes));
         }
 
         [Test]
@@ -200,9 +200,9 @@ namespace Elympics.Tests.SnapshotAnalysis
             CaptureSnapshots(10);
             _collector.Dispose();
             var bytes = WriteFile();
-            bytes[bytes.Length - 20] ^= 0xFF;
+            bytes[^20] ^= 0xFF;
 
-            Assert.Throws<InvalidDataException>(() => Deserialize(bytes));
+            _ = Assert.Throws<InvalidDataException>(() => Deserialize(bytes));
         }
 
         [Test]
@@ -212,7 +212,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             _collector.Dispose();
             var bytes = WriteFile();
 
-            Assert.Throws<InvalidDataException>(() => Deserialize(bytes.Take(bytes.Length - 3).ToArray()));
+            _ = Assert.Throws<InvalidDataException>(() => Deserialize(bytes.Take(bytes.Length - 3).ToArray()));
         }
 
         [Test]
@@ -236,7 +236,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             _collector.Dispose();
             var bytes = WriteFile(new[] { _collector.Packages[0], _collector.Packages[2] });
 
-            Assert.Throws<InvalidDataException>(() => Deserialize(bytes));
+            _ = Assert.Throws<InvalidDataException>(() => Deserialize(bytes));
         }
 
         private void CaptureSnapshots(int count, System.Action<long> beforeCapture = null)

@@ -54,7 +54,7 @@ namespace Elympics
         internal ConcurrentDictionary<ElympicsPlayer, ElympicsDataWithTickBuffer<ElympicsInput>> PlayerInputBuffers { get; } = new();
 
         /// <summary>Records what the network thread receives and sends for the replay. Set by the server.</summary>
-        internal SnapshotAnalysis.SnapshotAnalysisCollector? ReplayRecorder { get; set; }
+        internal SnapshotAnalysisCollector? ReplayRecorder { get; set; }
 
         internal GameEngineAdapter(ElympicsGameConfig elympicsGameConfig) =>
             _playerInputBufferSize = elympicsGameConfig.PredictionBufferSize;
@@ -114,8 +114,7 @@ namespace Elympics
                                                   + $" is not the same as socket owner {player} userId: {userId}. RPC will be not invoked.");
                     }
                 }
-                if (recorder != null)
-                    recorder.RecordReceivedRpcPacket((int)player, channel, received!, outcomes!);
+                recorder?.RecordReceivedRpcPacket((int)player, channel, received!, outcomes!);
 
                 if (rpcMessageList.Count > 0)
                     RpcMessageListReceived?.Invoke(rpcMessageList);

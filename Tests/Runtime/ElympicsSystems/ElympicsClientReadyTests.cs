@@ -173,7 +173,8 @@ namespace Elympics.Tests
             _client.SendReadyIfPending(Tick);
             _matchClient.RaiseGameStart(new ElympicsGameStartMessage { StartTick = Tick + 5 });
 
-            for (var i = 0; i < 100 && _handler.Moves.Count == 0; i++)
+            var deadline = Time.realtimeSinceStartup + 2f;
+            while (_handler.Moves.Count == 0 && Time.realtimeSinceStartup < deadline)
                 yield return null;
 
             Assert.That(_handler.Moves, Is.EqualTo(new[] { (Tick + 3, Tick + 5) }));

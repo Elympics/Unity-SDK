@@ -4,6 +4,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Elympics.Cysharp.Threading.Tasks;
 using Elympics.SnapshotAnalysis;
 using Elympics.SnapshotAnalysis.Retrievers;
@@ -77,7 +78,10 @@ namespace Elympics.Tests
             _config.availableGames.Add(_game);
             _config.bootScene = BootScene;
             _exits = new List<string>();
-            _launcher = new DefaultElympicsMatchLauncher(_loader, () => _config, ElympicsLaunchPlatform.Unrestricted, reason => _exits.Add(reason));
+            _launcher = new DefaultElympicsMatchLauncher(_loader, () => _config, ElympicsLaunchPlatform.Unrestricted, reason => _exits.Add(reason))
+            {
+                PostMatchReminderDelay = TimeSpan.FromHours(1),
+            };
             // A local list: a launcher a test leaves loading must not add its late events to the next test's list.
             var events = _events = new List<(string, string, string)>();
             _launcher.HostEventEmitted += (type, requestId, payload) => events.Add((type, requestId, payload));
@@ -500,6 +504,35 @@ namespace Elympics.Tests
 
             var tail = _events.Skip(_events.FindIndex(e => e.Type == "matchEnded")).Select(e => (e.Type, e.RequestId));
             Assert.That(tail, Is.EqualTo(new[] { ("matchEnded", ""), ("matchEndTimedOut", ""), ("idle", "") }));
+        });
+
+        [UnityTest]
+        public IEnumerator PostMatchReminderWarnsAndKeepsTheFullTimeout() => UniTask.ToCoroutine(async () =>
+        {
+            _launcher.PostMatchReminderDelay = TimeSpan.FromSeconds(1);
+            var (_, sink) = await LaunchToRunning(Request(postMatchTimeout: 3));
+            LogAssert.Expect(LogType.Warning, new Regex("hasn't returned to boot yet.*ReturnToBootAsync"));
+            var endedUtc = DateTime.UtcNow;
+            sink.MatchEnded(Guid.Empty);
+
+            await WaitUntil(() => _launcher.State == MatchLauncherState.Idle);
+
+            Assert.That(DateTime.UtcNow - endedUtc, Is.InRange(TimeSpan.FromSeconds(2.9), TimeSpan.FromSeconds(3.9)));
+            var tail = _events.Skip(_events.FindIndex(e => e.Type == "matchEnded")).Select(e => (e.Type, e.RequestId));
+            Assert.That(tail, Is.EqualTo(new[] { ("matchEnded", ""), ("matchEndTimedOut", ""), ("idle", "") }));
+        });
+
+        [UnityTest]
+        public IEnumerator PostMatchReminderWithNoTimeoutWarnsAndKeepsWaiting() => UniTask.ToCoroutine(async () =>
+        {
+            _launcher.PostMatchReminderDelay = TimeSpan.FromSeconds(0.2);
+            var (_, sink) = await LaunchToRunning(Request(postMatchTimeout: -1));
+            LogAssert.Expect(LogType.Warning, new Regex("hasn't returned to boot yet.*waits for it with no timeout"));
+            sink.MatchEnded(Guid.Empty);
+
+            await UniTask.Delay(TimeSpan.FromSeconds(0.6));
+
+            Assert.That(_launcher.State, Is.EqualTo(MatchLauncherState.Ended));
         });
 
         [UnityTest]

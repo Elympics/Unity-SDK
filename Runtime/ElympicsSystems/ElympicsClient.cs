@@ -36,6 +36,15 @@ namespace Elympics
         internal IMatchConnectClient MatchConnectClient => _matchConnectClient ?? throw new ElympicsException("Elympics not initialized! Did you change ScriptExecutionOrder?");
         private IMatchConnectClient _matchConnectClient;
 
+        internal const string ConnectOnStartFix = "Fix: connect only once. If Connect On Start is on, ElympicsClient already connects by itself: "
+            + "remove the game's own connect call or turn Connect On Start off on the ElympicsClient.";
+
+        internal const string NoClientConnectionMessage = "This Elympics instance has no client connection to open: "
+            + "single player and game servers run the match without one. Fix: skip the connect call when this instance has no client connection, "
+            + "or leave connecting to Connect On Start on the ElympicsClient.";
+
+        private IMatchConnectClient GetMatchConnectClientToConnect() => _matchConnectClient ?? throw new ElympicsException(NoClientConnectionMessage);
+
         /// <summary>Disposes the match connection even if initialization did not finish. Safe to use in teardown, unlike <see cref="MatchConnectClient"/>.</summary>
         internal void DisposeMatchConnectClient() => _matchConnectClient?.Dispose();
         private IMatchClient _matchClient;
@@ -684,8 +693,8 @@ namespace Elympics
 
         #region IElympics
 
-        public override UniTask ConnectAndJoinAsPlayerAsync(CancellationToken ct) => MatchConnectClient.ConnectAndJoinAsPlayerAsync(ct);
-        public override UniTask ConnectAndJoinAsSpectatorAsync(CancellationToken ct) => MatchConnectClient.ConnectAndJoinAsSpectatorAsync(ct);
+        public override UniTask ConnectAndJoinAsPlayerAsync(CancellationToken ct) => GetMatchConnectClientToConnect().ConnectAndJoinAsPlayerAsync(ct);
+        public override UniTask ConnectAndJoinAsSpectatorAsync(CancellationToken ct) => GetMatchConnectClientToConnect().ConnectAndJoinAsSpectatorAsync(ct);
         public override void Disconnect() => MatchConnectClient.Disconnect();
 
         #endregion

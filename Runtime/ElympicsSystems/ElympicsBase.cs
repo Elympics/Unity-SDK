@@ -352,12 +352,11 @@ namespace Elympics
         protected void QueueTickCallback(Action callback) => _tickCallbacks.Enqueue(callback);
 
         /// <summary>The dispatch point: runs the game callbacks queued so far. Called once per tick, never while reconciling.</summary>
-        internal void DispatchTickCallbacks() => RunQueuedCallbacks(_tickCallbacks, MatchToken);
-
-        /// <summary>Runs the callbacks queued so far. Callbacks queued meanwhile wait for the next call. A throwing callback doesn't stop the next one; a cancelled token drops them.</summary>
-        internal static void RunQueuedCallbacks(ConcurrentQueue<Action> callbacks, CancellationToken token)
+        /// <remarks>Callbacks queued meanwhile wait for the next dispatch. A throwing callback doesn't stop the next one; a cancelled match drops them.</remarks>
+        internal void DispatchTickCallbacks()
         {
-            for (var count = callbacks.Count; count > 0 && callbacks.TryDequeue(out var callback); count--)
+            var token = MatchToken;
+            for (var count = _tickCallbacks.Count; count > 0 && _tickCallbacks.TryDequeue(out var callback); count--)
             {
                 if (token.IsCancellationRequested)
                     continue;

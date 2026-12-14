@@ -22,7 +22,13 @@ namespace Elympics.Editor.Replay
         private TickDataDisplayer _tickDataDisplayer;
         private EditorReplayController _replayController;
 
-        static ReplayControllerWindow() => EditorSnapshotReplayInitializer.GetManipulator = () => GetWindow<ReplayControllerWindow>().ReplayManipulator;
+        private bool _serverView;
+
+        static ReplayControllerWindow()
+        {
+            EditorSnapshotReplayInitializer.GetManipulator = () => GetWindow<ReplayControllerWindow>().ReplayManipulator;
+            EditorSnapshotReplayInitializer.UseServerView = () => HasOpenInstances<ReplayControllerWindow>() && GetWindow<ReplayControllerWindow>()._serverView;
+        }
 
         [MenuItem(MenuPath)]
         public static void OpenWindow() => _ = GetWindow<ReplayControllerWindow>();
@@ -31,6 +37,14 @@ namespace Elympics.Editor.Replay
         {
             minSize = MinWindowSize;
             titleContent = new GUIContent(EditorTitle);
+
+            var serverViewToggle = new Toggle("Server view")
+            {
+                tooltip = "Replay the recorded server state without running the game's client code. Applies to the next replay.",
+                value = _serverView,
+            };
+            _ = serverViewToggle.RegisterValueChangedCallback(change => _serverView = change.newValue);
+            rootVisualElement.Add(serverViewToggle);
 
             uxml.CloneTree(rootVisualElement);
 

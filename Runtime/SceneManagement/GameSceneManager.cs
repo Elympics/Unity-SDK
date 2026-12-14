@@ -104,7 +104,8 @@ namespace Elympics
                     sink.SceneInitializationFailed(ElympicsLaunchErrorCode.UnknownGame, "Game config not found.");
                     return;
                 }
-                if (!LaunchDataFromParameters.TryCreate(mode, parameters.ReplayPath.GetValue(), gameConfig, out var data, out var error))
+                if (!LaunchDataFromParameters.TryCreate(mode, parameters.ReplayPath.GetValue(), gameConfig, out var data, out var error,
+                        parameters.ReplayUserId.GetValue(), parameters.ReplayPlayer.GetValue()))
                 {
                     sink.SceneInitializationFailed(ElympicsLaunchErrorCode.UnsupportedMode, error);
                     return;

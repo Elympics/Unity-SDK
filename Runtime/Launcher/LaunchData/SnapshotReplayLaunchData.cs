@@ -15,7 +15,19 @@ namespace Elympics
         /// </summary>
         public string Path { get; }
 
+        /// <summary>The player to replay as: the one with this user ID, else the one with <see cref="Player"/>, else the first human player.</summary>
+        public Guid? UserId { get; }
+
+        public int? Player { get; }
+
         public SnapshotReplayLaunchData(string path) => Path = path ?? string.Empty;
+
+        public SnapshotReplayLaunchData(string path, Guid? userId, int? player)
+            : this(path)
+        {
+            UserId = userId;
+            Player = player;
+        }
 
         /// <summary>A replay the caller has already loaded. No path is read; only its game version is checked.</summary>
         internal SnapshotReplayLaunchData(SnapshotAnalysisRetriever preloaded)
@@ -50,9 +62,11 @@ namespace Elympics
         {
             var retriever = context.SnapshotRetriever ?? throw new ElympicsException("Snapshot replay launch without a loaded replay.");
 #if UNITY_EDITOR
-            return new EditorSnapshotReplayInitializer(retriever);
+            if (EditorSnapshotReplayInitializer.UseServerView?.Invoke() == true)
+                return new EditorSnapshotReplayInitializer(retriever);
+            return new ReplayClientInitializer(retriever, UserId, Player, EditorSnapshotReplayInitializer.GetManipulator is { } getManipulator ? () => getManipulator() : null);
 #else
-            return new PlayerSnapshotReplayInitializer(retriever);
+            return new ReplayClientInitializer(retriever, UserId, Player, null);
 #endif
         }
     }

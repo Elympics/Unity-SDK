@@ -29,6 +29,9 @@ namespace Elympics
         /// <value>Shortcut for (<see cref="IsClient"/> || <see cref="IsBot"/>).</value>
         bool IsClientOrBot { get; }
 
+        /// <value>Is the match a recording played back? A replay never sends anything, so game code must not rely on input or RPCs reaching a server.</value>
+        bool IsReplay { get; }
+
         /// <value>The interval in seconds at which network synchronization occurs. It is equal to <see cref="UnityEngine.Time.fixedDeltaTime"/> and calculated as 1/<see cref="TicksPerSecond"/>.</value>
         float TickDuration { get; }
 

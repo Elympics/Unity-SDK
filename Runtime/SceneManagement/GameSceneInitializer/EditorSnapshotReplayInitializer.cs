@@ -9,6 +9,9 @@ namespace Elympics
     {
         public static Func<IReplayManipulator>? GetManipulator;
 
+        /// <summary>Whether to replay in the server role, state only, instead of the client role. Set by the Replay Controller.</summary>
+        public static Func<bool>? UseServerView;
+
         private readonly SnapshotAnalysisRetriever _snapshotRetriever;
 
         public EditorSnapshotReplayInitializer(SnapshotAnalysisRetriever snapshotRetriever) => _snapshotRetriever = snapshotRetriever;

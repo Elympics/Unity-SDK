@@ -20,7 +20,7 @@ namespace Elympics
 
         public static bool IsSet => !string.IsNullOrEmpty(ApplicationParameters.Parameters.LaunchMode.GetValue());
 
-        public static bool TryCreate(string? mode, string? replayPath, ElympicsGameConfig gameConfig, out LaunchData? data, out string error)
+        public static bool TryCreate(string? mode, string? replayPath, ElympicsGameConfig gameConfig, out LaunchData? data, out string error, Guid? replayUserId = null, int? replayPlayer = null)
         {
             error = string.Empty;
             // The half-remote endpoints and player index reach the settings through the ElympicsGameConfig getters, which read their parameters.
@@ -29,7 +29,7 @@ namespace Elympics
                 HalfRemoteClient => new HalfRemoteClientLaunchData(),
                 HalfRemoteServer => new HalfRemoteServerLaunchData(),
                 SinglePlayer => new SinglePlayerLaunchData(),
-                SnapshotReplay => new SnapshotReplayLaunchData(string.IsNullOrEmpty(replayPath) ? gameConfig.SnapshotFilePath : replayPath!),
+                SnapshotReplay => new SnapshotReplayLaunchData(string.IsNullOrEmpty(replayPath) ? gameConfig.SnapshotFilePath : replayPath!, replayUserId, replayPlayer),
                 _ => null,
             };
             if (data != null)

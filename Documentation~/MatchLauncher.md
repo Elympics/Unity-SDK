@@ -129,6 +129,10 @@ The custom matchmaking data sources are never merged: the first one that is set 
 
 The replay must have been recorded with the game's current version.
 
+A replay plays in the client role. `UserId` (a GUID) or `Player` (an index) picks whose view to play: the player with that
+user ID, else the one with that index, else the lowest-numbered human player. The launch parameters are
+`ELYMPICS_REPLAY_USER_ID` and `ELYMPICS_REPLAY_PLAYER`. See [Replays](Replays.md) for what game code must do to look right.
+
 ### Launch options
 
 | `ElympicsLaunchOptions` | Default |

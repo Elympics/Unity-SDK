@@ -282,9 +282,9 @@ Important, non-obvious knowledge about this package. Use this file as your memor
 - **Time scope:** If MPPM keeps virtual players running unfocused, or the SDK stops changing Run In Background, update this.
 
 ### CI: an il2cpp step that ends in "Killed" ran out of memory; retry the job
-- **Rule:** when a WebGL `build:sample` job fails in `IL2CPP_CodeGen` with `Killed` and `ExitCode 137`, retry the job before you look at the code.
-- **Reason:** exit code 137 is SIGKILL: the runner's out-of-memory killer stopped `il2cpp --convert-to-cpp`. It isn't a compile or conversion error, and the log shows no other error.
-- **Example:** `build:sample: [WebGL, webgl-3]` in pipeline 181796 (2026-12-03) failed this way after about 80 s of IL2CPP_CodeGen. A retry with no changes passed.
+- **Rule:** when a WebGL `build:sample` job fails in `IL2CPP_CodeGen` with `Killed` and `ExitCode 137`, it's the runner's memory, not the code. `unity_editor.sh` turns it into exit 75, which CI retries once; if the retry fails the same way too, retry it by hand before you look at the code.
+- **Reason:** exit code 137 is SIGKILL: the runner's out-of-memory killer stopped `il2cpp --convert-to-cpp`. It isn't a compile or conversion error, and the log shows no other error. Unity itself exits with 1 then, so before exit 75 no automatic retry caught it. Two il2cpp builds on one autoscaler instance at once are the usual cause (PlayPad's kept-lobby build now waits for the plain WebGL build).
+- **Example:** `build:sample: [WebGL, webgl-3]` in pipeline 181796 (2026-12-03) failed this way after about 80 s of IL2CPP_CodeGen. A retry with no changes passed. Between 2026-11-14 and 2026-12-14 this happened 17 times (15 in PlayPad), always to a 6000.3 WebGL build sharing its instance with other Unity jobs.
 - **Time scope:** If the WebGL runners get more memory and this stops happening, remove this.
 
 ### A newer Unity Editor rewrites package sources

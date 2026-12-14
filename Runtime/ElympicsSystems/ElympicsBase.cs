@@ -34,6 +34,7 @@ namespace Elympics
 
         private readonly Stopwatch _elympicsUpdateStopwatch = new();
         private double _timer;
+        private bool _renderSnapPending;
 
         private DateTime _previousUtcForDeltaTime = DateTime.UtcNow;
         private double MaxDeltaTime => 3 * TickDuration;
@@ -135,9 +136,11 @@ namespace Elympics
             var renderData = new RenderData
             {
                 Alpha = Convert.ToSingle(alpha),
-                FirstFrame = elympicsUpdateCalled
+                FirstFrame = elympicsUpdateCalled,
+                Snap = _renderSnapPending,
             };
             ElympicsRenderUpdate(renderData);
+            _renderSnapPending = false;
             _elympicsUpdateStopwatch.Reset();
             _elympicsUpdateStopwatch.Start();
         }
@@ -345,6 +348,8 @@ namespace Elympics
         { }
 
         protected virtual void ElympicsRenderUpdate(in RenderData renderData) { }
+
+        private protected void RequestRenderSnap() => _renderSnapPending = true;
 
         #region ClientCallbacks
 

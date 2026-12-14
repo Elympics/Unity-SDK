@@ -342,6 +342,7 @@ namespace Elympics
         {
             _started = true;
             _wasEverStarted = true;
+            RequestRenderSnap();
         }
 
         private void StopClient() => _started = false;
@@ -397,6 +398,7 @@ namespace Elympics
 
         private void ResetForReconnect()
         {
+            RequestRenderSnap();
             var log = _logger.WithMethodName();
             log.LogInfo("Resetting for reconnect...");
 
@@ -767,6 +769,7 @@ namespace Elympics
             if (_replay != null)
                 _tick = Math.Max(receivedSnapshot.Tick, endResimulation);
             ElympicsBehavioursManager.OnPostReconcile();
+            RequestRenderSnap();
             var result = clientWasBehind
                 ? ReconciliationResult.Reanchored(receivedSnapshot.Tick)
                 : ReconciliationResult.Replayed();

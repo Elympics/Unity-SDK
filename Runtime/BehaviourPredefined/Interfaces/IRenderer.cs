@@ -3,7 +3,7 @@ namespace Elympics
     public interface IRenderer
     {
         /// <summary>
-        /// Called each Unity Update, guaranteed to be called after ElympicsUpdate. Called on <see cref="ElympicsClient"/> only.
+        /// Called every Unity frame while the client is ticking, after any ElympicsUpdate of that frame (<see cref="RenderData.FirstFrame"/> marks the frame after a tick). Called on <see cref="ElympicsClient"/> only.
         /// </summary>
         /// <param name="renderData">Current render frame data <see cref="RenderData"/>></param>
         void Render(in RenderData renderData);
@@ -24,5 +24,10 @@ namespace Elympics
         /// True if it is the first callback after ElympicsUpdate.
         /// </summary>
         public bool FirstFrame { get; init; }
+
+        /// <summary>
+        /// True on the first render after the state jumped (first snapshot, reconcile, reconnect, replay seek): draw the new state without interpolating.
+        /// </summary>
+        public bool Snap { get; init; }
     }
 }

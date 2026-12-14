@@ -3,7 +3,6 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Text.RegularExpressions;
 using Elympics.Communication.Models.Public;
 using Elympics.Replication;
@@ -160,11 +159,12 @@ namespace Elympics.Tests.SnapshotAnalysis
         {
             StartClient(CreateReplay());
             _client.ReplayControl.SetIsPlaying(false);
-            yield return WaitFor(() => _client.Tick >= 0);
+            yield return WaitFor(() => _client.Tick >= 0 && _counter.SnapRenders > 0);
             yield return new WaitForSecondsRealtime(SettleSeconds);
 
             Assert.That(_client.Tick, Is.EqualTo(0));
             Assert.That(_counter.Ticks.Value, Is.EqualTo(1));
+            Assert.That(_counter.SnapRenders, Is.GreaterThan(0));
         }
 
         [UnityTest]
@@ -256,6 +256,22 @@ namespace Elympics.Tests.SnapshotAnalysis
             Assert.That(_counter.Ticks.Value, Is.EqualTo(11));
             Assert.That(_counter.Sum.Value, Is.EqualTo(ExpectedSum(10)));
             Assert.That(warnings, Is.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator SeekingRendersExactlyOneSnapFrame()
+        {
+            StartClient(CreateReplay());
+            yield return PlayUntil(() => _client.Tick >= 30);
+            _client.ReplayControl.SetSpeed(1);
+            yield return null;
+            var before = _counter.SnapRenders;
+
+            _client.ReplayControl.JumpToTick(10);
+            yield return WaitFor(() => _counter.SnapRenders > before);
+            yield return new WaitForSecondsRealtime(SettleSeconds);
+
+            Assert.That(_counter.SnapRenders - before, Is.EqualTo(1));
         }
 
         [UnityTest]
@@ -489,11 +505,18 @@ namespace Elympics.Tests.SnapshotAnalysis
             };
         }
 
-        private sealed class ReplayCounter : ElympicsMonoBehaviour, IInitializable, IUpdatable, IInputHandler, IClientHandlerGuid, IGameStartHandler
+        private sealed class ReplayCounter : ElympicsMonoBehaviour, IInitializable, IUpdatable, IInputHandler, IClientHandlerGuid, IGameStartHandler, IRenderer
         {
             public ElympicsInt Ticks = new();
             public ElympicsInt Sum = new();
             public int LiveInputRequests { get; private set; }
+            public int SnapRenders { get; private set; }
+
+            public void Render(in RenderData renderData)
+            {
+                if (renderData.Snap)
+                    SnapRenders++;
+            }
             public MatchInitialData Joined { get; private set; }
             public int EndedCount { get; private set; }
             public List<long> StartedTicks { get; } = new();

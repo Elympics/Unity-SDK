@@ -50,6 +50,32 @@ namespace Elympics.Tests.SnapshotAnalysis
         }
 
         [Test]
+        public void MetadataIsVisibleForAllAndUpdatedEveryTick()
+        {
+            foreach (var snapshot in _replay.Snapshots.Values)
+                foreach (var metadata in snapshot.Metadata)
+                {
+                    Assert.AreEqual(ElympicsPlayer.All, metadata.VisibleFor);
+                    Assert.AreEqual(1, metadata.NetUpdateInterval);
+                }
+        }
+
+        [Test]
+        public void AppliedInputsAreTakenFromTheInputWindows()
+        {
+            for (var tick = 0L; tick <= Replay020Fixture.LastTick; tick++)
+                for (var player = 0; player < 2; player++)
+                {
+                    var found = _replay.TryGetAppliedInput(tick, player, out var applied);
+                    Assert.AreEqual(Replay020Fixture.HasInput(tick), found, $"tick {tick} player {player}");
+                    if (!found)
+                        continue;
+                    Assert.IsFalse(applied.IsRepeated);
+                    CollectionAssert.AreEqual(Replay020Fixture.CreateInput(tick, player), applied.Input.Data.Single().Value);
+                }
+        }
+
+        [Test]
         public void SnapshotsKeepTheirInputWindows()
         {
             var snapshot = _replay.Snapshots[500];

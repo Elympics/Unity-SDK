@@ -18,8 +18,8 @@ namespace Elympics.SnapshotAnalysis.Serialization
         {
             return version switch
             {
-                SerializationUtil.LatestVersion => new LatestMessagePackDeserializer(),
-                //Legacy deserializers can be addede here in the future
+                SerializationUtil.LatestVersion => new LatestMessagePackDeserializer(isPreviousVersion: false),
+                SerializationUtil.PreviousVersion => new LatestMessagePackDeserializer(isPreviousVersion: true),
                 _ => throw new ArgumentException($"Unknown deserializer version: {version}", nameof(version)),
             };
         }

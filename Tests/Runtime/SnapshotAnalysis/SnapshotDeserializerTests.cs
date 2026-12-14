@@ -30,7 +30,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             await _sut.SerializeToStream(stream, initData);
 
             for (var i = 0; i < count; i++)
-                await _sut.SerializeToStream(stream,
+                await ReplayPackageChecksum.WritePackageAsync(_sut, stream,
                     new SnapshotSerializationPackage
                     {
                         Snapshots = new ElympicsSnapshotWithMetadata[]
@@ -62,8 +62,8 @@ namespace Elympics.Tests.SnapshotAnalysis
 
             await _sut.SerializeVersionToStream(stream, SerializationUtil.LatestVersion);
             await _sut.SerializeToStream(stream, CreateTestInitData());
-            await _sut.SerializeToStream(stream, new SnapshotSerializationPackage { Snapshots = new[] { first, second } });
-            await _sut.SerializeToStream(stream, new SnapshotSerializationPackage { Snapshots = new[] { third } });
+            await ReplayPackageChecksum.WritePackageAsync(_sut, stream, new SnapshotSerializationPackage { Snapshots = new[] { first, second } });
+            await ReplayPackageChecksum.WritePackageAsync(_sut, stream, new SnapshotSerializationPackage { Snapshots = new[] { third } });
 
             stream.Position = 0;
             var deserialized = SnapshotDeserializer.DeserializeSnapshots(stream);
@@ -93,9 +93,9 @@ namespace Elympics.Tests.SnapshotAnalysis
             MemoryStream stream = new();
             await _sut.SerializeVersionToStream(stream, SerializationUtil.LatestVersion);
             await _sut.SerializeToStream(stream, CreateTestInitData());
-            await _sut.SerializeToStream(stream, new SnapshotSerializationPackage { Snapshots = new[] { CreateTestSnapshot(0) } });
-            await _sut.SerializeToStream(stream, new SnapshotSerializationPackage { Snapshots = new[] { CreateTestSnapshot(1) }, GameStartTick = 40 });
-            await _sut.SerializeToStream(stream, new SnapshotSerializationPackage { Snapshots = new[] { CreateTestSnapshot(2) } });
+            await ReplayPackageChecksum.WritePackageAsync(_sut, stream, new SnapshotSerializationPackage { Snapshots = new[] { CreateTestSnapshot(0) } });
+            await ReplayPackageChecksum.WritePackageAsync(_sut, stream, new SnapshotSerializationPackage { Snapshots = new[] { CreateTestSnapshot(1) }, GameStartTick = 40 });
+            await ReplayPackageChecksum.WritePackageAsync(_sut, stream, new SnapshotSerializationPackage { Snapshots = new[] { CreateTestSnapshot(2) } });
 
             stream.Position = 0;
             var deserialized = SnapshotDeserializer.DeserializeSnapshots(stream);
@@ -109,7 +109,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             MemoryStream stream = new();
             await _sut.SerializeVersionToStream(stream, SerializationUtil.LatestVersion);
             await _sut.SerializeToStream(stream, CreateTestInitData());
-            await _sut.SerializeToStream(stream, new SnapshotSerializationPackage { Snapshots = new[] { CreateTestSnapshot(0) } });
+            await ReplayPackageChecksum.WritePackageAsync(_sut, stream, new SnapshotSerializationPackage { Snapshots = new[] { CreateTestSnapshot(0) } });
 
             stream.Position = 0;
             var deserialized = SnapshotDeserializer.DeserializeSnapshots(stream);

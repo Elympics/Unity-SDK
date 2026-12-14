@@ -31,8 +31,10 @@ namespace Elympics.ElympicsSystems
                 foreach (var (elympicPlayer, elympicDataWithTickBuffer) in _gameEngineAdapter.PlayerInputBuffers)
                 {
                     var currentTick = Tick;
-                    if (elympicDataWithTickBuffer.TryGetDataForTick(currentTick, out var input) || _gameEngineAdapter.LatestSimulatedTickInput.TryGetValue(elympicPlayer, out input))
+                    var isBuffered = elympicDataWithTickBuffer.TryGetDataForTick(currentTick, out var input);
+                    if (isBuffered || _gameEngineAdapter.LatestSimulatedTickInput.TryGetValue(elympicPlayer, out input))
                     {
+                        _elympicsBase.ReplayRecorder?.RecordAppliedInput(currentTick, (int)elympicPlayer, isBuffered ? input : null, !isBuffered);
                         _inputList.Add(input);
                         _gameEngineAdapter.SetLatestSimulatedInputTick(input.Player, input);
                     }

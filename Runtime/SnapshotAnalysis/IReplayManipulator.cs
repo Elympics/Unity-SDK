@@ -20,5 +20,7 @@ namespace Elympics.SnapshotAnalysis
     {
         public SnapshotSaverInitData InitData { get; init; }
         public Dictionary<long, ElympicsSnapshotWithMetadata> Snapshots { get; init; }
+        /// <summary>The loaded replay with its logs and applied inputs.</summary>
+        public SnapshotReplayData Source { get; init; }
     }
 }

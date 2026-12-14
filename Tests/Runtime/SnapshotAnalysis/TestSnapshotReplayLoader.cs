@@ -47,6 +47,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             using var stream = new MemoryStream();
             await serializer.SerializeVersionToStream(stream, SerializationUtil.LatestVersion);
             await serializer.SerializeToStream(stream, new SnapshotSaverInitData("test", "game", "id", gameVersion, 1, "sdk", 0.03f, default, null, new List<InitialMatchPlayerDataGuid>()));
+            await ReplayPackageChecksum.WritePackageAsync(serializer, stream, new SnapshotSerializationPackage { End = new ReplayEndRecord { PackageCount = 1 } });
             return stream.ToArray();
         }
 

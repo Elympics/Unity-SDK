@@ -7,26 +7,42 @@ using Elympics.Behaviour;
 using Elympics.Core.Logger;
 using Elympics.Cysharp.Threading.Tasks;
 using Elympics.SnapshotAnalysis.Serialization;
-using Plugins.Elympics.Runtime.SnapshotAnalysis.Utils;
 
 namespace Elympics.SnapshotAnalysis
 {
     internal abstract class SnapshotAnalysisCollector : IDisposable
     {
         protected SnapshotSerializer SnapshotSerializer = null!;
-        protected readonly SnapshotSerializationPackage Package = new();
         private const int ChunkLimit = 1000;
         private readonly ElympicsSnapshotWithMetadata[] _buffer1 = new ElympicsSnapshotWithMetadata[ChunkLimit];
         private readonly ElympicsSnapshotWithMetadata[] _buffer2 = new ElympicsSnapshotWithMetadata[ChunkLimit];
         private int _index;
         private int _currentBuffer = 1;
         private bool _disposed;
+        private bool _initialized;
+        private int _packageCount;
+        private long _lastTick = -1;
+        private MatchEndReason _endReason = MatchEndReason.Aborted;
+        private ReplayLogs _logs = new();
+
+        private readonly object _pendingLock = new();
+        private List<ReceivedInputPacketRecord> _pendingInputPackets = new();
+        private List<ReceivedRpcPacketRecord> _pendingRpcPackets = new();
+        private List<ReceivedInputPacketRecord> _drainedInputPackets = new();
+        private List<ReceivedRpcPacketRecord> _drainedRpcPackets = new();
+        private readonly Dictionary<int, PlayerLink> _playerLinks = new();
+        private readonly List<int> _idBuffer = new();
+
         /// <summary>Set by the server when it schedules the game start. Written into every chunk saved after that.</summary>
         internal long? GameStartTick { get; set; }
+
+        /// <summary>Whether the logs below are recorded. Collectors that save nothing turn them into no-ops.</summary>
+        protected virtual bool RecordsLogs => true;
+
         public void Initialize(ElympicsGameConfig gameConfig, InitialMatchPlayerDatasGuid initialMatchPlayerData, SnapshotSerializer serializer)
         {
             var initData = new SnapshotSaverInitData(
-                SnapshotAnalysisUtils.Version,
+                SerializationUtil.LatestVersion,
                 gameConfig.GameName,
                 gameConfig.gameId,
                 gameConfig.gameVersion,
@@ -46,6 +62,7 @@ namespace Elympics.SnapshotAnalysis
                 new List<InitialMatchPlayerDataGuid>(initialMatchPlayerData)
             );
             SnapshotSerializer = serializer;
+            _initialized = true;
             SaveInitData(initData);
         }
 
@@ -57,12 +74,12 @@ namespace Elympics.SnapshotAnalysis
                 return;
 
             var buffer = GetBuffer;
-            var snapshotToStore = currentSnapshot;
-            if (previousSnapshot is not null)
-            {
-                var copyCreated = false;
-                using (ElympicsMarkers.Elympics_SnapshotCollector_BufferStore.Auto())
+            var data = currentSnapshot.Data!;
+            var metadata = currentSnapshot.Metadata;
+            using (ElympicsMarkers.Elympics_SnapshotCollector_BufferStore.Auto())
+                if (previousSnapshot is not null)
                 {
+                    var copyCreated = false;
                     var finder = new NetworkBehaviourFinder(previousSnapshot, currentSnapshot);
                     foreach (var behaviourPair in finder)
                     {
@@ -71,22 +88,55 @@ namespace Elympics.SnapshotAnalysis
 
                         if (!copyCreated)
                         {
-                            snapshotToStore = new ElympicsSnapshotWithMetadata(currentSnapshot, currentSnapshot.TickEndUtc);
-                            snapshotToStore.Data = new Dictionary<int, byte[]>(snapshotToStore.Data);
+                            data = new Dictionary<int, byte[]>(data);
                             copyCreated = true;
                         }
-                        snapshotToStore.Data![behaviourPair.NetworkId] = null!;
+                        data[behaviourPair.NetworkId] = null!;
                     }
+
+                    if (AreMetadataEqual(previousSnapshot.Metadata, currentSnapshot.Metadata))
+                        metadata = null!;
                 }
-            }
-            buffer[_index] = snapshotToStore;
+
+            // The inputs are in the applied-input log, not in every snapshot.
+            buffer[_index] = new ElympicsSnapshotWithMetadata(
+                currentSnapshot.Tick, currentSnapshot.TickStartUtc, currentSnapshot.Factory, data, null!, currentSnapshot.TickEndUtc, metadata);
+            _lastTick = currentSnapshot.Tick;
             ++_index;
             if (_index != ChunkLimit)
                 return;
-            _currentBuffer = GetNewBufferNumber();
             _index = 0;
+            var chunk = CreatePackage(buffer, ChunkLimit);
+            _currentBuffer = GetNewBufferNumber();
             using (ElympicsMarkers.Elympics_SnapshotCollector_OnBufferLimit.Auto())
-                OnBufferLimit(buffer).Forget();
+                OnBufferLimit(chunk).Forget();
+        }
+
+        private static bool AreMetadataEqual(List<ElympicsBehaviourMetadata>? first, List<ElympicsBehaviourMetadata>? second)
+        {
+            if (first is null || second is null || first.Count != second.Count)
+                return false;
+            for (var i = 0; i < first.Count; i++)
+            {
+                var a = first[i];
+                var b = second[i];
+                if (a.NetworkId != b.NetworkId || a.Name != b.Name || a.PrefabName != b.PrefabName
+                    || a.PredictableForIndex != b.PredictableForIndex || a.VisibleForIndex != b.VisibleForIndex || a.NetUpdateInterval != b.NetUpdateInterval)
+                    return false;
+            }
+            return true;
+        }
+
+        /// <summary>Takes the logs recorded so far, so the chunk and its logs travel together and the next chunk starts clean.</summary>
+        private SnapshotSerializationPackage CreatePackage(ElympicsSnapshotWithMetadata[] buffer, int count)
+        {
+            var snapshots = new ElympicsSnapshotWithMetadata[count];
+            Array.Copy(buffer, snapshots, count);
+            var package = new SnapshotSerializationPackage { Snapshots = snapshots, GameStartTick = GameStartTick };
+            _logs.CopyTo(package);
+            _logs = new ReplayLogs();
+            _packageCount++;
+            return package;
         }
 
         public void Dispose()
@@ -95,22 +145,21 @@ namespace Elympics.SnapshotAnalysis
                 return;
 
             _disposed = true;
-            if (_index > 0)
+            if (_initialized)
             {
-                var buffer = GetBuffer;
-                var array = new ElympicsSnapshotWithMetadata[_index];
-                Array.Copy(buffer, array, _index);
-                ElympicsLogger.LogInfo($"Saving the last snapshots, up to tick {array[^1].Tick}.");
-                SaveLastDataAndDispose(array);
+                // Always written, even with no snapshots: the end record is how a reader knows the replay is complete.
+                var package = CreatePackage(GetBuffer, _index);
+                package.End = new ReplayEndRecord { EndTick = _lastTick, Reason = _endReason, PackageCount = _packageCount };
+                ElympicsLogger.LogInfo($"Saving the last snapshots, up to tick {_lastTick}.");
+                SaveLastDataAndDispose(package);
             }
 
             ElympicsLogger.LogDebug($"{nameof(SnapshotAnalysisCollector)} disposed.");
         }
 
-
         protected abstract void SaveInitData(SnapshotSaverInitData initData);
-        protected abstract UniTaskVoid OnBufferLimit(ElympicsSnapshotWithMetadata[] buffer);
-        protected abstract void SaveLastDataAndDispose(ElympicsSnapshotWithMetadata[] snapshots);
+        protected abstract UniTaskVoid OnBufferLimit(SnapshotSerializationPackage package);
+        protected abstract void SaveLastDataAndDispose(SnapshotSerializationPackage package);
 
         protected ElympicsSnapshotWithMetadata[] GetBuffer => _currentBuffer switch
         {
@@ -125,5 +174,177 @@ namespace Elympics.SnapshotAnalysis
             2 => 1,
             _ => throw new InvalidOperationException()
         };
+
+        #region Logs
+
+        private sealed class PlayerLink
+        {
+            public int Joins;
+            public int ReliableOrdinal;
+            public int UnreliableOrdinal;
+
+            public int NextOrdinal(ReplayChannel channel) => channel == ReplayChannel.Reliable ? ReliableOrdinal++ : UnreliableOrdinal++;
+        }
+
+        private PlayerLink GetLink(int player)
+        {
+            if (!_playerLinks.TryGetValue(player, out var link))
+                _playerLinks[player] = link = new PlayerLink();
+            return link;
+        }
+
+        /// <remarks>May be called from the network thread.</remarks>
+        internal void RecordPlayerConnected(int player)
+        {
+            if (!RecordsLogs)
+                return;
+            lock (_pendingLock)
+            {
+                var link = GetLink(player);
+                link.Joins++;
+                link.ReliableOrdinal = 0;
+                link.UnreliableOrdinal = 0;
+            }
+        }
+
+        /// <remarks>Network thread. Stamps no tick: <see cref="DrainReceivedPackets"/> does that on the main thread.</remarks>
+        internal void RecordReceivedInputPacket(int player, ReplayChannel channel, long lastReceivedSnapshot, ReceivedInputRecord[] inputs)
+        {
+            if (!RecordsLogs)
+                return;
+            lock (_pendingLock)
+            {
+                var link = GetLink(player);
+                _pendingInputPackets.Add(new ReceivedInputPacketRecord
+                {
+                    Player = player,
+                    Connection = link.Joins - 1,
+                    Channel = channel,
+                    Ordinal = link.NextOrdinal(channel),
+                    LastReceivedSnapshot = lastReceivedSnapshot,
+                    Inputs = inputs,
+                });
+            }
+        }
+
+        /// <remarks>Network thread. Marks the messages with their origin, so their invoking can be logged. Call before they are queued.</remarks>
+        internal void RecordReceivedRpcPacket(int player, ReplayChannel channel, ElympicsRpcMessage[] messages, ReceivedRpcOutcome[] outcomes)
+        {
+            if (!RecordsLogs)
+                return;
+            lock (_pendingLock)
+            {
+                var link = GetLink(player);
+                var connection = link.Joins - 1;
+                var ordinal = link.NextOrdinal(channel);
+                for (var i = 0; i < messages.Length; i++)
+                    messages[i].ReplayOrigin = new ReplayRpcOrigin { IsSet = true, Connection = connection, Channel = channel, Ordinal = ordinal, IndexInPacket = i };
+                _pendingRpcPackets.Add(new ReceivedRpcPacketRecord
+                {
+                    Player = player,
+                    Connection = connection,
+                    Channel = channel,
+                    Ordinal = ordinal,
+                    Messages = messages,
+                    Outcomes = outcomes,
+                });
+            }
+        }
+
+        /// <summary>Moves the packets received since the last call into the log, stamped with <paramref name="tick"/>, the tick that is about to start.</summary>
+        internal void DrainReceivedPackets(long tick)
+        {
+            if (!RecordsLogs)
+                return;
+            lock (_pendingLock)
+            {
+                (_pendingInputPackets, _drainedInputPackets) = (_drainedInputPackets, _pendingInputPackets);
+                (_pendingRpcPackets, _drainedRpcPackets) = (_drainedRpcPackets, _pendingRpcPackets);
+            }
+
+            foreach (var packet in _drainedInputPackets)
+            {
+                packet.ArrivalTick = tick;
+                var inputs = packet.Inputs;
+                for (var i = 0; i < inputs.Length; i++)
+                {
+                    // An input still to be applied is in the applied-input log. Only one that never is needs its bytes here.
+                    var isNeverApplied = inputs[i].Outcome is ReceivedInputOutcome.OutsideBuffer or ReceivedInputOutcome.NoBuffer
+                        || (inputs[i].Outcome == ReceivedInputOutcome.Buffered && inputs[i].Tick < tick);
+                    if (!isNeverApplied)
+                        inputs[i].Input = null;
+                }
+                _logs.ReceivedInputPackets.Add(packet);
+            }
+            _drainedInputPackets.Clear();
+
+            foreach (var packet in _drainedRpcPackets)
+            {
+                packet.ArrivalTick = tick;
+                _logs.ReceivedRpcPackets.Add(packet);
+            }
+            _drainedRpcPackets.Clear();
+        }
+
+        internal void RecordAppliedInput(long tick, int player, ElympicsInput? input, bool repeated)
+        {
+            if (!RecordsLogs)
+                return;
+            _logs.AppliedInputs.Add(new AppliedInputRecord { Tick = tick, Player = player, Input = repeated ? null : input, Repeated = repeated });
+        }
+
+        internal void RecordRpcInvoked(long tick, ElympicsRpcMessage message, RpcInvokeOutcome outcome)
+        {
+            var origin = message.ReplayOrigin;
+            if (!RecordsLogs || !origin.IsSet)
+                return;
+            _logs.InvokedRpcs.Add(new RpcInvokeRecord
+            {
+                Tick = tick,
+                Player = message.Sender,
+                Connection = origin.Connection,
+                Channel = origin.Channel,
+                Ordinal = origin.Ordinal,
+                IndexInPacket = origin.IndexInPacket,
+                Outcome = outcome,
+            });
+        }
+
+        internal void RecordSentRpcs(long tick, bool reliable, ElympicsRpcMessageList messages)
+        {
+            if (!RecordsLogs || messages.Count == 0)
+                return;
+            _logs.SentRpcs.Add(new SentRpcRecord { Tick = tick, Channel = reliable ? ReplayChannel.Reliable : ReplayChannel.Unreliable, Messages = messages.Messages.ToArray() });
+        }
+
+        internal void RecordDispatchedCallback(long tick, ReplayCallbackKind kind, int player)
+        {
+            if (!RecordsLogs)
+                return;
+            _logs.DispatchedCallbacks.Add(new DispatchedCallbackRecord { Tick = tick, Kind = kind, Player = player });
+        }
+
+        internal void RecordSentSnapshot(long tick, int player, Dictionary<int, byte[]>? data)
+        {
+            if (!RecordsLogs)
+                return;
+            _idBuffer.Clear();
+            if (data != null)
+                _idBuffer.AddRange(data.Keys);
+            _idBuffer.Sort();
+            var gaps = new int[_idBuffer.Count];
+            var previous = 0;
+            for (var i = 0; i < gaps.Length; i++)
+            {
+                gaps[i] = _idBuffer[i] - previous;
+                previous = _idBuffer[i];
+            }
+            _logs.SentSnapshots.Add(new SentSnapshotRecord { Tick = tick, Player = player, IdGaps = gaps });
+        }
+
+        /// <summary>Without this call, a disposed collector reports <see cref="MatchEndReason.Aborted"/>.</summary>
+        internal void RecordMatchEnd(MatchEndReason reason) => _endReason = reason;
+
+        #endregion
     }
 }

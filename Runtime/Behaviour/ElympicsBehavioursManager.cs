@@ -246,6 +246,8 @@ namespace Elympics
                     Name = elympicsBehaviour.name,
                     NetworkId = elympicsBehaviour.NetworkId,
                     PredictableFor = elympicsBehaviour.PredictableFor,
+                    VisibleFor = elympicsBehaviour.visibleFor,
+                    NetUpdateInterval = elympicsBehaviour.netUpdateIntervalInTicks > 0 ? elympicsBehaviour.netUpdateIntervalInTicks : 1,
                     PrefabName = elympicsBehaviour.PrefabName,
                 });
             }

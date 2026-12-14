@@ -639,11 +639,14 @@ namespace MessagePack.Formatters.Elympics
         public void Serialize(ref global::MessagePack.MessagePackWriter writer, global::Elympics.ElympicsBehaviourMetadata value, global::MessagePack.MessagePackSerializerOptions options)
         {
             global::MessagePack.IFormatterResolver formatterResolver = options.Resolver;
-            writer.WriteArrayHeader(4);
+            writer.WriteArrayHeader(7);
             global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<string>(formatterResolver).Serialize(ref writer, value.Name, options);
             writer.Write(value.NetworkId);
-            global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<global::Elympics.ElympicsPlayer>(formatterResolver).Serialize(ref writer, value.PredictableFor, options);
+            writer.WriteNil();
             global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<string>(formatterResolver).Serialize(ref writer, value.PrefabName, options);
+            writer.Write(value.PredictableForIndex);
+            writer.Write(value.VisibleForIndex);
+            writer.Write(value.NetUpdateInterval);
         }
 
         public global::Elympics.ElympicsBehaviourMetadata Deserialize(ref global::MessagePack.MessagePackReader reader, global::MessagePack.MessagePackSerializerOptions options)
@@ -668,11 +671,17 @@ namespace MessagePack.Formatters.Elympics
                     case 1:
                         ____result.NetworkId = reader.ReadInt32();
                         break;
-                    case 2:
-                        ____result.PredictableFor = global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<global::Elympics.ElympicsPlayer>(formatterResolver).Deserialize(ref reader, options);
-                        break;
                     case 3:
                         ____result.PrefabName = global::MessagePack.FormatterResolverExtensions.GetFormatterWithVerify<string>(formatterResolver).Deserialize(ref reader, options);
+                        break;
+                    case 4:
+                        ____result.PredictableForIndex = reader.ReadInt32();
+                        break;
+                    case 5:
+                        ____result.VisibleForIndex = reader.ReadInt32();
+                        break;
+                    case 6:
+                        ____result.NetUpdateInterval = reader.ReadInt32();
                         break;
                     default:
                         reader.Skip();

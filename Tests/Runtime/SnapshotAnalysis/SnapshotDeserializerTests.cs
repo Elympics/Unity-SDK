@@ -149,8 +149,8 @@ namespace Elympics.Tests.SnapshotAnalysis
                 tickEndUtc,
                 new()
                 {
-                    new() { Name = "test", NetworkId = 27, PredictableFor = ElympicsPlayer.All, PrefabName = "test"},
-                    new() { Name = "test", NetworkId = 28, PredictableFor = ElympicsPlayer.All, PrefabName = "test"}
+                    new() { Name = "test", NetworkId = 27, PredictableFor = ElympicsPlayer.FromIndex(1), VisibleFor = ElympicsPlayer.World, NetUpdateInterval = 3, PrefabName = "test"},
+                    new() { Name = "test", NetworkId = 28, PredictableFor = ElympicsPlayer.All, VisibleFor = ElympicsPlayer.FromIndex(0), NetUpdateInterval = 1, PrefabName = "test"}
                 });
         }
 
@@ -159,16 +159,14 @@ namespace Elympics.Tests.SnapshotAnalysis
             public int Compare(object x, object y)
             {
                 var a = (ElympicsBehaviourMetadata)x;
-                var b = (ElympicsBehaviourMetadata)x;
+                var b = (ElympicsBehaviourMetadata)y;
 
                 var equal = a.Name == b.Name;
                 equal &= a.NetworkId == b.NetworkId;
                 equal &= a.PredictableFor == b.PredictableFor;
+                equal &= a.VisibleFor == b.VisibleFor;
+                equal &= a.NetUpdateInterval == b.NetUpdateInterval;
                 equal &= a.PrefabName == b.PrefabName;
-
-
-                if (!equal)
-                    return 1;
 
                 return equal ? 0 : 1;
             }

@@ -189,7 +189,7 @@ namespace Elympics.Editor.UnityCli.PackageUpdates
             var pending = ReadOperations().FirstOrDefault(operation => operation.status == PackageUpdateStatus.Started && GetUtcNow() - operation.startedAt < StaleOperation);
             if (pending != null)
                 throw new ElympicsCliException(ElympicsCliErrors.UpdateInProgress, $"The package update {pending.operationId} is still resolving.",
-                    $"poll it with elympics_update_packages --operation_id {pending.operationId} and retry when it's done.");
+                    $"poll it with elympics update_packages --operation_id {pending.operationId} and retry when it's done.");
 
             var changes = updates.Where(update => update.IsChange()).ToList();
             var startedAt = GetUtcNow();

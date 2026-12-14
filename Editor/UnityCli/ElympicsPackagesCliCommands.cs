@@ -14,7 +14,7 @@ namespace Elympics.Editor.UnityCli
     {
         internal static PackageUpdater Updater = new();
 
-        [CliCommand("elympics_update_packages",
+        [CliCommand(ElympicsCliNames.Group, "update_packages",
             "Update the project's com.daftmobile.* git packages: a version tag moves to the newest tag, a branch to its head (a deleted branch falls back to develop), "
             + "no ref pins the newest tag, a commit is kept; --pin and --track override that. Applying rewrites Packages/manifest.json and starts a resolve "
             + "that may reload the Editor: it returns status \"started\" with an operationId to poll with --operation_id until \"done\".",

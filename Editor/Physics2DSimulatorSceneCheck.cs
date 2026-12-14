@@ -17,6 +17,7 @@ namespace Elympics.Editor
     /// Reports Elympics scenes that use 2D physics without <see cref="ElympicsUnityPhysics2DSimulator"/>: their 2D physics would run on
     /// Unity's timer instead of Elympics ticks. Runs for each scene of a build (as an error) and when entering Play Mode (as a warning).
     /// The build isn't failed, because scenes with only trigger colliders can be fine without it.
+    /// Skipped when the project's 2D simulation mode is Script: Unity's timer doesn't step 2D physics then, so the game steps it itself or never.
     /// </summary>
     internal sealed class Physics2DSimulatorSceneCheck : IProcessSceneWithReport
     {
@@ -28,7 +29,8 @@ namespace Elympics.Editor
             if (!LacksPhysics2DSimulator(scene.GetRootGameObjects()))
                 return;
             var message = $"Scene {scene.path} uses 2D physics but has no {nameof(ElympicsUnityPhysics2DSimulator)}, so its 2D physics doesn't follow Elympics ticks. "
-                + $"Add it to the Physics object of the Elympics System with {ElympicsEditorMenuPaths.AddPhysics2DSimulator}.";
+                + $"Add it to the Physics object of the Elympics System with {ElympicsEditorMenuPaths.AddPhysics2DSimulator}. "
+                + "If the scene only uses triggers and doesn't need it, define ELYMPICS_DISABLE_PHYSICS2D_SCENE_CHECK.";
             // The report is null when entering Play Mode.
             if (report != null)
                 ElympicsLogger.LogError(message);
@@ -38,7 +40,8 @@ namespace Elympics.Editor
         }
 
         internal static bool LacksPhysics2DSimulator(IReadOnlyCollection<GameObject> roots) =>
-            !HasInChildren<ElympicsUnityPhysics2DSimulator>(roots)
+            Physics2D.simulationMode != SimulationMode2D.Script
+            && !HasInChildren<ElympicsUnityPhysics2DSimulator>(roots)
             && HasInChildren<ElympicsBehavioursManager>(roots)
             && (HasInChildren<Rigidbody2D>(roots) || HasInChildren<Collider2D>(roots));
 

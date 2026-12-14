@@ -188,31 +188,40 @@ namespace Elympics
             Destroy(go);
         }
 
-        internal bool ArePredictableStatesEqual(FactoryState historyState, FactoryState receivedState, long historyTick, long lastSimulatedTick)
+        /// <param name="mismatchDetail">What differs, or null if the states are equal (or, in ELYMPICS_PRODUCTION builds, differ only in content).</param>
+        internal bool ArePredictableStatesEqual(FactoryState historyState, FactoryState receivedState, long historyTick, long lastSimulatedTick, out string mismatchDetail)
         {
-            return ArePredictableStatesEqualForPlayer(historyState, receivedState, _player, historyTick, lastSimulatedTick) && ArePredictableStatesEqualForPlayer(historyState, receivedState, ElympicsPlayer.All, historyTick, lastSimulatedTick);
+            return ArePredictableStatesEqualForPlayer(historyState, receivedState, _player, historyTick, lastSimulatedTick, out mismatchDetail) && ArePredictableStatesEqualForPlayer(historyState, receivedState, ElympicsPlayer.All, historyTick, lastSimulatedTick, out mismatchDetail);
         }
 
-        private bool ArePredictableStatesEqualForPlayer(FactoryState historyState, FactoryState receivedState, ElympicsPlayer player, long historyTick, long lastSimulatedTick)
+        private bool ArePredictableStatesEqualForPlayer(FactoryState historyState, FactoryState receivedState, ElympicsPlayer player, long historyTick, long lastSimulatedTick, out string mismatchDetail)
         {
+            mismatchDetail = null;
             var playerIndex = (int)player;
             var historyStateDataExists = historyState.Parts.TryGetValue(playerIndex, out var historyPartState);
             var receivedStateDataExists = receivedState.Parts.TryGetValue(playerIndex, out var receivedPartState);
 
             if (receivedStateDataExists && !historyStateDataExists)
             {
-                ElympicsLogger.LogWarning($"Predictable factory state for player {player} in tick {historyTick} exists on server, but not on client. Last simulated tick: {lastSimulatedTick}. This means that client failed to predict that objects were spawned.");
+                mismatchDetail = $"Predictable factory state for player {player} in tick {historyTick} exists on server, but not on client. Last simulated tick: {lastSimulatedTick}. This means that client failed to predict that objects were spawned.";
+                ElympicsLogger.LogWarning(mismatchDetail);
                 return false;
             }
             if (!receivedStateDataExists && historyStateDataExists)
             {
-                ElympicsLogger.LogWarning($"Predictable factory state for player {player} in tick {historyTick} exists on client, but not on server. Last simulated tick: {lastSimulatedTick}. This means that client incorrectly predicted that objects were spawned (they were not spawned on the server).");
+                mismatchDetail = $"Predictable factory state for player {player} in tick {historyTick} exists on client, but not on server. Last simulated tick: {lastSimulatedTick}. This means that client incorrectly predicted that objects were spawned (they were not spawned on the server).";
+                ElympicsLogger.LogWarning(mismatchDetail);
                 return false;
             }
             if (!receivedStateDataExists && !historyStateDataExists)
                 return true;
 
-            return _checkEqualsEnumerator.Equals(historyPartState, receivedPartState, player, historyTick, lastSimulatedTick) && _checkEqualsData.Equals(historyPartState, receivedPartState, player, historyTick, lastSimulatedTick);
+            if (_checkEqualsEnumerator.Equals(historyPartState, receivedPartState, player, historyTick, lastSimulatedTick) && _checkEqualsData.Equals(historyPartState, receivedPartState, player, historyTick, lastSimulatedTick))
+                return true;
+#if !ELYMPICS_PRODUCTION
+            mismatchDetail = $"Predictable factory state for player {player} in tick {historyTick} differs between client and server. Last simulated tick: {lastSimulatedTick}. See the Console for which objects differ.";
+#endif
+            return false;
         }
     }
 }

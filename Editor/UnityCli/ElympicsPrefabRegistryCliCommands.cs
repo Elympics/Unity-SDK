@@ -8,7 +8,7 @@ namespace Elympics.Editor.UnityCli
 {
     public static class ElympicsPrefabRegistryCliCommands
     {
-        [CliCommand("elympics_rescan_prefab_registry",
+        [CliCommand(ElympicsCliNames.Group, "rescan_prefab_registry",
             "Rescan the project for networked prefabs (Instantiable, or in Resources with an ElympicsBehaviour) and save the prefab registry "
             + "if it changed. Builds do this too. Lists the registered prefabs and the registry hash.",
             Tags = new[] { "elympics/build" })]

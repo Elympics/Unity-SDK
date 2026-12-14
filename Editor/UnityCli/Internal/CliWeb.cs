@@ -49,7 +49,7 @@ namespace Elympics.Editor.UnityCli
             {
                 EditorApiErrorKind.NotFound => (ElympicsCliErrors.RequestFailed, "check the game ID, or pass the ID of a game the Elympics cloud knows."),
                 EditorApiErrorKind.Timeout => (ElympicsCliErrors.NetworkTimeout, "check the Internet connection and retry."),
-                EditorApiErrorKind.Network => (ElympicsCliErrors.RequestFailed, "check the Internet connection and the endpoints reported by elympics_status, then retry."),
+                EditorApiErrorKind.Network => (ElympicsCliErrors.RequestFailed, "check the Internet connection and the endpoints reported by elympics status, then retry."),
                 _ => (ElympicsCliErrors.RequestFailed, "read the backend's message above, correct the arguments and retry."),
             };
             return new ElympicsCliException(code, exception.Message, fix, exception);

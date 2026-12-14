@@ -19,7 +19,7 @@ namespace Elympics.Editor.UnityCli
         private const string SceneChangesLostInPlayMode = "The Editor is in Play mode, where scene changes are lost.";
         private const string SceneDescription = "Path of an open scene (e.g. Assets/Scenes/Game.unity). Defaults to the active scene.";
 
-        [CliCommand("elympics_validate_scene",
+        [CliCommand(ElympicsCliNames.Group, "validate_scene",
             "Check an open Elympics gameplay scene without changing it: Elympics system, network IDs, build settings, boot scene, 2D physics simulator and "
             + "synchronizer conflicts. Every finding has a code, a severity and a fix. Returns status \"issues\" when there are errors or warnings.",
             Tags = new[] { "elympics/scene" })]
@@ -59,7 +59,7 @@ namespace Elympics.Editor.UnityCli
             objectPath = finding.ObjectPath,
         };
 
-        [CliCommand("elympics_list_synced_vars",
+        [CliCommand(ElympicsCliNames.Group, "list_synced_vars",
             "List the synchronized ElympicsVars of every ElympicsBehaviour in an open scene, with their serialized sizes in bytes. "
             + "Values are read without changing state; sizes of variable-length vars (strings, lists, arrays) depend on their current values.",
             Tags = new[] { "elympics/scene" })]
@@ -150,7 +150,7 @@ namespace Elympics.Editor.UnityCli
             }
         }
 
-        [CliCommand(ElympicsSceneValidator.ResetNetworkIdsCommand,
+        [CliCommand(ElympicsCliNames.Group, ElympicsCliNames.ResetNetworkIds,
             "Reassign the automatic network IDs of every ElympicsBehaviour in an open scene (like Tools > Elympics > Reset Network Ids). "
             + "Doesn't save the scene unless --save true.",
             Tags = new[] { "elympics/scene" })]
@@ -170,9 +170,9 @@ namespace Elympics.Editor.UnityCli
             return new { status = "reset", scene = resolvedScene.path, behaviourCount = behaviours.Count, changed, sceneDirty = resolvedScene.isDirty, saved };
         });
 
-        [CliCommand(ElympicsSceneValidator.SetUpSceneCommand,
+        [CliCommand(ElympicsCliNames.Group, ElympicsCliNames.SetUpScene,
             "Turn an open scene into an Elympics gameplay scene: add the Elympics system prefab, optionally the 2D physics simulator, add the scene to Build Settings, "
-            + "make it the active game's gameplay scene and assign network IDs. Refuses a scene that already has an Elympics system. Returns elympics_validate_scene's findings.",
+            + "make it the active game's gameplay scene and assign network IDs. Refuses a scene that already has an Elympics system. Returns elympics validate_scene's findings.",
             Tags = new[] { "elympics/scene" })]
         public static object SetUpScene(
             [CliArg("scene", SceneDescription)] string scene = "",
@@ -187,7 +187,7 @@ namespace Elympics.Editor.UnityCli
             var target = ResolveOpenScene(scene);
             if (SceneObjectsFinder.FindObjectsOfType<GameSceneManager>(target, true).Count > 0)
                 throw new ElympicsCliException(ElympicsCliErrors.SystemAlreadyPresent, $"The scene {target.path} already has an Elympics system.",
-                    "check it with elympics_validate_scene instead; delete the Elympics system first to set the scene up again.");
+                    "check it with elympics validate_scene instead; delete the Elympics system first to set the scene up again.");
             if ((addToBuild || setGameplayScene || save) && string.IsNullOrEmpty(target.path))
                 throw ElympicsCliErrors.InvalidArgumentException("The scene has never been saved, so it has no path for Build Settings or the game config.",
                     "save it first (scene save), or pass --add_to_build false --set_gameplay_scene false.");

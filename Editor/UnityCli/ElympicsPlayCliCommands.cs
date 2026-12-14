@@ -27,10 +27,10 @@ namespace Elympics.Editor.UnityCli
         private const string Launched = "Launched";
         private const string TagsFix = "pass e.g. --tags '{\"2\":[\"Elympics:halfRemoteServer\"],\"3\":[]}' (an empty list removes the Elympics: tags).";
 
-        [CliCommand("elympics_launch",
-            "Launch a match in the Editor like the Match Launcher window: single_player, half_remote_server (virtual players from elympics_set_virtual_players "
+        [CliCommand(ElympicsCliNames.Group, "launch",
+            "Launch a match in the Editor like the Match Launcher window: single_player, half_remote_server (virtual players from elympics set_virtual_players "
             + "join as clients) or half_remote_client. Returns before Play mode starts (the domain reload drops the connection): "
-            + "poll elympics_get_match_state until lastLaunch.result is running, failed or timed_out.",
+            + "poll elympics get_match_state until lastLaunch.result is running, failed or timed_out.",
             Tags = new[] { "elympics/play" })]
         public static object Launch(
             [CliArg("mode", "single_player, half_remote_server or half_remote_client.", Required = true)] string mode,
@@ -71,7 +71,7 @@ namespace Elympics.Editor.UnityCli
                     var launcher = ElympicsMatchLauncher.Current;
                     if (launcher != null && launcher.State != MatchLauncherState.Idle)
                         throw new ElympicsCliException(ElympicsCliErrors.LauncherBusy, $"The match launcher is {launcher.State}, not Idle.",
-                            "wait for the match to end and elympics_get_match_state to report an Idle launcher, or stop Play mode (editor_stop).");
+                            "wait for the match to end and elympics get_match_state to report an Idle launcher, or stop Play mode (editor_stop).");
                 }
                 else
                 {
@@ -169,9 +169,12 @@ namespace Elympics.Editor.UnityCli
         private static string ToSnakeCase(string name) => string.Concat(name.Select((character, index) =>
             char.IsUpper(character) ? (index > 0 ? "_" : "") + char.ToLowerInvariant(character) : character.ToString()));
 
-        [CliCommand("elympics_get_match_state",
-            "Report Play mode, the match launcher, the last elympics_launch outcome (survives the Play mode reload), the live match "
-            + "(tick, role, player) and client connection diagnostics (RTT, prediction, reconciliations). Never fails; poll it after elympics_launch. "
+        [CliCommand(ElympicsCliNames.Group, "get_match_state",
+            "Report Play mode, the match launcher, the last elympics launch outcome (survives the Play mode reload), the live match "
+            + "(tick, role, player) and client connection diagnostics (RTT, prediction, reconciliations). Never fails; poll it after elympics launch. "
+            + "connection.recentReconciliations lists the latest client reconciliations with their cause (state_mismatch, factory_mismatch, client_behind "
+            + "or every_snapshot) and, for a mismatch, the first differing network ID and field (only the first difference per reconciliation is known; "
+            + "no detail in ELYMPICS_PRODUCTION builds). "
             + "A match.secondsSinceTickAdvanced well above the tick duration means the tick loop is stalled (check the Console for repeated exceptions), "
             + "unless the Editor is paused or the match hasn't started ticking (e.g. it's waiting for players).",
             Tags = new[] { "elympics/play" })]
@@ -239,8 +242,8 @@ namespace Elympics.Editor.UnityCli
         {
             nameof(ElympicsLaunchErrorCode.Timeout) => "check the Console (console get --level error) for why the gameplay scene didn't start the match, "
                 + "then launch again, with a larger --launch_timeout_seconds if it is just slow.",
-            nameof(ElympicsLaunchErrorCode.UnknownGame) => "check the game config and its gameplay scene with elympics_status and elympics_validate_scene.",
-            nameof(ElympicsLaunchErrorCode.SceneLoadFailed) => "add the gameplay scene to Build Settings and fix the errors elympics_validate_scene reports.",
+            nameof(ElympicsLaunchErrorCode.UnknownGame) => "check the game config and its gameplay scene with elympics status and elympics validate_scene.",
+            nameof(ElympicsLaunchErrorCode.SceneLoadFailed) => "add the gameplay scene to Build Settings and fix the errors elympics validate_scene reports.",
             nameof(ElympicsLaunchErrorCode.ConnectionFailed) => "for half-remote, start the half_remote_server first and check the half-remote IP and port in the game config.",
             _ => "read the message and the Console (console get --level error), fix the cause and launch again.",
         };
@@ -254,6 +257,15 @@ namespace Elympics.Editor.UnityCli
             ticksAheadOfServer = diagnostics.TicksAheadOfServer,
             reanchoredReconciliations = diagnostics.ReanchoredCount,
             replayedReconciliations = diagnostics.ReplayedCount,
+            recentReconciliations = diagnostics.RecentReconciliations.Select(record => new
+            {
+                clientTick = record.ClientTick,
+                snapshotTick = record.SnapshotTick,
+                outcome = ToSnakeCase(record.Kind.ToString()),
+                cause = ToSnakeCase(record.Mismatch.Cause.ToString()),
+                networkId = record.Mismatch.NetworkId,
+                detail = record.Mismatch.Detail,
+            }).ToArray(),
         };
 
         private static object? TryDescribeVirtualPlayers()
@@ -271,7 +283,7 @@ namespace Elympics.Editor.UnityCli
             }
         }
 
-        [CliCommand("elympics_get_virtual_players",
+        [CliCommand(ElympicsCliNames.Group, "get_virtual_players",
             "List Multiplayer Play Mode's players (1 is the main Editor) with their state and tags, and the defines that turn off their automatic half-remote launch.",
             Tags = new[] { "elympics/play" })]
         public static object GetVirtualPlayers() => CliRun.Run(() => new
@@ -291,7 +303,7 @@ namespace Elympics.Editor.UnityCli
             },
         });
 
-        [CliCommand("elympics_set_virtual_players",
+        [CliCommand(ElympicsCliNames.Group, "set_virtual_players",
             "Activate the first --count Multiplayer Play Mode virtual players (0-3) and deactivate the others, optionally replacing their Elympics: tags "
             + "(e.g. Elympics:halfRemoteServer, Elympics:PlayerIndex=1, Elympics:manual). By default virtual players join a half_remote_server launch as clients.",
             Tags = new[] { "elympics/play" })]
@@ -330,8 +342,8 @@ namespace Elympics.Editor.UnityCli
                 restartRequired,
                 hint = restartRequired.Count == 0
                     ? null
-                    : "Running players apply new tags only after a restart: lower --count, wait until elympics_get_virtual_players "
-                    + $"shows them NotLaunched, then call elympics_set_virtual_players --count {count} again.",
+                    : "Running players apply new tags only after a restart: lower --count, wait until elympics get_virtual_players "
+                    + $"shows them NotLaunched, then call elympics set_virtual_players --count {count} again.",
             };
         });
 

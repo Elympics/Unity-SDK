@@ -189,9 +189,6 @@ workflow:
 .bash_image:
   image: bash
 
-.ubuntu_image:
-  image: ubuntu
-
 .unity_default:
   before_script: &unity_default_before_script
     - ./.scripts/ci/before_script.sh
@@ -211,9 +208,8 @@ workflow:
   script: &install_dotnet
     # The Unity 6 image is Ubuntu 22.04; Microsoft's install script avoids mixing its apt repo with Ubuntu's .NET packages.
     - wget -q https://dot.net/v1/dotnet-install.sh -O /tmp/dotnet-install.sh && bash /tmp/dotnet-install.sh --channel $DOTNET_VERSION --install-dir "$DOTNET_ROOT"
+    # The image's libicu70 provides ICU; invariant globalization would change mpc's culture-sorted output.
     - ln -sf "$DOTNET_ROOT/dotnet" /usr/local/bin/dotnet
-    # .NET needs ICU; invariant globalization would change mpc's culture-sorted output.
-    - ./.scripts/ci/apt_install.sh libicu-dev
 
 get-package-version:
   extends:
@@ -612,7 +608,7 @@ verify-messagepack-generated:
 
 verify-compiled-protos:
   extends:
-    - .unity_image
+    - .node_image
     - .cond.code.license
   stage: verify
   needs:
@@ -627,7 +623,6 @@ verify-compiled-protos:
   cache: []
   before_script:
     - *skip_if_tested
-    - ./.scripts/ci/apt_install.sh unzip
     - wget "https://github.com/protocolbuffers/protobuf/releases/download/v${PROTOC_VERSION}/protoc-${PROTOC_VERSION}-linux-x86_64.zip" -O protoc.zip
     - unzip -o protoc.zip -d /usr/local
   script:
@@ -694,7 +689,7 @@ get-changelog-for-release:
 check-if-release-possible:
   extends:
     - .cond.release.auto
-    - .ubuntu_image
+    - .node_image
   stage: pre-release
   needs:
     - job: get-package-version
@@ -728,8 +723,6 @@ check-if-release-possible:
     - job: test:disable-defines
       artifacts: false
       optional: true
-  before_script:
-    - ./.scripts/ci/apt_install.sh git
   script:
     - ./.scripts/ci/ensure_tag_does_not_exist.sh $RELEASE_TAG_VERSION
 

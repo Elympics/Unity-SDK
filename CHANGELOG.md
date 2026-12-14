@@ -1,3 +1,24 @@
+## [0.31.1](https://github.com/Elympics/Unity-SDK/compare/v0.31.0...v0.31.1) (2026-12-14)
+
+
+### Bug Fixes 🪲
+
+* explain a second connect call and guard half-remote against it ([7061911](https://github.com/Elympics/Unity-SDK/commit/7061911131d8155e0d98ab270acf31896c834590))
+* hint at InitializedByServer in the single-player ready timeout ([f400422](https://github.com/Elympics/Unity-SDK/commit/f400422731c0ec847174cb7354429369b137db7b))
+* Report network IDs reassigned in an unsaved scene ([4f388d2](https://github.com/Elympics/Unity-SDK/commit/4f388d204be2cbeb9d6667aea096e715f43656e0))
+* Skip the 2D physics simulator check in Script simulation mode ([272b110](https://github.com/Elympics/Unity-SDK/commit/272b110c13ea8af5a5ed68cd9ebc75e336836e1f))
+* write network IDs on the first save ([6c80022](https://github.com/Elympics/Unity-SDK/commit/6c8002284f558c6148495ed058363dd63833247c))
+
+
+### Features
+
+* group the Elympics CLI commands under elympics ([b7a3980](https://github.com/Elympics/Unity-SDK/commit/b7a39801c051488fa8ba3491cb6b2faa298daaab))
+* report recent reconciliation causes in elympics get_match_state ([fdc4c18](https://github.com/Elympics/Unity-SDK/commit/fdc4c18016e44144d82ab75016252baf43ec2068))
+* warn when com.unity.pipeline is older than 1.0.0 ([743ea42](https://github.com/Elympics/Unity-SDK/commit/743ea42261143b543ed0680568537878e4347ed7))
+* warn when the game hasn't returned to boot 10 s after the match end ([0eebe3b](https://github.com/Elympics/Unity-SDK/commit/0eebe3b4c8a1741f88ec317fb935fa2520868c49))
+
+
+
 ## [0.31.0](https://github.com/Elympics/Unity-SDK/compare/v0.30.0...v0.31.0) (2026-12-04)
 
 

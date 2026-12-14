@@ -39,6 +39,7 @@ namespace Elympics.Tests.SnapshotAnalysis
                 Object.DestroyImmediate(_serverObject);
             Object.DestroyImmediate(_config);
             ElympicsBehavioursManager.ResetStatics();
+            ElympicsWorld.Current = null;
         }
 
         [Test]

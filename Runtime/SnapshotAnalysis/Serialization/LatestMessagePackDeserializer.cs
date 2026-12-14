@@ -18,6 +18,7 @@ namespace Elympics.SnapshotAnalysis.Serialization
             private List<ElympicsBehaviourMetadata>? _lastMetadata;
             private byte[]? _packageBytes;
             private long _packageBytesStart;
+            private int _packageBytesEnd;
 
             public LatestMessagePackDeserializer(bool isPreviousVersion) => _isPreviousVersion = isPreviousVersion;
 
@@ -102,11 +103,21 @@ namespace Elympics.SnapshotAnalysis.Serialization
 
                     if (_packageBytes == null)
                     {
-                        _packageBytesStart = start;
-                        _packageBytes = ReadToEnd(stream);
+                        if (stream is MemoryStream memory && memory.TryGetBuffer(out var buffer) && buffer.Array != null)
+                        {
+                            _packageBytes = buffer.Array;
+                            _packageBytesStart = -buffer.Offset;
+                            _packageBytesEnd = buffer.Offset + buffer.Count;
+                        }
+                        else
+                        {
+                            _packageBytesStart = start;
+                            _packageBytes = ReadToEnd(stream);
+                            _packageBytesEnd = _packageBytes.Length;
+                        }
                     }
                     var offset = (int)(start - _packageBytesStart);
-                    var reader = new MessagePackReader(new ReadOnlyMemory<byte>(_packageBytes, offset, _packageBytes.Length - offset));
+                    var reader = new MessagePackReader(new ReadOnlyMemory<byte>(_packageBytes, offset, _packageBytesEnd - offset));
                     reader.Skip();
                     var packageLength = (int)reader.Consumed;
                     var expected = reader.ReadUInt32();

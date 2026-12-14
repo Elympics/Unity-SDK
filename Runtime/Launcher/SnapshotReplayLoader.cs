@@ -61,7 +61,7 @@ namespace Elympics
                 }
                 try
                 {
-                    retriever = new InMemorySnapshotAnalysisRetriever(SnapshotDeserializer.DeserializeSnapshots(new MemoryStream(bytes)));
+                    retriever = new InMemorySnapshotAnalysisRetriever(SnapshotDeserializer.DeserializeSnapshots(new MemoryStream(bytes, 0, bytes.Length, false, true)));
                 }
                 catch (Exception e)
                 {

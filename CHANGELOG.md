@@ -3,14 +3,11 @@
 
 ### Bug Fixes 🪲
 
-* address review of the fleet migration gaps ([dd937f7](https://github.com/Elympics/Unity-SDK/commit/dd937f7c5256452d4b48f70385a66b6bc33ed2dd))
-* dispose an abandoned half-remote peer and word the post-match timeout log for lost connections ([6605ef4](https://github.com/Elympics/Unity-SDK/commit/6605ef49e994596b93a790b35ff97d0cecf26d60))
 * explain a second connect call and guard half-remote against it ([7061911](https://github.com/Elympics/Unity-SDK/commit/7061911131d8155e0d98ab270acf31896c834590))
 * hint at InitializedByServer in the single-player ready timeout ([f400422](https://github.com/Elympics/Unity-SDK/commit/f400422731c0ec847174cb7354429369b137db7b))
-* keep the half-remote peer field set during an abandoned connect ([f63719b](https://github.com/Elympics/Unity-SDK/commit/f63719b7f29e596f5ea5a4ffc5fc99f83c7f5966))
 * Report network IDs reassigned in an unsaved scene ([4f388d2](https://github.com/Elympics/Unity-SDK/commit/4f388d204be2cbeb9d6667aea096e715f43656e0))
 * Skip the 2D physics simulator check in Script simulation mode ([272b110](https://github.com/Elympics/Unity-SDK/commit/272b110c13ea8af5a5ed68cd9ebc75e336836e1f))
-* write network IDs on the first save and keep the CLI aliases checked ([6c80022](https://github.com/Elympics/Unity-SDK/commit/6c8002284f558c6148495ed058363dd63833247c))
+* write network IDs on the first save ([6c80022](https://github.com/Elympics/Unity-SDK/commit/6c8002284f558c6148495ed058363dd63833247c))
 
 
 ### Features

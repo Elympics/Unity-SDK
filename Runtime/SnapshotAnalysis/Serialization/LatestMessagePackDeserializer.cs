@@ -16,6 +16,8 @@ namespace Elympics.SnapshotAnalysis.Serialization
             private MessagePackSerializerOptions? _options;
             private readonly Dictionary<int, byte[]> _unpackSourceData = new();
             private List<ElympicsBehaviourMetadata>? _lastMetadata;
+            private byte[]? _packageBytes;
+            private long _packageBytesStart;
 
             public LatestMessagePackDeserializer(bool isPreviousVersion) => _isPreviousVersion = isPreviousVersion;
 
@@ -98,24 +100,21 @@ namespace Elympics.SnapshotAnalysis.Serialization
                     if (_isPreviousVersion)
                         return MessagePackSerializer.Deserialize<SnapshotSerializationPackage>(stream, _options);
 
-                    var bytes = new byte[stream.Length - start];
-                    var read = 0;
-                    while (read < bytes.Length)
+                    if (_packageBytes == null)
                     {
-                        var count = stream.Read(bytes, read, bytes.Length - read);
-                        if (count == 0)
-                            throw new EndOfStreamException();
-                        read += count;
+                        _packageBytesStart = start;
+                        _packageBytes = ReadToEnd(stream);
                     }
-                    var reader = new MessagePackReader(bytes);
+                    var offset = (int)(start - _packageBytesStart);
+                    var reader = new MessagePackReader(new ReadOnlyMemory<byte>(_packageBytes, offset, _packageBytes.Length - offset));
                     reader.Skip();
                     var packageLength = (int)reader.Consumed;
                     var expected = reader.ReadUInt32();
-                    var actual = ReplayPackageChecksum.ComputeCrc32(bytes, 0, packageLength);
+                    var actual = ReplayPackageChecksum.ComputeCrc32(_packageBytes, offset, packageLength);
                     if (expected != actual)
                         throw new InvalidDataException($"The replay is corrupted: package {number} has checksum {actual:X8}, but {expected:X8} was written.");
                     stream.Position = start + reader.Consumed;
-                    return MessagePackSerializer.Deserialize<SnapshotSerializationPackage>(new ReadOnlyMemory<byte>(bytes, 0, packageLength), _options);
+                    return MessagePackSerializer.Deserialize<SnapshotSerializationPackage>(new ReadOnlyMemory<byte>(_packageBytes, offset, packageLength), _options);
                 }
                 catch (InvalidDataException)
                 {
@@ -125,6 +124,20 @@ namespace Elympics.SnapshotAnalysis.Serialization
                 {
                     throw new InvalidDataException($"The replay is corrupted or ends inside package {number}.", e);
                 }
+            }
+
+            private static byte[] ReadToEnd(Stream stream)
+            {
+                var bytes = new byte[stream.Length - stream.Position];
+                var read = 0;
+                while (read < bytes.Length)
+                {
+                    var count = stream.Read(bytes, read, bytes.Length - read);
+                    if (count == 0)
+                        throw new EndOfStreamException();
+                    read += count;
+                }
+                return bytes;
             }
 
             private void RestoreStates(ElympicsSnapshotWithMetadata snapshot, List<int> unchangedIds)

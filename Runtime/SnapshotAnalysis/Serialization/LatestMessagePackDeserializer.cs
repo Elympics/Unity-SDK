@@ -47,8 +47,9 @@ namespace Elympics.SnapshotAnalysis.Serialization
                         RestoreMetadata(deserialized);
                         snapshots.Add(deserialized.Tick, deserialized);
                     }
-                    // Chunks come in tick order and each log is in tick order within its chunk, so appending merges them by tick.
+                    // Chunks and their logs are in tick order, so appending keeps tick order.
                     AddAll(appliedInputs, package.AppliedInputs);
+                    RestoreReceivedInputs(package.ReceivedInputPackets);
                     AddAll(receivedInputPackets, package.ReceivedInputPackets);
                     AddAll(receivedRpcPackets, package.ReceivedRpcPackets);
                     AddAll(invokedRpcs, package.InvokedRpcs);
@@ -94,10 +95,27 @@ namespace Elympics.SnapshotAnalysis.Serialization
                 var start = stream.Position;
                 try
                 {
-                    var package = MessagePackSerializer.Deserialize<SnapshotSerializationPackage>(stream, _options);
-                    if (!_isPreviousVersion)
-                        VerifyChecksum(stream, start, number);
-                    return package;
+                    if (_isPreviousVersion)
+                        return MessagePackSerializer.Deserialize<SnapshotSerializationPackage>(stream, _options);
+
+                    var bytes = new byte[stream.Length - start];
+                    var read = 0;
+                    while (read < bytes.Length)
+                    {
+                        var count = stream.Read(bytes, read, bytes.Length - read);
+                        if (count == 0)
+                            throw new EndOfStreamException();
+                        read += count;
+                    }
+                    var reader = new MessagePackReader(bytes);
+                    reader.Skip();
+                    var packageLength = (int)reader.Consumed;
+                    var expected = reader.ReadUInt32();
+                    var actual = ReplayPackageChecksum.ComputeCrc32(bytes, 0, packageLength);
+                    if (expected != actual)
+                        throw new InvalidDataException($"The replay is corrupted: package {number} has checksum {actual:X8}, but {expected:X8} was written.");
+                    stream.Position = start + reader.Consumed;
+                    return MessagePackSerializer.Deserialize<SnapshotSerializationPackage>(new ReadOnlyMemory<byte>(bytes, 0, packageLength), _options);
                 }
                 catch (InvalidDataException)
                 {
@@ -107,25 +125,6 @@ namespace Elympics.SnapshotAnalysis.Serialization
                 {
                     throw new InvalidDataException($"The replay is corrupted or ends inside package {number}.", e);
                 }
-            }
-
-            private void VerifyChecksum(Stream stream, long packageStart, int number)
-            {
-                var packageEnd = stream.Position;
-                var bytes = new byte[packageEnd - packageStart];
-                stream.Position = packageStart;
-                var read = 0;
-                while (read < bytes.Length)
-                {
-                    var count = stream.Read(bytes, read, bytes.Length - read);
-                    if (count == 0)
-                        throw new EndOfStreamException();
-                    read += count;
-                }
-                var expected = MessagePackSerializer.Deserialize<uint>(stream, _options);
-                var actual = ReplayPackageChecksum.ComputeCrc32(bytes, 0, bytes.Length);
-                if (expected != actual)
-                    throw new InvalidDataException($"The replay is corrupted: package {number} has checksum {actual:X8}, but {expected:X8} was written.");
             }
 
             private void RestoreStates(ElympicsSnapshotWithMetadata snapshot, List<int> unchangedIds)
@@ -162,6 +161,20 @@ namespace Elympics.SnapshotAnalysis.Serialization
                         snapshot.Metadata[i] = metadata;
                     }
                 _lastMetadata = snapshot.Metadata;
+            }
+
+            private static void RestoreReceivedInputs(ReceivedInputPacketRecord[]? packets)
+            {
+                if (packets == null)
+                    return;
+                foreach (var packet in packets)
+                    foreach (var record in packet.Inputs)
+                    {
+                        if (record.Input == null)
+                            continue;
+                        record.Input.Tick = record.Tick;
+                        record.Input.Player = ElympicsPlayer.FromIndex(packet.Player);
+                    }
             }
 
             private static void AddAll<T>(List<T> target, T[]? source)

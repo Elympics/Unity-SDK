@@ -39,6 +39,8 @@ namespace Elympics.SnapshotAnalysis
         /// <summary>Whether the logs below are recorded. Collectors that save nothing turn them into no-ops.</summary>
         protected virtual bool RecordsLogs => true;
 
+        internal bool IsRecording => RecordsLogs;
+
         public void Initialize(ElympicsGameConfig gameConfig, InitialMatchPlayerDatasGuid initialMatchPlayerData, SnapshotSerializer serializer)
         {
             var initData = new SnapshotSaverInitData(
@@ -144,9 +146,12 @@ namespace Elympics.SnapshotAnalysis
             if (_disposed)
                 return;
 
-            _disposed = true;
+            lock (_pendingLock)
+                _disposed = true;
             if (_initialized)
             {
+                // Nothing drained here is ever applied, so every input keeps its bytes.
+                DrainReceivedPackets(_lastTick + 1, true);
                 // Always written, even with no snapshots: the end record is how a reader knows the replay is complete.
                 var package = CreatePackage(GetBuffer, _index);
                 package.End = new ReplayEndRecord { EndTick = _lastTick, Reason = _endReason, PackageCount = _packageCount };
@@ -183,7 +188,7 @@ namespace Elympics.SnapshotAnalysis
             public int ReliableOrdinal;
             public int UnreliableOrdinal;
 
-            public int NextOrdinal(ReplayChannel channel) => channel == ReplayChannel.Reliable ? ReliableOrdinal++ : UnreliableOrdinal++;
+            public int TakeNextOrdinal(ReplayChannel channel) => channel == ReplayChannel.Reliable ? ReliableOrdinal++ : UnreliableOrdinal++;
         }
 
         private PlayerLink GetLink(int player)
@@ -200,6 +205,8 @@ namespace Elympics.SnapshotAnalysis
                 return;
             lock (_pendingLock)
             {
+                if (_disposed)
+                    return;
                 var link = GetLink(player);
                 link.Joins++;
                 link.ReliableOrdinal = 0;
@@ -214,13 +221,15 @@ namespace Elympics.SnapshotAnalysis
                 return;
             lock (_pendingLock)
             {
+                if (_disposed)
+                    return;
                 var link = GetLink(player);
                 _pendingInputPackets.Add(new ReceivedInputPacketRecord
                 {
                     Player = player,
                     Connection = link.Joins - 1,
                     Channel = channel,
-                    Ordinal = link.NextOrdinal(channel),
+                    Ordinal = link.TakeNextOrdinal(channel),
                     LastReceivedSnapshot = lastReceivedSnapshot,
                     Inputs = inputs,
                 });
@@ -234,9 +243,11 @@ namespace Elympics.SnapshotAnalysis
                 return;
             lock (_pendingLock)
             {
+                if (_disposed)
+                    return;
                 var link = GetLink(player);
                 var connection = link.Joins - 1;
-                var ordinal = link.NextOrdinal(channel);
+                var ordinal = link.TakeNextOrdinal(channel);
                 for (var i = 0; i < messages.Length; i++)
                     messages[i].ReplayOrigin = new ReplayRpcOrigin { IsSet = true, Connection = connection, Channel = channel, Ordinal = ordinal, IndexInPacket = i };
                 _pendingRpcPackets.Add(new ReceivedRpcPacketRecord
@@ -252,7 +263,9 @@ namespace Elympics.SnapshotAnalysis
         }
 
         /// <summary>Moves the packets received since the last call into the log, stamped with <paramref name="tick"/>, the tick that is about to start.</summary>
-        internal void DrainReceivedPackets(long tick)
+        internal void DrainReceivedPackets(long tick) => DrainReceivedPackets(tick, false);
+
+        private void DrainReceivedPackets(long tick, bool keepAllInputBytes)
         {
             if (!RecordsLogs)
                 return;
@@ -269,7 +282,8 @@ namespace Elympics.SnapshotAnalysis
                 for (var i = 0; i < inputs.Length; i++)
                 {
                     // An input still to be applied is in the applied-input log. Only one that never is needs its bytes here.
-                    var isNeverApplied = inputs[i].Outcome is ReceivedInputOutcome.OutsideBuffer or ReceivedInputOutcome.NoBuffer
+                    var isNeverApplied = keepAllInputBytes
+                        || inputs[i].Outcome is ReceivedInputOutcome.OutsideBuffer or ReceivedInputOutcome.NoBuffer
                         || (inputs[i].Outcome == ReceivedInputOutcome.Buffered && inputs[i].Tick < tick);
                     if (!isNeverApplied)
                         inputs[i].Input = null;

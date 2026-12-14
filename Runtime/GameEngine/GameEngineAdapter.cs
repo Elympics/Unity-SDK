@@ -110,7 +110,7 @@ namespace Elympics
                         rpcMessageList.RemoveAt(i);
                         if (outcomes != null)
                             outcomes[i] = ReceivedRpcOutcome.SenderMismatch;
-                        ElympicsLogger.LogWarning($"[RPC] RPC from Tick {sentTick} Sender {sender} userId: {_initialMatchData.UserData[sender].UserId}"
+                        ElympicsLogger.LogWarning($"[RPC] RPC from Tick {sentTick} Sender {sender} userId: {DescribeRpcSender(sender)}"
                                                   + $" is not the same as socket owner {player} userId: {userId}. RPC will be not invoked.");
                     }
                 }
@@ -124,6 +124,9 @@ namespace Elympics
             else if (deserializedData is ElympicsClientHelloMessage clientHello)
                 ClientHelloReceived?.Invoke(player, clientHello);
         }
+
+        private string DescribeRpcSender(int sender) =>
+            sender >= 0 && sender < _initialMatchData.UserData.Count ? _initialMatchData.UserData[sender].UserId.ToString() : $"index {sender} (out of range)";
 
         private void ProcessReceivedInputList(ElympicsInputList inputList, ElympicsPlayer player, ReplayChannel channel)
         {

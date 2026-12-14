@@ -89,7 +89,7 @@ namespace Elympics
             SwitchBehaviourToServer();
             HandlingClientsInServer = handlingClientsOverride;
             _gameEngineAdapter = gameEngineAdapter;
-            if (!_isReplay)
+            if (!_isReplay && snapshotAnalysisCollector is { IsRecording: true })
             {
                 ReplayRecorder = snapshotAnalysisCollector;
                 if (_gameEngineAdapter != null)

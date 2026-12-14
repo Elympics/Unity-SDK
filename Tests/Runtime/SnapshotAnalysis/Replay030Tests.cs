@@ -118,10 +118,13 @@ namespace Elympics.Tests.SnapshotAnalysis
             Assert.AreEqual(4, inputPacket.LastReceivedSnapshot);
             Assert.AreEqual(ReplayChannel.Unreliable, inputPacket.Channel);
             Assert.AreEqual(ReceivedInputOutcome.Buffered, inputPacket.Inputs.Single().Outcome);
+            var restoredInput = inputPacket.Inputs.Single();
+            Assert.AreEqual(5, restoredInput.Tick);
+            Assert.IsNull(restoredInput.Input, "an input that is applied later keeps no bytes here");
 
             var rpcPacket = replay.ReceivedRpcPackets.Single();
             Assert.AreEqual(ReceivedRpcOutcome.Queued, rpcPacket.Outcomes.Single());
-            Assert.AreEqual(4, rpcPacket.Messages.Single().MethodId);
+            AssertRpcRestored(rpcPacket.Messages.Single());
             var invoked = replay.InvokedRpcs.Single();
             Assert.AreEqual(6, invoked.Tick);
             Assert.AreEqual(rpcPacket.Ordinal, invoked.Ordinal);
@@ -131,12 +134,59 @@ namespace Elympics.Tests.SnapshotAnalysis
             var sentRpc = replay.SentRpcs.Single();
             Assert.AreEqual(1050, sentRpc.Tick);
             Assert.AreEqual(ReplayChannel.Reliable, sentRpc.Channel);
+            AssertRpcRestored(sentRpc.Messages.Single());
 
             CollectionAssert.AreEqual(new[] { 7L, 1020L }, replay.DispatchedCallbacks.Select(x => x.Tick));
             CollectionAssert.AreEqual(new[] { ReplayCallbackKind.PlayerConnected, ReplayCallbackKind.PlayerDisconnected }, replay.DispatchedCallbacks.Select(x => x.Kind));
 
             Assert.AreEqual(1100, replay.SentSnapshots.Count);
             CollectionAssert.AreEqual(new[] { 2, 9, 40 }, replay.SentSnapshots[1050].GetNetworkIds());
+        }
+
+        private static void AssertRpcRestored(ElympicsRpcMessage message)
+        {
+            Assert.AreEqual(3, message.NetworkId);
+            Assert.AreEqual(4, message.MethodId);
+            Assert.AreEqual(1, message.Sender);
+            Assert.AreEqual(5, message.SentOnTick);
+            Assert.AreEqual(6, message.ExecuteNotBeforeTick);
+            Assert.AreEqual(1, message.Arguments.Length);
+            Assert.AreEqual(7, System.Convert.ToInt32(message.Arguments[0]));
+        }
+
+        [Test]
+        public void ReceivedInputsKeepTheirTickAndPlayerWhenTheirBytesAreKept()
+        {
+            var input = new ElympicsInput { Tick = 3, Data = new List<KeyValuePair<int, byte[]>> { new(1, new byte[] { 9 }) } };
+            CaptureSnapshots(5, tick =>
+            {
+                if (tick == 4)
+                    _collector.RecordReceivedInputPacket(1, ReplayChannel.Reliable, 0, new[] { new ReceivedInputRecord { Tick = 3, Outcome = ReceivedInputOutcome.Buffered, Input = input } });
+                _collector.DrainReceivedPackets(tick);
+            });
+            _collector.Dispose();
+
+            var restored = Deserialize(WriteFile()).ReceivedInputPackets.Single().Inputs.Single().Input;
+
+            Assert.AreEqual(3, restored.Tick);
+            Assert.AreEqual(ElympicsPlayer.FromIndex(1), restored.Player);
+            CollectionAssert.AreEqual(new byte[] { 9 }, restored.Data.Single().Value);
+        }
+
+        [Test]
+        public void PacketsReceivedAfterTheLastDrainAreKeptAndLaterOnesAreIgnored()
+        {
+            var input = new ElympicsInput { Tick = 100, Data = new List<KeyValuePair<int, byte[]>> { new(1, new byte[] { 9 }) } };
+            CaptureSnapshots(5);
+            _collector.RecordReceivedInputPacket(1, ReplayChannel.Reliable, 0, new[] { new ReceivedInputRecord { Tick = 100, Outcome = ReceivedInputOutcome.Buffered, Input = input } });
+            _collector.Dispose();
+            _collector.RecordReceivedInputPacket(1, ReplayChannel.Reliable, 0, new[] { new ReceivedInputRecord { Tick = 101, Outcome = ReceivedInputOutcome.Buffered, Input = input } });
+            _collector.DrainReceivedPackets(6);
+
+            var packet = _collector.Packages.Single().ReceivedInputPackets.Single();
+            Assert.AreEqual(5, packet.ArrivalTick);
+            Assert.IsNotNull(packet.Inputs.Single().Input, "an input drained at the end is never applied");
+            Assert.AreEqual(1, _collector.Packages.Count);
         }
 
         [Test]
@@ -148,17 +198,23 @@ namespace Elympics.Tests.SnapshotAnalysis
             Assert.IsNull(_collector.Packages[0].Snapshots[1].Metadata);
             Assert.IsNull(_collector.Packages[0].Snapshots[1].TickToPlayersInputData);
             var replay = Deserialize(WriteFile());
-            var expected = Replay020Fixture.CreateSnapshot(0).Metadata;
+            Assert.AreEqual(1100, replay.Snapshots.Count);
             foreach (var snapshot in replay.Snapshots.Values)
             {
-                Assert.AreEqual(expected.Count, snapshot.Metadata.Count);
+                var expectedSnapshot = Replay020Fixture.CreateSnapshot(snapshot.Tick);
+                var expected = expectedSnapshot.Metadata;
+                Assert.AreEqual(expected.Count, snapshot.Metadata.Count, $"metadata at tick {snapshot.Tick}");
                 for (var i = 0; i < expected.Count; i++)
                 {
-                    Assert.AreEqual(expected[i].NetworkId, snapshot.Metadata[i].NetworkId);
-                    Assert.AreEqual(expected[i].VisibleForIndex, snapshot.Metadata[i].VisibleForIndex);
-                    Assert.AreEqual(expected[i].NetUpdateInterval, snapshot.Metadata[i].NetUpdateInterval);
+                    Assert.AreEqual(expected[i].NetworkId, snapshot.Metadata[i].NetworkId, $"tick {snapshot.Tick}");
+                    Assert.AreEqual(expected[i].Name, snapshot.Metadata[i].Name, $"tick {snapshot.Tick}");
+                    Assert.AreEqual(expected[i].PrefabName, snapshot.Metadata[i].PrefabName, $"tick {snapshot.Tick}");
+                    Assert.AreEqual(expected[i].PredictableForIndex, snapshot.Metadata[i].PredictableForIndex, $"tick {snapshot.Tick}");
+                    Assert.AreEqual(expected[i].VisibleForIndex, snapshot.Metadata[i].VisibleForIndex, $"tick {snapshot.Tick}");
+                    Assert.AreEqual(expected[i].NetUpdateInterval, snapshot.Metadata[i].NetUpdateInterval, $"tick {snapshot.Tick}");
                 }
-                Assert.AreEqual(3, snapshot.Data.Count(x => x.Value != null));
+                foreach (var id in new[] { 1, 2, 3 })
+                    CollectionAssert.AreEqual(expectedSnapshot.Data[id], snapshot.Data[id], $"state {id} at tick {snapshot.Tick}");
             }
         }
 
@@ -202,7 +258,8 @@ namespace Elympics.Tests.SnapshotAnalysis
             var bytes = WriteFile();
             bytes[^20] ^= 0xFF;
 
-            _ = Assert.Throws<InvalidDataException>(() => Deserialize(bytes));
+            var exception = Assert.Throws<InvalidDataException>(() => Deserialize(bytes));
+            StringAssert.Contains("checksum", exception.Message);
         }
 
         [Test]
@@ -211,8 +268,10 @@ namespace Elympics.Tests.SnapshotAnalysis
             CaptureSnapshots(1100);
             _collector.Dispose();
             var bytes = WriteFile();
+            var lastPackageStart = WriteFile(_collector.Packages.Take(1).ToArray()).Length;
+            var cut = lastPackageStart + (bytes.Length - lastPackageStart) / 2;
 
-            _ = Assert.Throws<InvalidDataException>(() => Deserialize(bytes.Take(bytes.Length - 3).ToArray()));
+            _ = Assert.Throws<InvalidDataException>(() => Deserialize(bytes.Take(cut).ToArray()));
         }
 
         [Test]

@@ -28,6 +28,8 @@ namespace Elympics.Tests.SnapshotAnalysis.Formats
             Assert.AreEqual(ReplayFixture_0_2_0.FirstUserId, _replay.InitData.PlayerData[0].UserId);
             Assert.AreEqual(ReplayFixture_0_2_0.SecondUserId, _replay.InitData.PlayerData[1].UserId);
             Assert.IsTrue(_replay.InitData.PlayerData[1].IsBot);
+            Assert.AreEqual(ElympicsPlayer.FromIndex(0), _replay.InitData.PlayerData[0].Player);
+            Assert.AreEqual(ElympicsPlayer.FromIndex(1), _replay.InitData.PlayerData[1].Player);
             Assert.AreEqual("12345", _replay.InitData.CollectorMatchData.CustomMatchmakingData["seed"]);
             Assert.AreEqual(ReplayFixture_0_2_0.GameStartTick, _replay.GameStartTick);
         }

@@ -64,6 +64,19 @@ namespace Elympics.Tests.SnapshotAnalysis.Formats
         }
 
         [Test]
+        public void PlayersKeepTheirIndexes()
+        {
+            CaptureSnapshots(3);
+            _collector.Dispose();
+
+            var players = Deserialize(WriteFile()).InitData.PlayerData;
+
+            Assert.AreEqual(ElympicsPlayer.FromIndex(0), players[0].Player);
+            Assert.AreEqual(ElympicsPlayer.FromIndex(1), players[1].Player);
+            Assert.AreEqual(Replay020Fixture.SecondUserId, players[1].UserId);
+        }
+
+        [Test]
         public void MatchEndDefaultsToAborted()
         {
             CaptureSnapshots(3);

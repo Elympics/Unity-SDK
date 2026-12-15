@@ -27,6 +27,7 @@ namespace Elympics.SnapshotAnalysis.Serialization
             {
                 _options ??= MessagePackSerializer.DefaultOptions.WithCompression(MessagePackCompression.Lz4BlockArray);
                 var initData = MessagePackSerializer.Deserialize<SnapshotSaverInitData>(stream, _options);
+                RestorePlayerIndexes(initData);
                 var snapshots = new Dictionary<long, ElympicsSnapshotWithMetadata>();
                 var appliedInputs = new List<AppliedInputRecord>();
                 var receivedInputPackets = new List<ReceivedInputPacketRecord>();
@@ -186,6 +187,15 @@ namespace Elympics.SnapshotAnalysis.Serialization
                         snapshot.Metadata[i] = metadata;
                     }
                 _lastMetadata = snapshot.Metadata;
+            }
+
+            // ElympicsPlayer serializes as an empty array, so every player reads back as player 0. The recorder writes the players in index order.
+            private static void RestorePlayerIndexes(SnapshotSaverInitData initData)
+            {
+                if (initData.PlayerData == null)
+                    return;
+                for (var i = 0; i < initData.PlayerData.Count; i++)
+                    initData.PlayerData[i].Player = ElympicsPlayer.FromIndex(i);
             }
 
             private static void RestoreReceivedInputs(ReceivedInputPacketRecord[]? packets)

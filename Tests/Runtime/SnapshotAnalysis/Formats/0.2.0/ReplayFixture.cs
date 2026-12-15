@@ -1,14 +1,21 @@
 using System;
 using System.Collections.Generic;
 
-namespace Elympics.Tests.SnapshotAnalysis
+namespace Elympics.Tests.SnapshotAnalysis.Formats
 {
-    /// <summary>Content of the committed replay-0.2.0.bytes, written by the 0.2.0 collector and serializer.</summary>
-    internal static class Replay020Fixture
+    /// <summary>
+    /// Content of the committed replay.bytes, written by the 0.2.0 collector and serializer. All values are MessagePack:
+    /// the version string "0.2.0", then the LZ4-compressed init data (two players, the second a bot, and a custom matchmaking seed),
+    /// then two LZ4-compressed packages: 1000 snapshots, then the remaining 100. Each package carries the game start tick.
+    /// There are no logs and no checksums. A snapshot holds its tick and times, its factory state, the states and metadata of three behaviours
+    /// (a state equal to the previous snapshot's is null), and the inputs of both players for its own tick (an input window of one).
+    /// </summary>
+    internal static class ReplayFixture_0_2_0
     {
-        public const string ResourceName = "replay-0.2.0.bytes";
+        public const string ResourceName = "replay.bytes";
         public const int SnapshotCount = 1100;
         public const long GameStartTick = 10;
+        public const int InputWindowRadius = 0;
         public const long LastTick = SnapshotCount - 1;
         public static readonly Guid FirstUserId = new("11111111-1111-1111-1111-111111111111");
         public static readonly Guid SecondUserId = new("22222222-2222-2222-2222-222222222222");
@@ -37,7 +44,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             for (var player = 0; player < 2; player++)
             {
                 var data = new Dictionary<long, ElympicsSnapshotPlayerInput>();
-                for (var t = Math.Max(GameStartTick, tick - 4); t <= tick + 2; t++)
+                for (var t = Math.Max(GameStartTick, tick - InputWindowRadius); t <= tick + InputWindowRadius; t++)
                     data.Add(t, new ElympicsSnapshotPlayerInput { Data = new List<KeyValuePair<int, byte[]>> { new(10, CreateInput(t, player)) } });
                 inputs[player] = new TickToPlayerInput { Data = data };
             }

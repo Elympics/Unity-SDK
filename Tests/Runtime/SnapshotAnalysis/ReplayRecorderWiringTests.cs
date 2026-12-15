@@ -7,6 +7,7 @@ using Elympics.ElympicsSystems;
 using Elympics.Replication;
 using Elympics.SnapshotAnalysis;
 using Elympics.SnapshotAnalysis.Serialization;
+using Elympics.Tests.SnapshotAnalysis.Formats;
 using GameEngineCore;
 using MessagePack;
 using NUnit.Framework;
@@ -65,7 +66,7 @@ namespace Elympics.Tests.SnapshotAnalysis
         public void RpcFromAnOutOfRangeSenderIsRecordedAsSenderMismatch()
         {
             var collector = new RecordingCollector();
-            collector.Initialize(_config, new InitialMatchPlayerDatasGuid(Replay020Fixture.CreatePlayers()), new LatestMessagePackSerializer());
+            collector.Initialize(_config, new InitialMatchPlayerDatasGuid(ReplayFixture_0_2_0.CreatePlayers()), new LatestMessagePackSerializer());
             var adapter = CreateAdapter();
             adapter.ReplayRecorder = collector;
             var message = new ElympicsRpcMessage { NetworkId = 1, MethodId = 2, Arguments = Array.Empty<object>(), Sender = 99, SentOnTick = 3 };

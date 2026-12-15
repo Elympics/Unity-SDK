@@ -8,9 +8,9 @@ using Elympics.SnapshotAnalysis.Serialization;
 using NUnit.Framework;
 using UnityEngine;
 
-namespace Elympics.Tests.SnapshotAnalysis
+namespace Elympics.Tests.SnapshotAnalysis.Formats
 {
-    public class Replay030Tests
+    public class ReplayFormatTests_0_3_0
     {
         private RecordingCollector _collector;
         private ElympicsGameConfig _config;
@@ -20,7 +20,7 @@ namespace Elympics.Tests.SnapshotAnalysis
         {
             _config = ScriptableObject.CreateInstance<ElympicsGameConfig>();
             _collector = new RecordingCollector();
-            _collector.Initialize(_config, new InitialMatchPlayerDatasGuid(Replay020Fixture.CreatePlayers()), new LatestMessagePackSerializer());
+            _collector.Initialize(_config, new InitialMatchPlayerDatasGuid(ReplayFixture_0_2_0.CreatePlayers()), new LatestMessagePackSerializer());
         }
 
         [TearDown]
@@ -201,7 +201,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             Assert.AreEqual(1100, replay.Snapshots.Count);
             foreach (var snapshot in replay.Snapshots.Values)
             {
-                var expectedSnapshot = Replay020Fixture.CreateSnapshot(snapshot.Tick);
+                var expectedSnapshot = ReplayFixture_0_2_0.CreateSnapshot(snapshot.Tick);
                 var expected = expectedSnapshot.Metadata;
                 Assert.AreEqual(expected.Count, snapshot.Metadata.Count, $"metadata at tick {snapshot.Tick}");
                 for (var i = 0; i < expected.Count; i++)
@@ -304,7 +304,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             for (var tick = 0L; tick < count; tick++)
             {
                 beforeCapture?.Invoke(tick);
-                var snapshot = Replay020Fixture.CreateSnapshot(tick);
+                var snapshot = ReplayFixture_0_2_0.CreateSnapshot(tick);
                 _collector.CaptureSnapshot(previous, snapshot);
                 previous = snapshot;
             }

@@ -96,12 +96,12 @@ namespace Elympics.Editor.Replay
         public void LoadReplay(IReplayManipulatorClient replayClient, ReplayData data)
         {
             _currentTick = -1;
-            _lastTick = data.Snapshots.Keys.Max();
-            _tickListDisplayer.SetSnapshots(data.Snapshots.Values, data.Source, data.InitData.Players, 1000 * ElympicsConfig.LoadCurrentElympicsGameConfig().TickDuration);
-            _tickDataDisplayer.InitializeInputs(data.InitData.PlayerData.Select(player => player.IsBot).ToArray());
+            _lastTick = data.Replay.Snapshots.Keys.Max();
+            _tickListDisplayer.SetSnapshots(data.Replay.Snapshots.Values, data.Replay, data.Replay.InitData.Players, 1000 * ElympicsConfig.LoadCurrentElympicsGameConfig().TickDuration);
+            _tickDataDisplayer.InitializeInputs(data.Replay.InitData.PlayerData.Select(player => player.IsBot).ToArray());
 
             _replayClient = replayClient;
-            _replayClient.JumpToTick(data.Snapshots.Keys.Min());
+            _replayClient.JumpToTick(data.Replay.Snapshots.Keys.Min());
             _replayClient.SetIsPlaying(false);
         }
 

@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-
 namespace Elympics.SnapshotAnalysis
 {
     public interface IReplayManipulator
@@ -18,9 +16,6 @@ namespace Elympics.SnapshotAnalysis
 
     public readonly struct ReplayData
     {
-        public SnapshotSaverInitData InitData { get; init; }
-        public Dictionary<long, ElympicsSnapshotWithMetadata> Snapshots { get; init; }
-        /// <summary>The loaded replay with its logs and applied inputs.</summary>
-        public SnapshotReplayData Source { get; init; }
+        public SnapshotReplayData Replay { get; init; }
     }
 }

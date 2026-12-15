@@ -69,7 +69,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             var result = await Load(path);
 
             Assert.That(result.Failure, Is.Null, result.Failure?.ToString());
-            Assert.That(result.Retriever!.RetrieveInitData().GameVersion, Is.EqualTo(GameVersion));
+            Assert.That(result.Retriever!.Replay.InitData.GameVersion, Is.EqualTo(GameVersion));
         });
 
         [UnityTest]
@@ -141,7 +141,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             var result = await Load(server.Url);
 
             Assert.That(result.Failure, Is.Null, result.Failure?.ToString());
-            Assert.That(result.Retriever!.RetrieveInitData().GameVersion, Is.EqualTo(GameVersion));
+            Assert.That(result.Retriever!.Replay.InitData.GameVersion, Is.EqualTo(GameVersion));
         });
 
         [UnityTest]

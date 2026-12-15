@@ -1,16 +1,10 @@
 #nullable enable
 
-using System.Collections.Generic;
-
 namespace Elympics.SnapshotAnalysis.Retrievers
 {
     internal abstract class SnapshotAnalysisRetriever
     {
-        protected SnapshotReplayData Replay;
-        public virtual SnapshotSaverInitData RetrieveInitData() => Replay.InitData;
-        public virtual Dictionary<long, ElympicsSnapshotWithMetadata> RetrieveSnapshots() => Replay.Snapshots;
-        public virtual long? RetrieveGameStartTick() => Replay.GameStartTick;
-        public SnapshotReplayData RetrieveReplay() => Replay;
+        public SnapshotReplayData Replay { get; protected set; }
 
         /// <summary>Feeds every snapshot's metadata to <paramref name="behaviourManager"/>, then restores the first snapshot.</summary>
         public void AddStateMetaData(ElympicsBehavioursManager behaviourManager)

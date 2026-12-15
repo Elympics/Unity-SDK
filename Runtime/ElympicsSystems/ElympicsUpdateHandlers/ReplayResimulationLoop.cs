@@ -190,6 +190,9 @@ namespace Elympics.ElympicsSystems
                 return;
             _behavioursManager.ApplySnapshot(recorded, ignoreTolerance: true);
             Physics.SyncTransforms();
+#if UNITY_SERVER || UNITY_EDITOR
+            Physics2D.SyncTransforms();
+#endif
         }
 
         private void ResetCursors(long fromTick)

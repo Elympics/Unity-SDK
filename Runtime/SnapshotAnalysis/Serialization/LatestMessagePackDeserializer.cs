@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using Elympics.Core.Logger;
 using MessagePack;
 
@@ -141,9 +142,8 @@ namespace Elympics.SnapshotAnalysis.Serialization
 
             private static byte[] ReadToEnd(Stream stream)
             {
-                using var copy = new MemoryStream();
-                stream.CopyTo(copy);
-                return copy.ToArray();
+                using var reader = new BinaryReader(stream, Encoding.UTF8, true);
+                return reader.ReadBytes((int)(stream.Length - stream.Position));
             }
 
             private void RestoreStates(ElympicsSnapshotWithMetadata snapshot, List<int> unchangedIds)

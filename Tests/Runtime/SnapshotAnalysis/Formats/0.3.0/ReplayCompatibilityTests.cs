@@ -14,10 +14,24 @@ namespace Elympics.Tests.SnapshotAnalysis.Formats
         [SetUp]
         public void SetUp()
         {
-            var package = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(SnapshotDeserializer).Assembly);
-            var path = Path.Combine(package.resolvedPath, "Tests", "Runtime", "SnapshotAnalysis", "Formats", "0.3.0", ReplayFixture_0_3_0.ResourceName);
-            using var stream = new MemoryStream(File.ReadAllBytes(path));
+            using var stream = new MemoryStream(File.ReadAllBytes(GetFixturePath()));
             _replay = SnapshotDeserializer.DeserializeSnapshots(stream);
+        }
+
+        private static string GetFixturePath()
+        {
+            var package = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(SnapshotDeserializer).Assembly);
+            return Path.Combine(package.resolvedPath, "Tests", "Runtime", "SnapshotAnalysis", "Formats", "0.3.0", ReplayFixture_0_3_0.ResourceName);
+        }
+
+        [Test]
+        public void ReplayIsReadFromAFileStream()
+        {
+            using var file = File.OpenRead(GetFixturePath());
+            var replay = SnapshotDeserializer.DeserializeSnapshots(file);
+            Assert.IsFalse(replay.IsTruncated);
+            Assert.AreEqual(_replay.Snapshots.Count, replay.Snapshots.Count);
+            Assert.AreEqual(_replay.End.EndTick, replay.End.EndTick);
         }
 
         [Test]

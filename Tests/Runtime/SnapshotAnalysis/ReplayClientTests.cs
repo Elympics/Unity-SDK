@@ -8,6 +8,7 @@ using Elympics.Communication.Models.Public;
 using Elympics.Replication;
 using Elympics.SnapshotAnalysis;
 using Elympics.SnapshotAnalysis.Serialization;
+using Elympics.Tests.SnapshotAnalysis.Formats;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -443,7 +444,7 @@ namespace Elympics.Tests.SnapshotAnalysis
         public IEnumerator FileInFormat020Plays()
         {
             var package = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(SnapshotDeserializer).Assembly);
-            var path = Path.Combine(package.resolvedPath, "Tests", "Runtime", "SnapshotAnalysis", Replay020Fixture.ResourceName);
+            var path = Path.Combine(package.resolvedPath, "Tests", "Runtime", "SnapshotAnalysis", "Formats", "0.2.0", ReplayFixture_0_2_0.ResourceName);
             using var stream = new MemoryStream(File.ReadAllBytes(path));
             var replay = SnapshotDeserializer.DeserializeSnapshots(stream);
             _counterObject.GetComponent<ElympicsBehaviour>().NetworkId = 7;
@@ -454,8 +455,8 @@ namespace Elympics.Tests.SnapshotAnalysis
 
             yield return PlayUntil(() => _counter.EndedCount > 0, 20f);
 
-            Assert.That(_counter.StartedTicks, Is.EqualTo(new[] { Replay020Fixture.GameStartTick }));
-            Assert.That(_client.Tick, Is.EqualTo(Replay020Fixture.LastTick));
+            Assert.That(_counter.StartedTicks, Is.EqualTo(new[] { ReplayFixture_0_2_0.GameStartTick }));
+            Assert.That(_client.Tick, Is.EqualTo(ReplayFixture_0_2_0.LastTick));
             Assert.That(_matchClient.DiscardedSendCount, Is.EqualTo(0));
         }
 #endif
@@ -463,9 +464,9 @@ namespace Elympics.Tests.SnapshotAnalysis
         [Test]
         public void PlayerIsChosenByUserIdThenIndexThenLowestHumanPlayer()
         {
-            var players = Replay020Fixture.CreatePlayers();
+            var players = ReplayFixture_0_2_0.CreatePlayers();
 
-            Assert.That(ReplayPlayerSelector.Select(players, Replay020Fixture.SecondUserId, 0).Player, Is.EqualTo(ElympicsPlayer.FromIndex(1)));
+            Assert.That(ReplayPlayerSelector.Select(players, ReplayFixture_0_2_0.SecondUserId, 0).Player, Is.EqualTo(ElympicsPlayer.FromIndex(1)));
             Assert.That(ReplayPlayerSelector.Select(players, null, 1).Player, Is.EqualTo(ElympicsPlayer.FromIndex(1)));
             Assert.That(ReplayPlayerSelector.Select(players, null, null).Player, Is.EqualTo(ElympicsPlayer.FromIndex(0)));
             LogAssert.Expect(LogType.Warning, new Regex("user ID"));
@@ -587,7 +588,7 @@ namespace Elympics.Tests.SnapshotAnalysis
 
         private SnapshotReplayData CreateReplay(long firstSentTick = -1)
         {
-            var players = Replay020Fixture.CreatePlayers();
+            var players = ReplayFixture_0_2_0.CreatePlayers();
             foreach (var player in players)
             {
                 player.Nickname = player.Player == ElympicsPlayer.FromIndex(0) ? "first" : "second";

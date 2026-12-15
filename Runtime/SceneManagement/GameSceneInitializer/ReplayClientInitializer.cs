@@ -29,7 +29,7 @@ namespace Elympics
 
         protected override void InitializeClient(ElympicsClient client, ElympicsGameConfig gameConfig)
         {
-            var replay = _retriever.RetrieveReplay();
+            var replay = _retriever.Replay;
             var chosen = ReplayPlayerSelector.Select(replay.InitData.PlayerData, _userId, _player);
             var matchClient = new ReplayMatchClient(replay, chosen.Player);
             var connectClient = new ReplayMatchConnectClient(matchClient, CreateMatchInitialData(replay.InitData), chosen.UserId);
@@ -38,7 +38,7 @@ namespace Elympics
 
             _manipulator = _getManipulator?.Invoke() ?? new NullReplayManipulator();
             client.SetReplayManipulator(_manipulator);
-            _manipulator.LoadReplay(client.ReplayControl!, new ReplayData { InitData = replay.InitData, Snapshots = replay.Snapshots, Source = replay });
+            _manipulator.LoadReplay(client.ReplayControl!, replay);
         }
 
         public override void Dispose()

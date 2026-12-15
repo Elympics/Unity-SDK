@@ -170,7 +170,7 @@ namespace Elympics
                 _serverWorldState.ResetToEmpty();
                 _latestReconciliationBaseSnapshotTick = -1;
                 ReplayControl = new ReplayTickSource(_replay, elympicsGameConfig);
-                ReplayControl.Connect(JumpToReplayTick, tick => _replayManipulator?.SetCurrentTick(tick));
+                ReplayControl.Connect(JumpToReplayTick);
                 _tickSource = ReplayControl;
             }
             else
@@ -357,6 +357,8 @@ namespace Elympics
                 return;
             }
             ResetForReconnect();
+            if (GameStartTick is { } startTick && tick < startTick)
+                ResetGameStartReached();
             _previousTick = tick;
             _replay.SeekTo(tick);
             _ = MergeAndReconcile(_lastReceivedSnapshot);
@@ -521,13 +523,12 @@ namespace Elympics
                         ProcessSnapshot(Tick);
 
                     _previousTick = Tick;
-                    ReplayControl?.NotifyTickPredicted(Tick);
+                    _replayManipulator?.SetCurrentTick(Tick);
                 }
                 else
                     DispatchTickCallbacks();
 
-            if (_replay != null)
-                LogReplayedIdsMissingFromScene(receivedSnapshot);
+            LogReplayedIdsMissingFromScene(receivedSnapshot);
 
             ElympicsUpdateDuration = 1 / _tickSource.Results.ElympicsUpdateTickRate;
 

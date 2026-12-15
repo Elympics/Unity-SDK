@@ -31,6 +31,7 @@ namespace Elympics.SnapshotAnalysis
         private readonly HashSet<int> _loggedMissingIds = new();
 
         private long _startTick;
+        private long _beganAtTick;
         private int _cursor = -1;
         private long _rpcTick;
         private bool _hasEnded;
@@ -88,6 +89,8 @@ namespace Elympics.SnapshotAnalysis
         {
             if (!HasStarted)
                 return;
+
+            previousTick = Math.Max(previousTick, _beganAtTick);
 
             if (_cursor + 1 < _snapshotTicks.Length && _snapshotTicks[_cursor + 1] <= previousTick)
                 DeliverRecordedSnapshot(_snapshotTicks[++_cursor]);
@@ -152,6 +155,7 @@ namespace Elympics.SnapshotAnalysis
         {
             HasStarted = true;
             _hasEnded = false;
+            _beganAtTick = tick;
             _cursor = Array.BinarySearch(_snapshotTicks, tick);
             _rpcTick = tick - 1;
             SnapshotReceived?.Invoke(FilterVisible(_data.Snapshots[tick]));
@@ -161,11 +165,15 @@ namespace Elympics.SnapshotAnalysis
         {
             if (recorded.Data == null || recorded.Metadata == null)
                 return recorded;
-            var data = new Dictionary<int, byte[]>(recorded.Data);
+            Dictionary<int, byte[]>? data = null;
             foreach (var metadata in recorded.Metadata)
-                if (metadata.VisibleFor != ElympicsPlayer.All && metadata.VisibleFor != Player)
-                    _ = data.Remove(metadata.NetworkId);
-            return data.Count == recorded.Data.Count
+            {
+                if (metadata.VisibleFor == ElympicsPlayer.All || metadata.VisibleFor == Player)
+                    continue;
+                data ??= new Dictionary<int, byte[]>(recorded.Data);
+                _ = data.Remove(metadata.NetworkId);
+            }
+            return data == null
                 ? recorded
                 : new ElympicsSnapshot(recorded.Tick, recorded.TickStartUtc, recorded.Factory, data, null);
         }
@@ -184,7 +192,7 @@ namespace Elympics.SnapshotAnalysis
             var recorded = _data.Snapshots[tick];
             if (_sentIdsByTick == null)
             {
-                SnapshotReceived?.Invoke(recorded);
+                SnapshotReceived?.Invoke(FilterVisible(recorded));
                 return;
             }
 

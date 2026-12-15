@@ -69,7 +69,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             yield return null;
 
             Assert.That(_counter.Ticks.Value, Is.EqualTo(_client.Tick + 1));
-            Assert.That(_counter.Sum.Value, Is.EqualTo(ExpectedSum(_client.Tick)));
+            Assert.That(_counter.Sum.Value, Is.EqualTo(CalculateExpectedSum(_client.Tick)));
             Assert.That(_counter.LiveInputRequests, Is.EqualTo(0), "live input must be ignored");
             Assert.That(_matchClient.DiscardedSendCount, Is.EqualTo(0));
             Assert.That(_client.IsReplay, Is.True);
@@ -182,7 +182,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             yield return new WaitForSecondsRealtime(SettleSeconds);
 
             Assert.That(_client.Tick, Is.EqualTo(3));
-            Assert.That(_counter.Sum.Value, Is.EqualTo(ExpectedSum(3)));
+            Assert.That(_counter.Sum.Value, Is.EqualTo(CalculateExpectedSum(3)));
         }
 
         [Test]
@@ -254,7 +254,7 @@ namespace Elympics.Tests.SnapshotAnalysis
 
             Assert.That(_client.Tick, Is.EqualTo(10));
             Assert.That(_counter.Ticks.Value, Is.EqualTo(11));
-            Assert.That(_counter.Sum.Value, Is.EqualTo(ExpectedSum(10)));
+            Assert.That(_counter.Sum.Value, Is.EqualTo(CalculateExpectedSum(10)));
             Assert.That(warnings, Is.Empty);
         }
 
@@ -293,7 +293,7 @@ namespace Elympics.Tests.SnapshotAnalysis
 
             Assert.That(lowest, Is.LessThan(20));
             Assert.That(_counter.Ticks.Value, Is.EqualTo(_client.Tick + 1));
-            Assert.That(_counter.Sum.Value, Is.EqualTo(ExpectedSum(_client.Tick)));
+            Assert.That(_counter.Sum.Value, Is.EqualTo(CalculateExpectedSum(_client.Tick)));
         }
 
         [UnityTest]
@@ -305,12 +305,125 @@ namespace Elympics.Tests.SnapshotAnalysis
                 snapshot.Data[99] = new byte[] { 1 };
                 snapshot.Metadata.Add(new ElympicsBehaviourMetadata { Name = "Ghost", NetworkId = 99, PredictableFor = ElympicsPlayer.All, VisibleFor = ElympicsPlayer.All, NetUpdateInterval = 1, PrefabName = "" });
             }
-            LogAssert.Expect(LogType.Warning, new Regex(@"(?s)Ghost.*99|99.*Ghost"));
-            StartClient(replay);
+            var missingIdWarnings = 0;
+            var missingIdWarning = new Regex(@"(?s)Ghost.*99|99.*Ghost");
+            void CountWarning(string message, string stackTrace, LogType type)
+            {
+                if (type == LogType.Warning && missingIdWarning.IsMatch(message))
+                    missingIdWarnings++;
+            }
+            Application.logMessageReceived += CountWarning;
+            try
+            {
+                StartClient(replay);
+                yield return PlayUntil(() => _client.Tick >= LastTick);
+            }
+            finally
+            {
+                Application.logMessageReceived -= CountWarning;
+            }
+
+            Assert.That(_client.Tick, Is.GreaterThanOrEqualTo(LastTick));
+            Assert.That(missingIdWarnings, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator RpcRecordedOnTheFirstTickIsInvokedOnTheNextTick()
+        {
+            const long firstTick = 3;
+            StartClientWithPing(firstTick, firstTick);
 
             yield return PlayUntil(() => _client.Tick >= LastTick);
 
-            Assert.That(_client.Tick, Is.GreaterThanOrEqualTo(LastTick));
+            Assert.That(_counter.Pings, Is.EqualTo(new[] { (firstTick + 1, 77, firstTick + 1) }));
+        }
+
+        [Test]
+        public void RpcRecordedOnTheStartTickIsDeliveredByTheFirstAdvance()
+        {
+            const long firstTick = 3;
+            var client = new ReplayMatchClient(CreateReplayWithPing(firstTick, firstTick), ElympicsPlayer.FromIndex(0));
+            var delivered = 0;
+            client.RpcMessageListReceived += _ => delivered++;
+
+            client.DeliverInitial();
+            client.Advance(0);
+
+            Assert.That(delivered, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ReplayStartingOnItsLastTickEndsOnce()
+        {
+            var client = new ReplayMatchClient(CreateReplay(), ElympicsPlayer.FromIndex(0));
+            var ended = 0;
+            client.MatchEnded += _ => ended++;
+            client.RequestStartTick(LastTick);
+
+            client.DeliverInitial();
+            client.Advance(0);
+            client.Advance(LastTick);
+            client.Advance(LastTick + 1);
+
+            Assert.That(ended, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator SeekingBeforeTheGameStartRunsTheStartAgainOnTheNextPass()
+        {
+            StartClient(CreateReplay());
+            yield return PlayUntil(() => _client.Tick >= 10);
+            Assert.That(_counter.StartedTicks, Is.EqualTo(new[] { GameStartTick }));
+
+            _client.ReplayControl.JumpToTick(2);
+            Assert.That(_client.GameStartTick, Is.EqualTo(GameStartTick));
+            yield return PlayUntil(() => _client.Tick >= 10);
+
+            Assert.That(_counter.StartedTicks, Is.EqualTo(new[] { GameStartTick, GameStartTick }));
+            Assert.That(_client.GameStartTick, Is.EqualTo(GameStartTick));
+            Assert.That(_client.IsGameStarted, Is.True);
+
+            _client.ReplayControl.JumpToTick(8);
+            yield return PlayUntil(() => _client.Tick >= 12);
+
+            Assert.That(_counter.StartedTicks, Has.Count.EqualTo(2));
+        }
+
+        [Test]
+        public void HiddenStateStaysHiddenOnLaterTicksWithoutSentSnapshotRecords()
+        {
+            const int hiddenId = NetworkId + 1;
+            var replay = CreateReplay();
+            foreach (var snapshot in replay.Snapshots.Values)
+            {
+                snapshot.Data[hiddenId] = new byte[] { 1 };
+                snapshot.Metadata.Add(new ElympicsBehaviourMetadata { NetworkId = hiddenId, VisibleFor = ElympicsPlayer.FromIndex(1) });
+            }
+            var client = new ReplayMatchClient(replay, ElympicsPlayer.FromIndex(0));
+            var received = new List<ElympicsSnapshot>();
+            client.SnapshotReceived += received.Add;
+
+            client.DeliverInitial();
+            client.Advance(1);
+            client.Advance(2);
+
+            Assert.That(received.Select(x => x.Tick), Is.EqualTo(new long[] { 0, 1, 2 }));
+            Assert.That(received.Select(x => x.Data.Keys.ToArray()), Is.All.EqualTo(new[] { NetworkId }));
+        }
+
+        [Test]
+        public void SnapshotsWithNothingHiddenAreDeliveredAsRecorded()
+        {
+            var replay = CreateReplay();
+            var client = new ReplayMatchClient(replay, ElympicsPlayer.FromIndex(0));
+            var received = new List<ElympicsSnapshot>();
+            client.SnapshotReceived += received.Add;
+
+            client.DeliverInitial();
+            client.Advance(1);
+
+            Assert.That(received[0], Is.SameAs(replay.Snapshots[0]));
+            Assert.That(received[1], Is.SameAs(replay.Snapshots[1]));
         }
 
 #if UNITY_EDITOR
@@ -353,22 +466,29 @@ namespace Elympics.Tests.SnapshotAnalysis
             Assert.That(ReplayPlayerSelector.Select(players, null, null).Player, Is.EqualTo(ElympicsPlayer.FromIndex(0)));
         }
 
-        private void StartClientWithPing()
+        private void StartClientWithPing(long pingTick = PingTick, long firstSentTick = -1)
         {
-            var rpc = new ElympicsRpcMessage
+            var replay = CreateReplayWithPing(pingTick, firstSentTick, out var rpc);
+            StartClient(replay);
+            rpc.MethodId = _counterObject.GetComponent<ElympicsBehaviour>().RpcMethods.GetIdOf(new RpcMethod(typeof(ReplayCounter).GetMethod(nameof(ReplayCounter.Ping)), _counter));
+        }
+
+        private SnapshotReplayData CreateReplayWithPing(long pingTick, long firstSentTick) => CreateReplayWithPing(pingTick, firstSentTick, out _);
+
+        private SnapshotReplayData CreateReplayWithPing(long pingTick, long firstSentTick, out ElympicsRpcMessage rpc)
+        {
+            rpc = new ElympicsRpcMessage
             {
                 NetworkId = NetworkId,
                 Arguments = new object[] { 77 },
-                SentOnTick = PingTick,
-                ExecuteNotBeforeTick = PingTick,
+                SentOnTick = pingTick,
+                ExecuteNotBeforeTick = pingTick,
             };
-            var replay = CreateReplay().WithSentRpcs(new[]
+            return CreateReplay(firstSentTick).WithSentRpcs(new[]
             {
-                new SentRpcRecord { Tick = PingTick, Channel = ReplayChannel.Reliable, Messages = new[] { rpc } },
-                new SentRpcRecord { Tick = PingTick, Channel = ReplayChannel.Unreliable, Messages = new[] { rpc } },
+                new SentRpcRecord { Tick = pingTick, Channel = ReplayChannel.Reliable, Messages = new[] { rpc } },
+                new SentRpcRecord { Tick = pingTick, Channel = ReplayChannel.Unreliable, Messages = new[] { rpc } },
             });
-            StartClient(replay);
-            rpc.MethodId = _counterObject.GetComponent<ElympicsBehaviour>().RpcMethods.GetIdOf(new RpcMethod(typeof(ReplayCounter).GetMethod(nameof(ReplayCounter.Ping)), _counter));
         }
 
         private IEnumerator PlayUntil(Func<bool> condition, float timeoutSeconds = 10f)
@@ -403,13 +523,13 @@ namespace Elympics.Tests.SnapshotAnalysis
             CustomMatchmakingData = new Dictionary<string, string> { { TournamentConst.SeedKey, "12345" }, { SecondMatchmakingKey, "duel" } },
         };
 
-        private static int InputValue(long tick) => (int)(tick % 7) + 1;
+        private static int CalculateInputValue(long tick) => (int)(tick % 7) + 1;
 
-        private static int ExpectedSum(long tick)
+        private static int CalculateExpectedSum(long tick)
         {
             var sum = 0;
             for (var t = GameStartTick; t <= tick; t++)
-                sum += InputValue(t);
+                sum += CalculateInputValue(t);
             return sum;
         }
 
@@ -437,7 +557,7 @@ namespace Elympics.Tests.SnapshotAnalysis
                 for (var tick = 0L; tick <= LastTick; tick++)
                 {
                     recordedCounter.Ticks.Value = (int)tick + 1;
-                    recordedCounter.Sum.Value = ExpectedSum(tick);
+                    recordedCounter.Sum.Value = CalculateExpectedSum(tick);
                     manager.CommitVars();
                     var snapshot = manager.GetLocalSnapshot();
                     _states[tick] = snapshot.Data[NetworkId];
@@ -481,7 +601,7 @@ namespace Elympics.Tests.SnapshotAnalysis
                     {
                         Tick = tick,
                         Player = ElympicsPlayer.FromIndex(0),
-                        Data = new List<KeyValuePair<int, byte[]>> { new(NetworkId, BitConverter.GetBytes(InputValue(tick))) },
+                        Data = new List<KeyValuePair<int, byte[]>> { new(NetworkId, BitConverter.GetBytes(CalculateInputValue(tick))) },
                     },
                 };
             }

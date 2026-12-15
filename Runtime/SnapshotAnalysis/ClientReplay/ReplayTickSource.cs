@@ -16,7 +16,6 @@ namespace Elympics.SnapshotAnalysis
         private readonly double _ticksPerSecond;
         private double _speed = 1;
         private Action<long>? _seek;
-        private Action<long>? _tickPredicted;
 
         public ReplayTickSource(ReplayMatchClient replay, ElympicsGameConfig config)
         {
@@ -25,11 +24,7 @@ namespace Elympics.SnapshotAnalysis
             Results = new ClientTickCalculatorNetworkDetails(config);
         }
 
-        internal void Connect(Action<long> seek, Action<long> tickPredicted)
-        {
-            _seek = seek;
-            _tickPredicted = tickPredicted;
-        }
+        internal void Connect(Action<long> seek) => _seek = seek;
 
         public bool IsPlaying { get; private set; } = true;
 
@@ -57,7 +52,5 @@ namespace Elympics.SnapshotAnalysis
             Results.ElympicsUpdateTickRate = _ticksPerSecond * _speed;
             Results.CanPredict = IsPlaying && nextTick <= _replay.LastTick;
         }
-
-        internal void NotifyTickPredicted(long tick) => _tickPredicted?.Invoke(tick);
     }
 }

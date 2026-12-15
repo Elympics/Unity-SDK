@@ -444,6 +444,8 @@ namespace Elympics
         /// <summary>Latched once the start tick has run, unlike <see cref="IsGameStarted"/>, which compares against the already advanced <see cref="Tick"/>.</summary>
         internal bool GameStartReached { get; private set; }
 
+        internal void ResetGameStartReached() => GameStartReached = false;
+
         /// <summary>Calls <see cref="IGameStartHandler.OnGameStarted"/> once per instance, on the first tick from <see cref="GameStartTick"/> on.</summary>
         internal void NotifyGameStartedIfReached()
         {

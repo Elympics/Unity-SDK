@@ -60,7 +60,9 @@ namespace Elympics
                 CustomRoomData = match.CustomRoomData == null
                     ? new Dictionary<Guid, IReadOnlyDictionary<string, string>>()
                     : match.CustomRoomData.ToDictionary(x => x.Key, x => (IReadOnlyDictionary<string, string>)new ReadOnlyDictionary<string, string>(x.Value)),
-                CustomMatchmakingData = match.CustomMatchmakingData?.ToDictionary(x => x.Key, x => x.Value),
+                CustomMatchmakingData = match.CustomMatchmakingData == null
+                    ? new Dictionary<string, string>()
+                    : match.CustomMatchmakingData.ToDictionary(x => x.Key, x => x.Value),
                 ExternalGameData = initData.ExternalGameData,
                 PlayerInitialDatas = initData.PlayerData.Select(x => new PlayerInitialData
                 {

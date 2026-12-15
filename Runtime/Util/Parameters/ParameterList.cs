@@ -52,7 +52,7 @@ namespace Elympics
         /// <summary>The replay of <see cref="LaunchMode"/> snapshotReplay: a path or an http(s) URL. Defaults to the game config's snapshot file path.</summary>
         public readonly Parameter<string> ReplayPath = new("ELYMPICS_REPLAY_PATH", "elympicsReplayPath", "elympics-replay-path");
 
-        /// <summary>The user ID of the player to replay as in <see cref="LaunchMode"/> snapshotReplay. Defaults to <see cref="ReplayPlayer"/>, then the first human player.</summary>
+        /// <summary>The user ID of the player to replay as in <see cref="LaunchMode"/> snapshotReplay. If unset or not in the replay, <see cref="ReplayPlayer"/> picks the player, else the lowest-numbered human player.</summary>
         public readonly ValueParameter<Guid> ReplayUserId = new("ELYMPICS_REPLAY_USER_ID", "elympicsReplayUserId", "elympics-replay-user-id",
             validate: value => Guid.TryParse(value, out _), parse: Guid.Parse);
 

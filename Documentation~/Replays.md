@@ -27,7 +27,10 @@ server state only, without running game code.
   random generator seeded from the match seed in `OnMatchJoinedWithInitData`, keeps its value from before the seek.
 - **Don't rely on live input.** Input is the recorded one. `OnInputForClient` is not called in a replay.
 - **`OnMatchEnded` fires each time playback reaches the last tick,** once per pass. Seeking back and playing to the end
-  again fires it again.
+  again fires it again. A process started with `ELYMPICS_LAUNCH_MODE=snapshotReplay` quits at the end of the replay only
+  in batchmode.
+- **`OnGameStarted` fires again after a seek to before the game start.** Seeking back to a tick before the game start
+  runs the start again on the next pass; a seek to a tick after it doesn't.
 - **Server RPCs run in the tick after their snapshot.** An RPC the server sent on tick N is invoked on tick N+1, together
   with the state of tick N, as early as a live client could get it. This holds after a seek too.
 - **Use `IElympics.IsReplay`** to hide controls that make no sense while watching, such as a ready button.

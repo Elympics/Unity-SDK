@@ -64,6 +64,56 @@ namespace Elympics.Tests
         }
 
         [Test]
+        public void ReplayUserAndPlayerParametersReachTheLaunchData()
+        {
+            var userId = Guid.NewGuid();
+
+            Assert.That(LaunchDataFromParameters.TryCreate("snapshotReplay", null, _config, out var data, out var error, userId, 1), Is.True, error);
+
+            var replay = (SnapshotReplayLaunchData)data!;
+            Assert.That(replay.UserId, Is.EqualTo(userId));
+            Assert.That(replay.Player, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ReplayLaunchDataDtoPassesValidValuesThrough()
+        {
+            var userId = Guid.NewGuid();
+            var dto = new SnapshotReplayLaunchDataDto { path = "Replays/x", userId = userId.ToString(), player = 2 };
+
+            Assert.That(dto.TryToLaunchData(out var data, out var failure), Is.True);
+
+            Assert.That(failure, Is.Null);
+            var replay = (SnapshotReplayLaunchData)data!;
+            Assert.That(replay.Path, Is.EqualTo("Replays/x"));
+            Assert.That(replay.UserId, Is.EqualTo(userId));
+            Assert.That(replay.Player, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void ReplayLaunchDataDtoDefaultsToNoUserAndNoPlayer()
+        {
+            var dto = new SnapshotReplayLaunchDataDto { path = "Replays/x", player = -1 };
+
+            Assert.That(dto.TryToLaunchData(out var data, out _), Is.True);
+
+            var replay = (SnapshotReplayLaunchData)data!;
+            Assert.That(replay.UserId, Is.Null);
+            Assert.That(replay.Player, Is.Null);
+        }
+
+        [Test]
+        public void ReplayLaunchDataDtoRejectsAnInvalidUserId()
+        {
+            var dto = new SnapshotReplayLaunchDataDto { path = "Replays/x", userId = "not-a-guid" };
+
+            Assert.That(dto.TryToLaunchData(out var data, out var failure), Is.False);
+
+            Assert.That(data, Is.Null);
+            Assert.That(failure!.Code, Is.EqualTo(ElympicsLaunchErrorCode.InvalidPayload));
+        }
+
+        [Test]
         public void HalfRemoteDataFromParametersResolvesToConfig()
         {
             _ = LaunchDataFromParameters.TryCreate("halfRemoteClient", null, _config, out var data, out _);
@@ -100,6 +150,20 @@ namespace Elympics.Tests
             end(sink);
             sink.MatchEnded(Guid.Empty);
 
+            Assert.That(exits, Has.Count.EqualTo(1));
+        }
+
+        [Test]
+        public void SinkWithoutExitOnMatchEndKeepsRunningButStillExitsOnFailure()
+        {
+            LogAssert.ignoreFailingMessages = true;
+            var exits = new List<string>();
+            IElympicsMatchLifecycleSink sink = new ExitAfterMatchSink(exits.Add, null, false);
+
+            sink.MatchEnded(Guid.Empty);
+            Assert.That(exits, Is.Empty);
+
+            sink.SceneInitializationFailed(ElympicsLaunchErrorCode.InternalError, "x");
             Assert.That(exits, Has.Count.EqualTo(1));
         }
 

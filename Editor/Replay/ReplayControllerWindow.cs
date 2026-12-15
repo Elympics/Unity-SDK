@@ -22,7 +22,7 @@ namespace Elympics.Editor.Replay
         private TickDataDisplayer _tickDataDisplayer;
         private EditorReplayController _replayController;
 
-        private bool _serverView;
+        [SerializeField] private bool _serverView;
 
         static ReplayControllerWindow()
         {

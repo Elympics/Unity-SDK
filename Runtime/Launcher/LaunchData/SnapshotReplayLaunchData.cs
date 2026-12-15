@@ -15,7 +15,7 @@ namespace Elympics
         /// </summary>
         public string Path { get; }
 
-        /// <summary>The player to replay as: the one with this user ID, else the one with <see cref="Player"/>, else the first human player.</summary>
+        /// <summary>The player to replay as: the one with this user ID, else the one with <see cref="Player"/>, else the lowest-numbered human player.</summary>
         public Guid? UserId { get; }
 
         public int? Player { get; }

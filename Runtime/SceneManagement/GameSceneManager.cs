@@ -93,7 +93,8 @@ namespace Elympics
         private async UniTask RunFromLaunchModeParameterAsync()
         {
             var launcherTracker = ElympicsMatchLauncher.Current?.TrackParameterMatch();
-            var sink = new ExitAfterMatchSink(_ => ExitUtility.ExitGame(), launcherTracker);
+            var isReplay = LaunchDataFromParameters.Normalize(ApplicationParameters.Parameters.LaunchMode.GetValue()) == LaunchDataFromParameters.SnapshotReplay;
+            var sink = new ExitAfterMatchSink(_ => ExitUtility.ExitGame(), launcherTracker, !isReplay || Application.isBatchMode);
             try
             {
                 var parameters = ApplicationParameters.Parameters;

@@ -116,6 +116,8 @@ namespace Elympics
                     sink.SceneInitializationFailed(failure!.Code, failure.message);
                     return;
                 }
+                if (launcherTracker != null)
+                    ElympicsMatchLauncher.Current?.SetParameterMatchData(data);
                 ElympicsLogger.LogInfo($"Starting a {data.ModeName} match from the launch mode parameter.");
 
                 SnapshotAnalysisRetriever? retriever = null;

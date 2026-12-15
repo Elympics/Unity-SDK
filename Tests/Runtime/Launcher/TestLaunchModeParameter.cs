@@ -226,6 +226,23 @@ namespace Elympics.Tests
         }
 
         [Test]
+        public void ParameterMatchReportsItsLaunchDataUntilItIsIdleAgain()
+        {
+            LogAssert.ignoreFailingMessages = true;
+            var launcher = CreateParameterLauncher();
+            var data = new SnapshotReplayLaunchData("replay.snapshots");
+            IElympicsMatchLifecycleSink sink = new ExitAfterMatchSink(_ => { }, launcher.TrackParameterMatch());
+
+            launcher.SetParameterMatchData(data);
+            Assert.That(launcher.ActiveLaunchData, Is.SameAs(data));
+            sink.JoinFailed("x");
+
+            Assert.That(launcher.ActiveLaunchData, Is.Null);
+            launcher.SetParameterMatchData(data);
+            Assert.That(launcher.ActiveLaunchData, Is.Null);
+        }
+
+        [Test]
         public void OnlyALauncherLimitedToTheParameterMatchTracksIt()
         {
             var launcher = new DefaultElympicsMatchLauncher(new NullSceneLoader(), () => null, ElympicsLaunchPlatform.Unrestricted, _ => { });

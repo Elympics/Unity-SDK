@@ -166,6 +166,7 @@ namespace Elympics
             _logToFile = new ClientTickCalculatorNetworkDetailsToFile();
             if (_replay != null)
             {
+                ReplayPlayback.IsActive = true;
                 _tick = -1;
                 _serverWorldState.ResetToEmpty();
                 _latestReconciliationBaseSnapshotTick = -1;

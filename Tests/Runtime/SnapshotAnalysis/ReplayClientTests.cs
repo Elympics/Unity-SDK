@@ -58,6 +58,17 @@ namespace Elympics.Tests.SnapshotAnalysis
                 Object.DestroyImmediate(_clientObject);
             Object.DestroyImmediate(_counterObject);
             Object.DestroyImmediate(_config);
+            ReplayPlayback.IsActive = false;
+        }
+
+        [Test]
+        public void TeardownClearsTheReplayPlaybackFlag()
+        {
+            ReplayPlayback.IsActive = true;
+
+            ElympicsMatchTeardown.ReleaseStatics();
+
+            Assert.That(ReplayPlayback.IsActive, Is.False);
         }
 
         [UnityTest]
@@ -73,6 +84,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             Assert.That(_counter.LiveInputRequests, Is.EqualTo(0), "live input must be ignored");
             Assert.That(_matchClient.DiscardedSendCount, Is.EqualTo(0));
             Assert.That(_client.IsReplay, Is.True);
+            Assert.That(ReplayPlayback.IsActive, Is.True);
         }
 
         [UnityTest]

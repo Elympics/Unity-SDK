@@ -261,6 +261,9 @@ namespace Elympics
         {
             var session = _session!;
             SetState(MatchLauncherState.Ended);
+            // A replay viewer may stay after the end to seek back.
+            if (session.Launch.Data is SnapshotReplayLaunchData)
+                return;
             var timeout = session.Launch.PostMatchTimeout;
             if (timeout == null || timeout > PostMatchReminderDelay)
                 ArmTimer(PostMatchReminderDelay, () => OnPostMatchReminder(session));

@@ -12,11 +12,17 @@ namespace Elympics.Tests.SnapshotAnalysis.Formats
     /// A snapshot holds its tick and times, its factory state, and the states and metadata of three behaviours; a state or metadata list equal to the previous snapshot's is null.
     /// The input windows are not in the snapshots. The logs, each holding at least one entry:
     /// applied inputs of both players for every tick from the game start, player 1's repeated every 250 ticks (a repeat at tick 1000 refers to the input in the previous package);
-    /// received input packets (an unreliable one with Buffered, late-Buffered, Duplicate and OutsideBuffer inputs, a reliable one, and one received after the last tick; late, outside-buffer and final-drain inputs keep their bytes);
-    /// received RPC packets (one with two queued messages and one with a sender mismatch; one carrying a message with an argument of every supported type, null string included, and one to a missing behaviour;
-    /// and one from player 1's second connection, whose reliable ordinals restart), with invoked, ignored and BehaviourMissing records;
+    /// received input packets (an unreliable one with Buffered, late-Buffered, Duplicate and OutsideBuffer inputs, a reliable one, a reliable one from player 1's second connection, and one received after the last tick; late, outside-buffer and final-drain inputs keep their bytes);
+    /// received RPC packets, three in arrival order: (1) three messages, two queued and one with a sender mismatch; (2) two messages, one with an argument of every supported type (null string included) and one to a missing behaviour;
+    /// (3) one message from player 1's second connection; with invoked, ignored and BehaviourMissing records;
     /// sent RPCs (one reliable, one unreliable, each with an all-argument-types message); dispatched callbacks (two PlayerConnected, a PlayerDisconnected and player 1's second PlayerConnected); sent snapshots of both players for every fiftieth tick;
     /// and the end record (last tick, reason PlayersLeft, two packages).
+    /// Each received packet takes the next ordinal of its player's connection and channel. Input and RPC packets share that counter, and it restarts with a new connection.
+    /// So the RPC packet of the second connection has reliable ordinal 1, because the reliable input packet before it took 0.
+    /// To rebuild the file, run this from a test in this assembly: an EditorSnapshotAnalysisCollector (it adds .snapshots to a file path without that extension) initialized with an ElympicsGameConfig from ScriptableObject.CreateInstance, CreateMatchData and LatestMessagePackSerializer.
+    /// Set GameStartTick. For every tick call RecordTick, then CaptureSnapshot with CreateSnapshot(tick) and the previous tick's snapshot (null at tick 0).
+    /// Then call RecordTrailingPackets, RecordMatchEnd with EndReason, and Dispose.
+    /// The init data holds the default config's game name, id, version and tick duration, and the SDK version (0.31.1), so a rebuild with another SDK version differs there.
     /// </summary>
     internal static class ReplayFixture_0_3_0
     {

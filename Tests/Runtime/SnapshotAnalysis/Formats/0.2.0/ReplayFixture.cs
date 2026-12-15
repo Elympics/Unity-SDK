@@ -8,7 +8,12 @@ namespace Elympics.Tests.SnapshotAnalysis.Formats
     /// the version string "0.2.0", then the LZ4-compressed init data (two players, the second a bot, and a custom matchmaking seed),
     /// then two LZ4-compressed packages: 1000 snapshots, then the remaining 100. Each package carries the game start tick.
     /// There are no logs and no checksums. A snapshot holds its tick and times, its factory state, the states and metadata of three behaviours
-    /// (a state equal to the previous snapshot's is null), and the inputs of both players for its own tick (an input window of one).
+    /// (a state equal to the previous snapshot's is null), and, from the game start tick on, the inputs of both players for its own tick (an input window of one).
+    /// It was written at commit 2b3ad20f (before 9d48de08, which changed the metadata layout but still writes 0.2.0; the commit between them only adds tests) with this file copied in:
+    /// an EditorSnapshotAnalysisCollector initialized with an ElympicsGameConfig from ScriptableObject.CreateInstance, match data made of CreatePlayers
+    /// and only the custom matchmaking value seed = "12345", and LatestMessagePackSerializer. Set GameStartTick,
+    /// then for every tick call CaptureSnapshot with CreateSnapshot(tick) and the previous tick's snapshot (null at tick 0), then Dispose.
+    /// The init data holds the default config's game name, id, version and tick duration, and the SDK version (0.31.1), so a rebuild with another SDK version differs there.
     /// </summary>
     internal static class ReplayFixture_0_2_0
     {

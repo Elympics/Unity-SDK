@@ -23,7 +23,8 @@ state is installed before the next tick, so one divergence does not cascade into
 Nothing leaves the process: no snapshots or RPCs are sent, no score is submitted, and `EndGame` called by game code is
 only noted in the report. Seeking installs the recorded state of the target tick and continues from the next one. Callbacks
 and RPCs of the skipped ticks do not run. In a batchmode server build the replay runs faster than real time and the process
-exits with code 0 when it ends and the report is written, also when the game diverged.
+exits when it ends: with code 0 when the report is written, also when the game diverged, and with code 1 when the report
+could not be written.
 
 Run it headless on a server build:
 

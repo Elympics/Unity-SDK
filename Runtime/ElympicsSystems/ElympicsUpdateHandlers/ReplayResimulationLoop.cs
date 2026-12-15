@@ -312,7 +312,8 @@ namespace Elympics.ElympicsSystems
                 _isReportWritten = true;
                 ElympicsLogger.LogInfo(Report.FormatSummary());
                 ReportPath = ReplayDivergenceReport.ResolvePath(_configuredReportPath, _replayPath, _matchId);
-                _ = Report.TryWrite(ReportPath, Report.FormatReport(_replay, _replayPath, _firstTick, _lastTick));
+                if (!Report.TryWrite(ReportPath, Report.FormatReport(_replay, _replayPath, _firstTick, _lastTick)))
+                    ExitUtility.ExitCode = 1;
             }
             _lifecycleSink?.MatchEnded(_matchId);
         }

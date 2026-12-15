@@ -42,6 +42,7 @@ namespace Elympics.Tests.SnapshotAnalysis
         private CapturingManipulator _manipulator;
         private CapturingSink _sink;
         private string _reportPath;
+        private string _blockingFile;
         private readonly Dictionary<long, byte[]> _states = new();
         private List<ElympicsBehaviourMetadata> _metadata;
         private FactoryState _factory;
@@ -76,6 +77,9 @@ namespace Elympics.Tests.SnapshotAnalysis
             ElympicsWorld.Current = null;
             if (File.Exists(_reportPath))
                 File.Delete(_reportPath);
+            if (_blockingFile != null)
+                File.Delete(_blockingFile);
+            ExitUtility.ExitCode = 0;
         }
 
         [UnityTest]
@@ -91,6 +95,22 @@ namespace Elympics.Tests.SnapshotAnalysis
             Assert.That(_server.IsReplay, Is.True);
             Assert.That(_sink.MatchEndedCount, Is.EqualTo(1));
             Assert.That(File.ReadAllText(_reportPath), Does.Contain("No divergence."));
+            Assert.That(ExitUtility.ExitCode, Is.EqualTo(0));
+        }
+
+        [UnityTest]
+        public IEnumerator AReportThatCannotBeWrittenSetsExitCodeOne()
+        {
+            _blockingFile = _reportPath;
+            File.WriteAllText(_blockingFile, string.Empty);
+            _reportPath = Path.Combine(_blockingFile, "report.txt");
+            StartServer(CreateReplay());
+            LogAssert.Expect(LogType.Error, new Regex("Could not write the replay divergence report"));
+
+            yield return PlayUntilFinished();
+
+            Assert.That(_sink.MatchEndedCount, Is.EqualTo(1));
+            Assert.That(ExitUtility.ExitCode, Is.EqualTo(1));
         }
 
         [UnityTest]

@@ -112,7 +112,10 @@ namespace Elympics.ElympicsSystems
                 return;
             }
             if (!_isStarted)
+            {
+                _pendingSeek = null;
                 Begin();
+            }
             Install(tick);
         }
 

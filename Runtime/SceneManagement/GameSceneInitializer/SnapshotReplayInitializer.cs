@@ -74,7 +74,7 @@ namespace Elympics
             behavioursManager.InitializeInternal(server, gameConfig.MaxPlayers);
 
             _replayManipulator = replayManipulator;
-            replayManipulator.LoadReplay(updateLoop, new ReplayData { Replay = replay });
+            replayManipulator.LoadReplay(updateLoop, replay);
         }
     }
 }

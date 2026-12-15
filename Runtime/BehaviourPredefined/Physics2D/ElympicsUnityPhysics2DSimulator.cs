@@ -1,4 +1,3 @@
-using Elympics.ElympicsSystems;
 using UnityEngine;
 
 namespace Elympics

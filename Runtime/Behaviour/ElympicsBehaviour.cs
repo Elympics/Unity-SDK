@@ -313,6 +313,20 @@ namespace Elympics
             return bytes;
         }
 
+#if UNITY_EDITOR
+        internal void AppendStateValues(System.Text.StringBuilder builder)
+        {
+            foreach (var (componentName, vars) in _backingFieldsByComponents)
+            {
+                if (_backingFieldsByComponents.Count > 1)
+                    _ = builder.Append(' ').Append(componentName).AppendLine(":");
+
+                foreach (var elympicsVar in vars)
+                    _ = builder.Append("    - ").Append(_backingFieldsNames[elympicsVar]).Append(" = ").Append(elympicsVar).AppendLine();
+            }
+        }
+#endif
+
         internal void ApplyState(byte[] data, bool ignoreTolerance = false)
         {
             _memoryStream1.Write(data, 0, data.Length);

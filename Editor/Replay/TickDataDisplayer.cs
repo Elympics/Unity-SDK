@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
+using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace Elympics.Editor.Replay
@@ -18,6 +20,10 @@ namespace Elympics.Editor.Replay
         private readonly Foldout _stateFoldout;
 
         private Label[] _inputsData;
+        private readonly List<(int NetworkId, Label Values)> _stateValues = new();
+        private readonly StringBuilder _stringBuilder = new();
+        private ElympicsBehavioursManager _behavioursManager;
+        private long _installedTick = -1;
 
         internal TickEntryData SelectedTick { get; private set; } = null;
         internal bool[] IsBots { get; private set; }
@@ -65,14 +71,56 @@ namespace Elympics.Editor.Replay
             // synchronized state
             _stateFoldout.text = $"Synchronized state -> {CalculateTotalStateWeight(tickEntryData.Snapshot)} B";
             _stateData.Clear();
+            _stateValues.Clear();
             foreach (var state in tickEntryData.SynchronizedState)
             {
                 var behaviour = new Foldout
                 {
                     text = $"{state.NetworkId} - {state.Name} -> {SizeOfNetworkData(tickEntryData.Snapshot.Data.Where(x => x.Key == state.NetworkId).First())} B"
                 };
+                var values = new Label();
+                values.style.whiteSpace = WhiteSpace.Normal;
+                behaviour.Add(values);
+                _stateValues.Add((state.NetworkId, values));
                 _stateData.Add(behaviour);
             }
+            RefreshStateValues();
+        }
+
+        internal void ShowInstalledTick(long tick)
+        {
+            _installedTick = tick;
+            if (tick < 0)
+                _behavioursManager = null;
+            RefreshStateValues();
+        }
+
+        private void RefreshStateValues()
+        {
+            if (SelectedTick == null)
+                return;
+
+            var isInstalled = SelectedTick.Tick == _installedTick && TryFindBehavioursManager();
+            foreach (var (networkId, values) in _stateValues)
+            {
+                if (!isInstalled)
+                    values.text = "Values are shown when the replay is at this tick.";
+                else if (_behavioursManager.TryGetBehaviour(networkId, out var behaviour))
+                {
+                    _ = _stringBuilder.Clear();
+                    behaviour.AppendStateValues(_stringBuilder);
+                    values.text = _stringBuilder.ToString();
+                }
+                else
+                    values.text = "Not in the scene.";
+            }
+        }
+
+        private bool TryFindBehavioursManager()
+        {
+            if (_behavioursManager == null)
+                _behavioursManager = Object.FindAnyObjectByType<ElympicsBehavioursManager>();
+            return _behavioursManager != null;
         }
 
         internal void Deselect() => SetData(null, -1f);

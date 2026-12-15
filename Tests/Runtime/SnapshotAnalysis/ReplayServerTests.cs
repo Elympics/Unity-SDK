@@ -159,6 +159,23 @@ namespace Elympics.Tests.SnapshotAnalysis
             Assert.That(_counter.Sum.Value, Is.EqualTo(CalculateExpectedSum(LastTick)));
         }
 
+#if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator StateValuesListTheInstalledTicksVariables()
+        {
+            StartServer(CreateReplay());
+            yield return PlayUntil(() => _loop.Tick >= 30);
+            _manipulator.Client.SetIsPlaying(false);
+            yield return null;
+
+            _manipulator.Client.JumpToTick(10);
+            var builder = new System.Text.StringBuilder();
+            _counter.ElympicsBehaviour.AppendStateValues(builder);
+
+            Assert.That(builder.ToString(), Does.Contain($"- {nameof(ServerCounter.Sum)} = {CalculateExpectedSum(10)}"));
+        }
+#endif
+
         [UnityTest]
         public IEnumerator TheRecordedTickIsAnnouncedToTheManipulator()
         {

@@ -124,7 +124,7 @@ namespace Elympics.Tests.SnapshotAnalysis
         }
 
         [UnityTest]
-        public IEnumerator NothingIsSentAndGameCodeEndGameOnlyGetsReported()
+        public IEnumerator GameCodeEndGameOnlyGetsReported()
         {
             _counter.EndGameAtTick = EndGameTick;
             _counter.AnnounceAtTick = EndGameTick;
@@ -157,6 +157,45 @@ namespace Elympics.Tests.SnapshotAnalysis
             Assert.That(_loop.Report.DivergenceCount, Is.EqualTo(0));
             Assert.That(_loop.Report.TicksSimulated, Is.GreaterThan(simulatedBefore));
             Assert.That(_counter.Sum.Value, Is.EqualTo(CalculateExpectedSum(LastTick)));
+        }
+
+        [UnityTest]
+        public IEnumerator SeekBeforeTheLoopStartsInstallsTheTickWhilePaused()
+        {
+            StartServer(CreateReplay());
+            _manipulator.Client.SetIsPlaying(false);
+            yield return WaitUntilInitialized();
+
+            _manipulator.Client.JumpToTick(10);
+
+            Assert.That(_counter.Sum.Value, Is.EqualTo(CalculateExpectedSum(10)));
+            Assert.That(_loop.Tick, Is.EqualTo(11));
+            Assert.That(_loop.Report.TicksSimulated, Is.EqualTo(0));
+            _manipulator.Client.SetIsPlaying(true);
+            yield return PlayUntilFinished();
+
+            Assert.That(_loop.Report.DivergenceCount, Is.EqualTo(0));
+            Assert.That(_counter.Sum.Value, Is.EqualTo(CalculateExpectedSum(LastTick)));
+        }
+
+        [UnityTest]
+        public IEnumerator SeekToTheLastTickFinishesWithoutSimulatingAnotherTick()
+        {
+            StartServer(CreateReplay());
+            yield return PlayUntil(() => _loop.Tick >= 30);
+            _manipulator.Client.SetIsPlaying(false);
+            yield return null;
+            var simulatedBefore = _loop.Report.TicksSimulated;
+
+            _manipulator.Client.JumpToTick(LastTick);
+            _manipulator.Client.SetIsPlaying(true);
+            yield return null;
+            yield return null;
+
+            Assert.That(_loop.Finished, Is.True);
+            Assert.That(_loop.Report.TicksSimulated, Is.EqualTo(simulatedBefore));
+            Assert.That(_counter.Sum.Value, Is.EqualTo(CalculateExpectedSum(LastTick)));
+            Assert.That(_sink.MatchEndedCount, Is.EqualTo(1));
         }
 
 #if UNITY_EDITOR

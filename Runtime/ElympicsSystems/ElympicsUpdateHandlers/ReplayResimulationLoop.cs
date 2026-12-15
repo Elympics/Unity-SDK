@@ -103,11 +103,13 @@ namespace Elympics.ElympicsSystems
             if (!_isStarted && tick <= _firstTick)
                 return;
             tick = Math.Max(_firstTick, Math.Min(tick, _lastTick));
-            if (!_isStarted || !_server.Initialized)
+            if (!_server.Initialized)
             {
                 _pendingSeek = tick;
                 return;
             }
+            if (!_isStarted)
+                Begin();
             Install(tick);
         }
 
@@ -173,6 +175,8 @@ namespace Elympics.ElympicsSystems
             if (GameStartTick is { } startTick && Tick <= startTick)
                 _server.ResetGameStartReached();
             _manipulator?.SetCurrentTick(tick);
+            if (Tick > _lastTick)
+                Complete();
         }
 
         private void ApplyRecorded(long tick)

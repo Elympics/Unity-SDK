@@ -19,7 +19,7 @@ jq -r 'def make_fingerprint: .FilePath + ":" + (.LineNumber | tostring) + ":" + 
     })' ./format-report.json > ./format-report-unsorted.codequality.json
 jq -r 'def get_severity_index: if .severity == "critical" then 0 elif .severity == "major" then 1 else 2 end;
   sort_by(. | get_severity_index, .location.path, .location.lines.begin)' ./format-report-unsorted.codequality.json > ./format-report.codequality.json
-sed -i 's@/Samples/@/Samples~/@' ./format-report.codequality.json
+sed -i 's@'"$UNITY_DIR"'/Assets/Samples/@Samples~/@' ./format-report.codequality.json
 sed -i 's@'"$PACKAGE_FOLDER"'@@i' ./format-report.codequality.json
 
 # Output summary to console

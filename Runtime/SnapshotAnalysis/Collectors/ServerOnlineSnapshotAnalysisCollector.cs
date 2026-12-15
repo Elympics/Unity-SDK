@@ -18,28 +18,22 @@ namespace Elympics.SnapshotAnalysis
             _elympicsBehavioursManager = elympicsBehavioursManager;
         }
 
-        /// <remarks>Written and sent synchronously: the host connector copies the bytes before the stream is reused.</remarks>
+        /// <remarks>Called only on the main thread, and sent synchronously: the host connector copies the bytes before the stream is reused.</remarks>
         private void SerializeAndSendInitData(SnapshotSaverInitData initData)
         {
-            lock (_stream)
-            {
-                _stream.SetLength(0);
-                SnapshotSerializer.SerializeVersion(_stream, initData.SnapshotSaverVersion);
-                SnapshotSerializer.Serialize(_stream, initData);
-                if (_stream.TryGetBuffer(out var buffer))
-                    _gameEngineAdapter.SaveReplayInitData(buffer);
-            }
+            _stream.SetLength(0);
+            SnapshotSerializer.SerializeVersion(_stream, initData.SnapshotSaverVersion);
+            SnapshotSerializer.Serialize(_stream, initData);
+            if (_stream.TryGetBuffer(out var buffer))
+                _gameEngineAdapter.SaveReplayInitData(buffer);
         }
 
         private void SerializeAndSendPackage(SnapshotSerializationPackage package)
         {
-            lock (_stream)
-            {
-                _stream.SetLength(0);
-                ReplayPackageChecksum.WritePackage(SnapshotSerializer, _stream, package);
-                if (_stream.TryGetBuffer(out var buffer))
-                    _gameEngineAdapter.SaveSnapshotForReplay(buffer);
-            }
+            _stream.SetLength(0);
+            ReplayPackageChecksum.WritePackage(SnapshotSerializer, _stream, package);
+            if (_stream.TryGetBuffer(out var buffer))
+                _gameEngineAdapter.SaveSnapshotForReplay(buffer);
         }
 
         public override void CaptureSnapshot(ElympicsSnapshotWithMetadata? previousSnapshot, ElympicsSnapshotWithMetadata snapshot) => StoreToBuffer(previousSnapshot, snapshot);

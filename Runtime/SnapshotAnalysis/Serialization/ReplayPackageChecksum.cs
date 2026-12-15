@@ -1,7 +1,5 @@
 #nullable enable
 
-using System;
-using System.Buffers.Binary;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
@@ -10,11 +8,9 @@ using UnityEngine;
 
 namespace Elympics.SnapshotAnalysis.Serialization
 {
-    /// <summary>Writes a package followed by 64 bits of the <see cref="Hash128"/> of its compressed bytes, as a MessagePack uint64.</summary>
+    /// <summary>Writes a package followed by 64 bits of the <see cref="Hash128"/> of its compressed bytes, as a MessagePack integer.</summary>
     internal static class ReplayPackageChecksum
     {
-        private const byte Uint64Header = 0xCF;
-
         public static async Task WritePackageAsync(SnapshotSerializer serializer, Stream target, SnapshotSerializationPackage package)
         {
             using var packageBytes = new MemoryStream();
@@ -42,12 +38,6 @@ namespace Elympics.SnapshotAnalysis.Serialization
 
         public static ulong ReadChecksum(ref MessagePackReader reader) => reader.ReadUInt64();
 
-        private static void WriteChecksum(Stream target, ulong checksum)
-        {
-            Span<byte> bytes = stackalloc byte[9];
-            bytes[0] = Uint64Header;
-            BinaryPrimitives.WriteUInt64BigEndian(bytes[1..], checksum);
-            target.Write(bytes);
-        }
+        private static void WriteChecksum(Stream target, ulong checksum) => MessagePackSerializer.Serialize(target, checksum, MessagePackSerializerOptions.Standard);
     }
 }

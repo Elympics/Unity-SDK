@@ -310,7 +310,7 @@ namespace Elympics
             if (predictedStartTick is not { } predicted || predicted == startTick)
                 return;
             _logger.WithMethodName().LogInfo($"The server moved the game start from the predicted tick {predicted} to {startTick}.");
-            ElympicsBehavioursManager.OnGameStartMoved(predicted, startTick);
+            QueueTickCallback(() => ElympicsBehavioursManager.OnGameStartMoved(predicted, startTick));
         }
 
         private void OnStartDelayReceived(ElympicsStartDelayMessage message) => Enqueue(() => _startDelayTicks = message.DelayTicks);
@@ -378,6 +378,14 @@ namespace Elympics
 
         protected override bool ShouldDoElympicsUpdate() => Initialized && _started;
 
+        /// <remarks>
+        /// Callbacks raised before the first snapshot run in the frame after they arrive, at "tick 0":
+        /// a game may connect from one of them, and no tick can run before it connects.
+        /// A started client whose prediction is blocked dispatches in its ticks.
+        /// After a disconnect, they run every frame until the client restarts.
+        /// </remarks>
+        protected override bool ShouldDispatchWhileIdle() => true;
+
         internal override void ElympicsFixedUpdate()
         {
             // Before applying snapshots: a failing spawn mustn't keep the server from reporting a registry mismatch.
@@ -425,6 +433,7 @@ namespace Elympics
 
                     _snapshotTracker.InitializeNewBehaviours();
 
+                    DispatchTickCallbacks();
                     InvokeQueuedRpcMessages();
 
                     using (ElympicsMarkers.Elympics_ApplyingInputMarker.Auto())
@@ -441,6 +450,8 @@ namespace Elympics
 
                     _previousTick = Tick;
                 }
+                else
+                    DispatchTickCallbacks();
 
             ElympicsUpdateDuration = 1 / _clientTickCalculator.Results.ElympicsUpdateTickRate;
 

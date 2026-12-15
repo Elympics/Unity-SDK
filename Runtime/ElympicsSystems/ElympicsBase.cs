@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
@@ -28,6 +29,7 @@ namespace Elympics
         private static readonly object RpcMessagesToInvokeLock = new();
         internal readonly ElympicsRpcMessageList RpcMessagesToInvoke = new();
         private readonly List<ElympicsRpcMessage> _rpcMessagesToInvokeInCurrentTick = new();
+        private readonly ConcurrentQueue<Action> _tickCallbacks = new();
 
         private readonly Stopwatch _elympicsUpdateStopwatch = new();
         private double _timer;
@@ -92,7 +94,11 @@ namespace Elympics
         private void Update()
         {
             if (!ShouldDoElympicsUpdate())
+            {
+                if (ShouldDispatchWhileIdle())
+                    DispatchTickCallbacks();
                 return;
+            }
 
             var currentUtc = DateTime.UtcNow;
             if (Tick != _lastSeenTick)
@@ -324,22 +330,49 @@ namespace Elympics
 
         #region ClientCallbacks
 
-        protected void OnStandaloneClientInit(InitialMatchPlayerDataGuid data) => Enqueue(() => ElympicsBehavioursManager.OnStandaloneClientInit(data));
-        protected void OnSynchronized(TimeSynchronizationData data) => Enqueue(() => ElympicsBehavioursManager.OnSynchronized(data));
-        protected void OnDisconnectedByServer() => Enqueue(ElympicsBehavioursManager.OnDisconnectedByServer);
-        protected void OnDisconnectedByClient() => Enqueue(ElympicsBehavioursManager.OnDisconnectedByClient);
-        protected void OnConnected(TimeSynchronizationData data) => Enqueue(() => ElympicsBehavioursManager.OnConnected(data));
-        protected void OnConnectingFailed() => Enqueue(ElympicsBehavioursManager.OnConnectingFailed);
-        protected void OnAuthenticated(Guid userId) => Enqueue(() => ElympicsBehavioursManager.OnAuthenticated(userId));
-        protected void OnAuthenticatedFailed(string errorMessage) => Enqueue(() => ElympicsBehavioursManager.OnAuthenticatedFailed(errorMessage));
-        protected void OnMatchJoinedWithInitData(MatchInitialData matchInitData) => Enqueue(() => ElympicsBehavioursManager.OnMatchJoinedWithInitData(matchInitData));
-        protected void OnMatchEnded(Guid matchId) => Enqueue(() => ElympicsBehavioursManager.OnMatchEnded(matchId));
-        protected void OnMatchJoinedFailed(string errorMessage) => Enqueue(() => ElympicsBehavioursManager.OnMatchJoinedFailed(errorMessage));
+        protected void OnStandaloneClientInit(InitialMatchPlayerDataGuid data) => QueueTickCallback(() => ElympicsBehavioursManager.OnStandaloneClientInit(data));
+        protected void OnSynchronized(TimeSynchronizationData data) => QueueTickCallback(() => ElympicsBehavioursManager.OnSynchronized(data));
+        protected void OnDisconnectedByServer() => QueueTickCallback(ElympicsBehavioursManager.OnDisconnectedByServer);
+        protected void OnDisconnectedByClient() => QueueTickCallback(ElympicsBehavioursManager.OnDisconnectedByClient);
+        protected void OnConnected(TimeSynchronizationData data) => QueueTickCallback(() => ElympicsBehavioursManager.OnConnected(data));
+        protected void OnConnectingFailed() => QueueTickCallback(ElympicsBehavioursManager.OnConnectingFailed);
+        protected void OnAuthenticated(Guid userId) => QueueTickCallback(() => ElympicsBehavioursManager.OnAuthenticated(userId));
+        protected void OnAuthenticatedFailed(string errorMessage) => QueueTickCallback(() => ElympicsBehavioursManager.OnAuthenticatedFailed(errorMessage));
+        protected void OnMatchJoinedWithInitData(MatchInitialData matchInitData) => QueueTickCallback(() => ElympicsBehavioursManager.OnMatchJoinedWithInitData(matchInitData));
+        protected void OnMatchEnded(Guid matchId) => QueueTickCallback(() => ElympicsBehavioursManager.OnMatchEnded(matchId));
+        protected void OnMatchJoinedFailed(string errorMessage) => QueueTickCallback(() => ElympicsBehavioursManager.OnMatchJoinedFailed(errorMessage));
 
         #endregion
 
         /// <summary>Called from network threads. Runs <paramref name="action"/> on the main thread in the next Update, before any script's Update.</summary>
+        /// <remarks>For SDK state only. Game callbacks go through <see cref="QueueTickCallback"/>.</remarks>
         protected void Enqueue(Action action) => MainThread.Post(action, MatchToken, this);
+
+        /// <summary>Called from any thread. Runs <paramref name="callback"/> at the dispatch point of the next tick, before its RPCs (a client tick with blocked prediction dispatches too, but runs no RPCs), or in the next frame without ticks (see <see cref="ShouldDispatchWhileIdle"/>).</summary>
+        protected void QueueTickCallback(Action callback) => _tickCallbacks.Enqueue(callback);
+
+        /// <summary>The dispatch point: runs the game callbacks queued so far. Called once per tick, never while reconciling.</summary>
+        /// <remarks>Callbacks queued meanwhile wait for the next dispatch. A throwing callback doesn't stop the next one; a cancelled match drops them.</remarks>
+        internal void DispatchTickCallbacks()
+        {
+            var token = MatchToken;
+            for (var count = _tickCallbacks.Count; count > 0 && _tickCallbacks.TryDequeue(out var callback); count--)
+            {
+                if (token.IsCancellationRequested)
+                    continue;
+                try
+                {
+                    callback();
+                }
+                catch (Exception e)
+                {
+                    ElympicsLogger.LogException(e);
+                }
+            }
+        }
+
+        /// <summary>Whether a frame without ticks runs the queued callbacks.</summary>
+        protected virtual bool ShouldDispatchWhileIdle() => false;
 
         /// <summary>Resets the time accumulator so the next ElympicsFixedUpdate fires fresh after reconnect.</summary>
         internal void ResetTimer()

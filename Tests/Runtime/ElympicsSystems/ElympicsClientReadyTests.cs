@@ -165,6 +165,22 @@ namespace Elympics.Tests
         }
 
         [UnityTest]
+        public IEnumerator CallbackRunsInATickOfAStartedClientWhosePredictionIsBlocked()
+        {
+            typeof(ElympicsClient).GetField("_started", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(_client, true);
+            yield return ReceiveStartDelay(3);
+            _client.MarkReady();
+            _client.SendReadyIfPending(Tick);
+            _matchClient.RaiseGameStart(new ElympicsGameStartMessage { StartTick = Tick + 5 });
+
+            var deadline = Time.realtimeSinceStartup + 2f;
+            while (_handler.Moves.Count == 0 && Time.realtimeSinceStartup < deadline)
+                yield return null;
+
+            Assert.That(_handler.Moves, Is.EqualTo(new[] { (Tick + 3, Tick + 5) }));
+        }
+
+        [UnityTest]
         public IEnumerator StartEqualToThePredictionDoesNotCallOnGameStartMoved()
         {
             yield return ReceiveStartDelay(3);
@@ -287,6 +303,14 @@ namespace Elympics.Tests
             LogAssert.Expect(LogType.Error, new Regex("server's prefab registry .* differs from this client's.*Fix:"));
         }
 
+        [UnityTest]
+        public IEnumerator CallbackRaisedBeforeTheFirstSnapshotRunsWithoutATick()
+        {
+            yield return null;
+
+            Assert.That(_handler.StandaloneClientInits, Is.EqualTo(1));
+        }
+
         [Test]
         public void GameStartUtcIsServerOnly() => _ = Assert.Throws<SupportedOnlyByServerException>(() => _ = _client.GameStartUtc);
 
@@ -313,15 +337,19 @@ namespace Elympics.Tests
             yield return null;
         }
 
+        /// <remarks>Game callbacks such as <see cref="IGameStartHandler.OnGameStartMoved"/> run at the tick's dispatch point, called here directly.</remarks>
         private IEnumerator ReceiveGameStart(long startTick)
         {
             _matchClient.RaiseGameStart(new ElympicsGameStartMessage { StartTick = startTick });
             yield return null;
+            _client.DispatchTickCallbacks();
         }
 
-        private class RecordingGameStartHandler : MonoBehaviour, IGameStartHandler
+        private class RecordingGameStartHandler : MonoBehaviour, IGameStartHandler, IClientHandlerGuid
         {
             public List<(long Predicted, long Actual)> Moves { get; } = new();
+            public int StandaloneClientInits { get; private set; }
+            void IClientHandlerGuid.OnStandaloneClientInit(InitialMatchPlayerDataGuid data) => StandaloneClientInits++;
             public void OnGameStarted(long startTick) { }
             public void OnGameStartMoved(long predictedStartTick, long actualStartTick) => Moves.Add((predictedStartTick, actualStartTick));
         }

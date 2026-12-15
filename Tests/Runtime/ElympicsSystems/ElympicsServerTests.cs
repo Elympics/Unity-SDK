@@ -661,6 +661,74 @@ namespace Elympics.Tests
             Assert.That(_server.ShouldHoldPlayerRpc(CreateRpc(sender: -1, sentOnTick: _server.Tick + 3)), Is.False);
         }
 
+        [UnityTest]
+        public IEnumerator PlayerConnectedWaitsForTheTickDispatchPointAndRunsBeforeTheGameStart()
+        {
+            var recorder = CreateRegisteredCallbackRecorder();
+            AttachRecordingAdapter();
+            UseTheDefaultUpdateLoop();
+            SetHumanPlayers(0, 1);
+            Connect(0);
+            MarkPlayerReady(0);
+            MarkPlayerReady(1);
+            for (var i = 0; i < 100 && (_server.GameStartTick is not { } startTick || _server.Tick < startTick); i++)
+                _server.RunTick();
+            Assert.That(_server.GameStartReached, Is.False);
+            Assert.That(_server.IsGameStartedAt(_server.Tick), Is.True, "The next tick reaches the start.");
+
+            yield return ConnectThroughTheCallback(1);
+            Assert.That(recorder.Calls, Is.Empty);
+
+            _server.RunTick();
+
+            Assert.That(recorder.Calls, Is.EqualTo(new[] { "connected 1", "started" }));
+        }
+
+        [UnityTest]
+        public IEnumerator PlayerDisconnectedWaitsForTheTickDispatchPoint()
+        {
+            var recorder = CreateRegisteredCallbackRecorder();
+            AttachRecordingAdapter();
+            UseTheDefaultUpdateLoop();
+
+            yield return DisconnectThroughTheCallback(1);
+            Assert.That(recorder.Calls, Is.Empty);
+
+            _server.RunTick();
+
+            Assert.That(recorder.Calls, Is.EqualTo(new[] { "disconnected 1" }));
+        }
+
+        [UnityTest]
+        public IEnumerator CallbackQueuedAfterTheGameEndedRunsInTheNextFrameWithoutATick()
+        {
+            var recorder = CreateRegisteredCallbackRecorder();
+            AttachRecordingAdapter();
+            UseTheDefaultUpdateLoop();
+            _server.EndGame();
+            _server.RunTick();
+
+            yield return DisconnectThroughTheCallback(1);
+
+            Assert.That(recorder.Calls, Is.EqualTo(new[] { "disconnected 1" }));
+        }
+
+        private CallbackRecorder CreateRegisteredCallbackRecorder()
+        {
+            var recorderObject = new GameObject("Callback Recorder", typeof(ElympicsBehaviour), typeof(CallbackRecorder));
+            recorderObject.transform.SetParent(_serverObject.transform);
+            recorderObject.GetComponent<ElympicsBehaviour>().NetworkId = 1;
+            _serverObject.GetComponent<ElympicsBehavioursManager>().InitializeInternal(_server, MaxPlayers);
+            return recorderObject.GetComponent<CallbackRecorder>();
+        }
+
+        private void UseTheDefaultUpdateLoop()
+        {
+            var adapter = (GameEngineAdapter)typeof(ElympicsServer).GetField("_gameEngineAdapter", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(_server);
+            var defaultLoop = new DefaultServerElympicsUpdateLoop(_serverObject.GetComponent<ElympicsBehavioursManager>(), adapter, _server, _server.Config);
+            typeof(ElympicsServer).GetField("_serverElympicsUpdate", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(_server, new DefaultLoopWithRecordedFinalize(defaultLoop, _updateLoop));
+        }
+
         private static ElympicsRpcMessage CreateRpc(int sender, long sentOnTick) => new() { Sender = sender, SentOnTick = sentOnTick };
 
         private readonly List<(int Player, IFromServer Message)> _sentMessages = new();
@@ -774,6 +842,34 @@ namespace Elympics.Tests
             public ElympicsSnapshot GenerateSnapshot() => new(Tick, default, new FactoryState(new Dictionary<int, FactoryPartState>()), new Dictionary<int, byte[]>(), null);
             public void FinalizeTick(ElympicsSnapshot snapshot) => FinalizedTicks++;
             public void HandleRenderFrame(in RenderData renderData) { }
+        }
+
+        /// <summary>Runs the real tick body; the tick count and finalization stay with the recording loop, which needs no network.</summary>
+        private class DefaultLoopWithRecordedFinalize : IServerElympicsUpdateLoop
+        {
+            private readonly DefaultServerElympicsUpdateLoop _defaultLoop;
+            private readonly RecordingServerUpdateLoop _recordingLoop;
+
+            public DefaultLoopWithRecordedFinalize(DefaultServerElympicsUpdateLoop defaultLoop, RecordingServerUpdateLoop recordingLoop)
+            {
+                _defaultLoop = defaultLoop;
+                _recordingLoop = recordingLoop;
+            }
+
+            public long Tick => _recordingLoop.Tick;
+            public ElympicsSnapshot GenerateSnapshot() => _defaultLoop.GenerateSnapshot();
+            public void FinalizeTick(ElympicsSnapshot snapshot) => _recordingLoop.FinalizeTick(snapshot);
+            public void HandleRenderFrame(in RenderData renderData) { }
+        }
+
+        private class CallbackRecorder : MonoBehaviour, IServerHandlerGuid, IGameStartHandler
+        {
+            public List<string> Calls { get; } = new();
+            public void OnServerInit(InitialMatchPlayerDatasGuid initialMatchPlayerDatas) { }
+            // Explicit, so that they aren't taken for Unity messages of the same name.
+            void IServerHandlerGuid.OnPlayerConnected(ElympicsPlayer player) => Calls.Add($"connected {(int)player}");
+            void IServerHandlerGuid.OnPlayerDisconnected(ElympicsPlayer player) => Calls.Add($"disconnected {(int)player}");
+            public void OnGameStarted(long startTick) => Calls.Add("started");
         }
     }
 }

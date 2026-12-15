@@ -127,7 +127,7 @@ namespace Elympics.Tests.SnapshotAnalysis.Formats
         [Test]
         public void ReceivedInputPacketsKeepOutcomesAndTheBytesOfInputsNeverApplied()
         {
-            Assert.AreEqual(3, _replay.ReceivedInputPackets.Count);
+            Assert.AreEqual(4, _replay.ReceivedInputPackets.Count);
 
             var unreliable = _replay.ReceivedInputPackets[0];
             Assert.AreEqual(0, unreliable.Player);
@@ -153,7 +153,16 @@ namespace Elympics.Tests.SnapshotAnalysis.Formats
             Assert.AreEqual(590, reliable.LastReceivedSnapshot);
             Assert.IsNull(reliable.Inputs.Single().Input);
 
-            var trailing = _replay.ReceivedInputPackets[2];
+            var reconnected = _replay.ReceivedInputPackets[2];
+            Assert.AreEqual(1, reconnected.Player);
+            Assert.AreEqual(1, reconnected.Connection);
+            Assert.AreEqual(ReplayChannel.Reliable, reconnected.Channel);
+            Assert.AreEqual(0, reconnected.Ordinal, "ordinals restart with the connection");
+            Assert.AreEqual(ReplayFixture_0_3_0.ReconnectPacketTick, reconnected.ArrivalTick);
+            Assert.AreEqual(1035, reconnected.LastReceivedSnapshot);
+            Assert.IsNull(reconnected.Inputs.Single().Input);
+
+            var trailing = _replay.ReceivedInputPackets[3];
             Assert.AreEqual(ReplayFixture_0_3_0.SnapshotCount, trailing.ArrivalTick);
             Assert.AreEqual(1, trailing.Ordinal);
             AssertInputKept(trailing.Inputs.Single().Input, ReplayFixture_0_3_0.TrailingInputTick, 0);
@@ -162,7 +171,8 @@ namespace Elympics.Tests.SnapshotAnalysis.Formats
         [Test]
         public void ReceivedRpcPacketsAndTheirInvocationsAreLoaded()
         {
-            var packet = _replay.ReceivedRpcPackets.Single();
+            Assert.AreEqual(3, _replay.ReceivedRpcPackets.Count);
+            var packet = _replay.ReceivedRpcPackets[0];
             Assert.AreEqual(0, packet.Player);
             Assert.AreEqual(0, packet.Connection);
             Assert.AreEqual(ReplayChannel.Reliable, packet.Channel);
@@ -174,7 +184,7 @@ namespace Elympics.Tests.SnapshotAnalysis.Formats
             for (var i = 0; i < expected.Length; i++)
                 AssertRpcRestored(expected[i], packet.Messages[i]);
 
-            Assert.AreEqual(2, _replay.InvokedRpcs.Count);
+            Assert.AreEqual(5, _replay.InvokedRpcs.Count);
             var invoked = _replay.InvokedRpcs[0];
             Assert.AreEqual(ReplayFixture_0_3_0.RpcInvokeTick, invoked.Tick);
             Assert.AreEqual(RpcInvokeOutcome.Invoked, invoked.Outcome);
@@ -182,7 +192,7 @@ namespace Elympics.Tests.SnapshotAnalysis.Formats
             var ignored = _replay.InvokedRpcs[1];
             Assert.AreEqual(RpcInvokeOutcome.Ignored, ignored.Outcome);
             Assert.AreEqual(1, ignored.IndexInPacket);
-            foreach (var record in _replay.InvokedRpcs)
+            foreach (var record in _replay.InvokedRpcs.Take(2))
             {
                 Assert.AreEqual(ReplayFixture_0_3_0.RpcInvokeTick, record.Tick);
                 Assert.AreEqual(packet.Player, record.Player);
@@ -193,6 +203,50 @@ namespace Elympics.Tests.SnapshotAnalysis.Formats
         }
 
         [Test]
+        public void ReceivedRpcArgumentsOfEverySupportedTypeAndMissingBehaviourAreLoaded()
+        {
+            var packet = _replay.ReceivedRpcPackets[1];
+            Assert.AreEqual(0, packet.Player);
+            Assert.AreEqual(0, packet.Connection);
+            Assert.AreEqual(1, packet.Ordinal);
+            Assert.AreEqual(ReplayFixture_0_3_0.ArgumentPacketTick, packet.ArrivalTick);
+            CollectionAssert.AreEqual(ReplayFixture_0_3_0.CreateQueuedOutcomes(2), packet.Outcomes);
+            var expected = ReplayFixture_0_3_0.CreateArgumentRpcs();
+            for (var i = 0; i < expected.Length; i++)
+                AssertRpcRestored(expected[i], packet.Messages[i]);
+
+            var invoked = _replay.InvokedRpcs[2];
+            var missing = _replay.InvokedRpcs[3];
+            Assert.AreEqual(ReplayFixture_0_3_0.ArgumentInvokeTick, invoked.Tick);
+            Assert.AreEqual(RpcInvokeOutcome.Invoked, invoked.Outcome);
+            Assert.AreEqual(0, invoked.IndexInPacket);
+            Assert.AreEqual(ReplayFixture_0_3_0.ArgumentInvokeTick, missing.Tick);
+            Assert.AreEqual(RpcInvokeOutcome.BehaviourMissing, missing.Outcome);
+            Assert.AreEqual(1, missing.IndexInPacket);
+            Assert.AreEqual(1, missing.Ordinal);
+            Assert.AreEqual(99, packet.Messages[missing.IndexInPacket].NetworkId);
+        }
+
+        [Test]
+        public void SecondConnectionRestartsOrdinalsAndKeepsItsRpcs()
+        {
+            var packet = _replay.ReceivedRpcPackets[2];
+            Assert.AreEqual(1, packet.Player);
+            Assert.AreEqual(1, packet.Connection);
+            Assert.AreEqual(ReplayChannel.Reliable, packet.Channel);
+            Assert.AreEqual(1, packet.Ordinal, "it follows the input packet of the same connection");
+            Assert.AreEqual(ReplayFixture_0_3_0.ReconnectPacketTick, packet.ArrivalTick);
+            AssertRpcRestored(ReplayFixture_0_3_0.CreateReconnectRpcs().Single(), packet.Messages.Single());
+
+            var invoked = _replay.InvokedRpcs[4];
+            Assert.AreEqual(ReplayFixture_0_3_0.ReconnectInvokeTick, invoked.Tick);
+            Assert.AreEqual(1, invoked.Player);
+            Assert.AreEqual(1, invoked.Connection);
+            Assert.AreEqual(1, invoked.Ordinal);
+            Assert.AreEqual(RpcInvokeOutcome.Invoked, invoked.Outcome);
+        }
+
+        [Test]
         public void SentRpcsKeepTheirChannelAndMessages()
         {
             Assert.AreEqual(2, _replay.SentRpcs.Count);
@@ -200,26 +254,29 @@ namespace Elympics.Tests.SnapshotAnalysis.Formats
             var reliable = _replay.SentRpcs[0];
             Assert.AreEqual(ReplayFixture_0_3_0.ReliableSentRpcTick, reliable.Tick);
             Assert.AreEqual(ReplayChannel.Reliable, reliable.Channel);
-            AssertRpcRestored(ReplayFixture_0_3_0.CreateRpc(2, 5, 1, 1, reliable.Tick), reliable.Messages.Single());
+            Assert.AreEqual(2, reliable.Messages.Length);
+            AssertRpcRestored(ReplayFixture_0_3_0.CreateRpc(2, 5, 1, 1, reliable.Tick), reliable.Messages[0]);
+            AssertRpcRestored(ReplayFixture_0_3_0.CreateAllArgumentsRpc(2, 1, reliable.Tick), reliable.Messages[1]);
 
             var unreliable = _replay.SentRpcs[1];
             Assert.AreEqual(ReplayFixture_0_3_0.UnreliableSentRpcTick, unreliable.Tick);
             Assert.AreEqual(ReplayChannel.Unreliable, unreliable.Channel);
-            Assert.AreEqual(2, unreliable.Messages.Length);
+            Assert.AreEqual(3, unreliable.Messages.Length);
             AssertRpcRestored(ReplayFixture_0_3_0.CreateRpc(1, 4, 2, 0, unreliable.Tick), unreliable.Messages[0]);
             AssertRpcRestored(ReplayFixture_0_3_0.CreateRpc(3, 6, 3, 0, unreliable.Tick), unreliable.Messages[1]);
+            AssertRpcRestored(ReplayFixture_0_3_0.CreateAllArgumentsRpc(3, 0, unreliable.Tick), unreliable.Messages[2]);
         }
 
         [Test]
         public void DispatchedCallbacksAreLoadedInOrder()
         {
             CollectionAssert.AreEqual(
-                new[] { ReplayFixture_0_3_0.FirstConnectTick, ReplayFixture_0_3_0.SecondConnectTick, ReplayFixture_0_3_0.DisconnectTick },
+                new[] { ReplayFixture_0_3_0.FirstConnectTick, ReplayFixture_0_3_0.SecondConnectTick, ReplayFixture_0_3_0.DisconnectTick, ReplayFixture_0_3_0.ReconnectTick },
                 _replay.DispatchedCallbacks.Select(x => x.Tick));
             CollectionAssert.AreEqual(
-                new[] { ReplayCallbackKind.PlayerConnected, ReplayCallbackKind.PlayerConnected, ReplayCallbackKind.PlayerDisconnected },
+                new[] { ReplayCallbackKind.PlayerConnected, ReplayCallbackKind.PlayerConnected, ReplayCallbackKind.PlayerDisconnected, ReplayCallbackKind.PlayerConnected },
                 _replay.DispatchedCallbacks.Select(x => x.Kind));
-            CollectionAssert.AreEqual(new[] { 0, 1, 1 }, _replay.DispatchedCallbacks.Select(x => x.Player));
+            CollectionAssert.AreEqual(new[] { 0, 1, 1, 1 }, _replay.DispatchedCallbacks.Select(x => x.Player));
         }
 
         [Test]
@@ -253,8 +310,17 @@ namespace Elympics.Tests.SnapshotAnalysis.Formats
             Assert.AreEqual(expected.Sender, actual.Sender);
             Assert.AreEqual(expected.SentOnTick, actual.SentOnTick);
             Assert.AreEqual(expected.ExecuteNotBeforeTick, actual.ExecuteNotBeforeTick);
-            Assert.AreEqual(1, actual.Arguments.Length);
-            Assert.AreEqual(System.Convert.ToInt32(expected.Arguments[0]), System.Convert.ToInt32(actual.Arguments[0]));
+            Assert.AreEqual(expected.Arguments.Length, actual.Arguments.Length);
+            for (var i = 0; i < expected.Arguments.Length; i++)
+            {
+                if (expected.Arguments[i] == null)
+                {
+                    Assert.IsNull(actual.Arguments[i], $"argument {i}");
+                    continue;
+                }
+                var restored = System.Convert.ChangeType(actual.Arguments[i], expected.Arguments[i].GetType(), System.Globalization.CultureInfo.InvariantCulture);
+                Assert.AreEqual(expected.Arguments[i], restored, $"argument {i} ({expected.Arguments[i].GetType().Name})");
+            }
         }
     }
 }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Elympics.SnapshotAnalysis;
 
 namespace Elympics.Tests.SnapshotAnalysis.Formats
@@ -12,8 +13,9 @@ namespace Elympics.Tests.SnapshotAnalysis.Formats
     /// The input windows are not in the snapshots. The logs, each holding at least one entry:
     /// applied inputs of both players for every tick from the game start, player 1's repeated every 250 ticks (a repeat at tick 1000 refers to the input in the previous package);
     /// received input packets (an unreliable one with all four outcomes, a reliable one, and one received after the last tick; late, outside-buffer and final-drain inputs keep their bytes);
-    /// a received RPC packet (two queued messages and one with a sender mismatch) with an invoked and an ignored record;
-    /// sent RPCs (one reliable, one unreliable); dispatched callbacks (two PlayerConnected, one PlayerDisconnected); sent snapshots of both players for every fiftieth tick;
+    /// received RPC packets (one with two queued messages and one with a sender mismatch; one carrying a message with an argument of every supported type, null string included, and one to a missing behaviour;
+    /// and one from player 1's second connection, whose reliable ordinals restart), with invoked, ignored and BehaviourMissing records;
+    /// sent RPCs (one reliable, one unreliable, each with an all-argument-types message); dispatched callbacks (two PlayerConnected, a PlayerDisconnected and player 1's second PlayerConnected); sent snapshots of both players for every fiftieth tick;
     /// and the end record (last tick, reason PlayersLeft, two packages).
     /// </summary>
     internal static class ReplayFixture_0_3_0
@@ -31,6 +33,11 @@ namespace Elympics.Tests.SnapshotAnalysis.Formats
         public const long FirstConnectTick = 5;
         public const long SecondConnectTick = 6;
         public const long DisconnectTick = 1020;
+        public const long ReconnectTick = 1030;
+        public const long ReconnectPacketTick = 1040;
+        public const long ReconnectInvokeTick = 1041;
+        public const long ArgumentPacketTick = 40;
+        public const long ArgumentInvokeTick = 41;
         public const long InputPacketTick = 20;
         public const long ReliableInputPacketTick = 600;
         public const long RpcPacketTick = 30;
@@ -104,6 +111,37 @@ namespace Elympics.Tests.SnapshotAnalysis.Formats
             CreateRpc(3, 6, 9, 1, RpcPacketTick - 1),
         };
 
+        public static object[] CreateAllArguments() => new object[]
+        {
+            true, (byte)200, (sbyte)-5, (short)-300, (ushort)60000, -70000, 4000000000u, -5000000000L, 10000000000000000000UL, 1.5f, 2.25, 'x', "héllo", null,
+        };
+
+        public static ElympicsRpcMessage CreateAllArgumentsRpc(int networkId, int sender, long sentOnTick)
+        {
+            var message = CreateRpc(networkId, 8, 0, sender, sentOnTick);
+            message.Arguments = CreateAllArguments();
+            return message;
+        }
+
+        public static ElympicsRpcMessage[] CreateArgumentRpcs() => new[]
+        {
+            CreateAllArgumentsRpc(1, 0, ArgumentPacketTick - 1),
+            CreateRpc(99, 7, 1, 0, ArgumentPacketTick - 1),
+        };
+
+        public static ElympicsRpcMessage[] CreateReconnectRpcs() => new[] { CreateRpc(2, 5, 6, 1, ReconnectPacketTick - 1) };
+
+        public static ReceivedRpcOutcome[] CreateQueuedOutcomes(int count) => Enumerable.Repeat(ReceivedRpcOutcome.Queued, count).ToArray();
+
+        private static void RecordInvoked(SnapshotAnalysisCollector collector, long tick, ElympicsRpcMessage[] messages, int connection, int ordinal, params RpcInvokeOutcome[] outcomes)
+        {
+            for (var i = 0; i < outcomes.Length; i++)
+            {
+                messages[i].ReplayOrigin = new ReplayRpcOrigin { IsSet = true, Connection = connection, Channel = ReplayChannel.Reliable, Ordinal = ordinal, IndexInPacket = i };
+                collector.RecordRpcInvoked(tick, messages[i], outcomes[i]);
+            }
+        }
+
         public static ReceivedRpcOutcome[] CreateReceivedRpcOutcomes() => new[] { ReceivedRpcOutcome.Queued, ReceivedRpcOutcome.Queued, ReceivedRpcOutcome.SenderMismatch };
 
         public static ReceivedInputRecord[] CreateUnreliableInputs() => new[]
@@ -129,6 +167,11 @@ namespace Elympics.Tests.SnapshotAnalysis.Formats
                 collector.RecordDispatchedCallback(tick, ReplayCallbackKind.PlayerConnected, (int)(tick - FirstConnectTick));
             if (tick == DisconnectTick)
                 collector.RecordDispatchedCallback(tick, ReplayCallbackKind.PlayerDisconnected, 1);
+            if (tick == ReconnectTick)
+            {
+                collector.RecordPlayerConnected(1);
+                collector.RecordDispatchedCallback(tick, ReplayCallbackKind.PlayerConnected, 1);
+            }
 
             if (tick == InputPacketTick)
                 collector.RecordReceivedInputPacket(0, ReplayChannel.Unreliable, 18, CreateUnreliableInputs());
@@ -136,6 +179,13 @@ namespace Elympics.Tests.SnapshotAnalysis.Formats
                 collector.RecordReceivedInputPacket(1, ReplayChannel.Reliable, 590, new[] { new ReceivedInputRecord { Tick = 601, Outcome = ReceivedInputOutcome.Buffered, Input = CreateInput(601, 1) } });
             if (tick == RpcPacketTick)
                 collector.RecordReceivedRpcPacket(0, ReplayChannel.Reliable, CreateReceivedRpcs(), CreateReceivedRpcOutcomes());
+            if (tick == ArgumentPacketTick)
+                collector.RecordReceivedRpcPacket(0, ReplayChannel.Reliable, CreateArgumentRpcs(), CreateQueuedOutcomes(2));
+            if (tick == ReconnectPacketTick)
+            {
+                collector.RecordReceivedInputPacket(1, ReplayChannel.Reliable, 1035, new[] { new ReceivedInputRecord { Tick = 1041, Outcome = ReceivedInputOutcome.Buffered, Input = CreateInput(1041, 1) } });
+                collector.RecordReceivedRpcPacket(1, ReplayChannel.Reliable, CreateReconnectRpcs(), CreateQueuedOutcomes(1));
+            }
             collector.DrainReceivedPackets(tick);
 
             if (HasInput(tick))
@@ -146,18 +196,15 @@ namespace Elympics.Tests.SnapshotAnalysis.Formats
                 }
 
             if (tick == RpcInvokeTick)
-            {
-                var messages = CreateReceivedRpcs();
-                for (var i = 0; i < 2; i++)
-                {
-                    messages[i].ReplayOrigin = new ReplayRpcOrigin { IsSet = true, Connection = 0, Channel = ReplayChannel.Reliable, Ordinal = 0, IndexInPacket = i };
-                    collector.RecordRpcInvoked(tick, messages[i], i == 0 ? RpcInvokeOutcome.Invoked : RpcInvokeOutcome.Ignored);
-                }
-            }
+                RecordInvoked(collector, tick, CreateReceivedRpcs(), 0, 0, RpcInvokeOutcome.Invoked, RpcInvokeOutcome.Ignored);
+            if (tick == ArgumentInvokeTick)
+                RecordInvoked(collector, tick, CreateArgumentRpcs(), 0, 1, RpcInvokeOutcome.Invoked, RpcInvokeOutcome.BehaviourMissing);
+            if (tick == ReconnectInvokeTick)
+                RecordInvoked(collector, tick, CreateReconnectRpcs(), 1, 1, RpcInvokeOutcome.Invoked);
             if (tick == ReliableSentRpcTick)
-                collector.RecordSentRpcs(tick, true, new ElympicsRpcMessageList { Messages = new List<ElympicsRpcMessage> { CreateRpc(2, 5, 1, 1, tick) } });
+                collector.RecordSentRpcs(tick, true, new ElympicsRpcMessageList { Messages = new List<ElympicsRpcMessage> { CreateRpc(2, 5, 1, 1, tick), CreateAllArgumentsRpc(2, 1, tick) } });
             if (tick == UnreliableSentRpcTick)
-                collector.RecordSentRpcs(tick, false, new ElympicsRpcMessageList { Messages = new List<ElympicsRpcMessage> { CreateRpc(1, 4, 2, 0, tick), CreateRpc(3, 6, 3, 0, tick) } });
+                collector.RecordSentRpcs(tick, false, new ElympicsRpcMessageList { Messages = new List<ElympicsRpcMessage> { CreateRpc(1, 4, 2, 0, tick), CreateRpc(3, 6, 3, 0, tick), CreateAllArgumentsRpc(3, 0, tick) } });
 
             for (var player = 0; player < 2 && HasSentSnapshot(tick); player++)
             {

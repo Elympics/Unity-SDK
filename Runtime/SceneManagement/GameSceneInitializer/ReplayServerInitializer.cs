@@ -35,7 +35,7 @@ namespace Elympics
             ElympicsGameConfig gameConfig,
             ElympicsBehavioursManager behavioursManager)
         {
-            var replay = _retriever.RetrieveReplay();
+            var replay = _retriever.Replay;
             if (Application.isBatchMode)
             {
                 Time.maximumDeltaTime = gameConfig.TickDuration * 2;
@@ -53,7 +53,7 @@ namespace Elympics
 
             if (Application.isBatchMode)
                 loop.SetSpeed(HeadlessSpeed);
-            _manipulator?.LoadReplay(loop, new ReplayData { InitData = replay.InitData, Snapshots = replay.Snapshots, Source = replay });
+            _manipulator?.LoadReplay(loop, replay);
 
             client.Destroy();
         }

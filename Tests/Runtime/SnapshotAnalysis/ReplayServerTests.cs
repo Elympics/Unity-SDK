@@ -9,6 +9,7 @@ using Elympics.ElympicsSystems;
 using Elympics.Replication;
 using Elympics.SnapshotAnalysis;
 using Elympics.SnapshotAnalysis.Retrievers;
+using Elympics.Tests.SnapshotAnalysis.Formats;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -390,7 +391,7 @@ namespace Elympics.Tests.SnapshotAnalysis
 
         private SnapshotReplayData CreateReplay()
         {
-            var players = Replay020Fixture.CreatePlayers();
+            var players = ReplayFixture_0_2_0.CreatePlayers();
             foreach (var player in players)
                 player.IsBot = false;
             var collectorData = new CollectorMatchData { MatchId = Guid.NewGuid(), CustomMatchmakingData = new Dictionary<string, string> { { TournamentConst.SeedKey, "12345" } } };
@@ -443,7 +444,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             public IReplayManipulatorClient Client { get; private set; }
             public long LastTick { get; private set; } = -1;
 
-            public void LoadReplay(IReplayManipulatorClient replayClient, ReplayData data) => Client = replayClient;
+            public void LoadReplay(IReplayManipulatorClient replayClient, SnapshotReplayData replay) => Client = replayClient;
             public void UnloadReplay() { }
             public void SetCurrentTick(long tick) => LastTick = tick;
         }

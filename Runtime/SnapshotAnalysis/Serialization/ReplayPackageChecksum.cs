@@ -38,6 +38,7 @@ namespace Elympics.SnapshotAnalysis.Serialization
 
         public static ulong ReadChecksum(ref MessagePackReader reader) => reader.ReadUInt64();
 
+        // Written uncompressed, outside the package's LZ4 options: it covers the compressed bytes, and the reader reads it with ReadUInt64.
         private static void WriteChecksum(Stream target, ulong checksum) => MessagePackSerializer.Serialize(target, checksum, MessagePackSerializerOptions.Standard);
     }
 }

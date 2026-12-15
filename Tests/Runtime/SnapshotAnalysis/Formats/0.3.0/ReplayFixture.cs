@@ -12,7 +12,7 @@ namespace Elympics.Tests.SnapshotAnalysis.Formats
     /// A snapshot holds its tick and times, its factory state, and the states and metadata of three behaviours; a state or metadata list equal to the previous snapshot's is null.
     /// The input windows are not in the snapshots. The logs, each holding at least one entry:
     /// applied inputs of both players for every tick from the game start, player 1's repeated every 250 ticks (a repeat at tick 1000 refers to the input in the previous package);
-    /// received input packets (an unreliable one with all four outcomes, a reliable one, and one received after the last tick; late, outside-buffer and final-drain inputs keep their bytes);
+    /// received input packets (an unreliable one with Buffered, late-Buffered, Duplicate and OutsideBuffer inputs, a reliable one, and one received after the last tick; late, outside-buffer and final-drain inputs keep their bytes);
     /// received RPC packets (one with two queued messages and one with a sender mismatch; one carrying a message with an argument of every supported type, null string included, and one to a missing behaviour;
     /// and one from player 1's second connection, whose reliable ordinals restart), with invoked, ignored and BehaviourMissing records;
     /// sent RPCs (one reliable, one unreliable, each with an all-argument-types message); dispatched callbacks (two PlayerConnected, a PlayerDisconnected and player 1's second PlayerConnected); sent snapshots of both players for every fiftieth tick;

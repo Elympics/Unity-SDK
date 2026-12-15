@@ -7,7 +7,7 @@ namespace Elympics.Editor.Tests
 {
     public class MessagePackKeyVisibilityTests
     {
-        // Its visibility is fixed in a separate MR.
+        // Known violator: the field is not public yet.
         private static readonly string[] KnownViolators = { "Elympics.ElympicsPlayer.playerIndex" };
 
         [Test]

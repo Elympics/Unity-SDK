@@ -141,16 +141,9 @@ namespace Elympics.SnapshotAnalysis.Serialization
 
             private static byte[] ReadToEnd(Stream stream)
             {
-                var bytes = new byte[stream.Length - stream.Position];
-                var read = 0;
-                while (read < bytes.Length)
-                {
-                    var count = stream.Read(bytes, read, bytes.Length - read);
-                    if (count == 0)
-                        throw new EndOfStreamException();
-                    read += count;
-                }
-                return bytes;
+                using var copy = new MemoryStream();
+                stream.CopyTo(copy);
+                return copy.ToArray();
             }
 
             private void RestoreStates(ElympicsSnapshotWithMetadata snapshot, List<int> unchangedIds)
@@ -225,9 +218,10 @@ namespace Elympics.SnapshotAnalysis.Serialization
                 foreach (var record in records)
                 {
                     ElympicsInput input;
+                    // The server applies the last input again as it is, with its own tick.
                     if (record.Repeated)
                         input = lastInputs.TryGetValue(record.Player, out var last)
-                            ? new ElympicsInput { Tick = record.Tick, Player = ElympicsPlayer.FromIndex(record.Player), Data = last.Data }
+                            ? last
                             : new ElympicsInput { Tick = record.Tick, Player = ElympicsPlayer.FromIndex(record.Player) };
                     else
                     {

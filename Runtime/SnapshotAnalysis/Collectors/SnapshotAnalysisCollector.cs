@@ -14,10 +14,8 @@ namespace Elympics.SnapshotAnalysis
     {
         protected SnapshotSerializer SnapshotSerializer = null!;
         private const int ChunkLimit = 1000;
-        private readonly ElympicsSnapshotWithMetadata[] _buffer1 = new ElympicsSnapshotWithMetadata[ChunkLimit];
-        private readonly ElympicsSnapshotWithMetadata[] _buffer2 = new ElympicsSnapshotWithMetadata[ChunkLimit];
+        private readonly ElympicsSnapshotWithMetadata[] _buffer = new ElympicsSnapshotWithMetadata[ChunkLimit];
         private int _index;
-        private int _currentBuffer = 1;
         private bool _disposed;
         private bool _initialized;
         private int _packageCount;
@@ -75,7 +73,6 @@ namespace Elympics.SnapshotAnalysis
             if (_disposed)
                 return;
 
-            var buffer = GetBuffer;
             var data = currentSnapshot.Data!;
             var metadata = currentSnapshot.Metadata;
             using (ElympicsMarkers.Elympics_SnapshotCollector_BufferStore.Auto())
@@ -101,15 +98,14 @@ namespace Elympics.SnapshotAnalysis
                 }
 
             // The inputs are in the applied-input log, not in every snapshot.
-            buffer[_index] = new ElympicsSnapshotWithMetadata(
+            _buffer[_index] = new ElympicsSnapshotWithMetadata(
                 currentSnapshot.Tick, currentSnapshot.TickStartUtc, currentSnapshot.Factory, data, null!, currentSnapshot.TickEndUtc, metadata);
             _lastTick = currentSnapshot.Tick;
             ++_index;
             if (_index != ChunkLimit)
                 return;
             _index = 0;
-            var chunk = CreatePackage(buffer, ChunkLimit);
-            _currentBuffer = GetNewBufferNumber();
+            var chunk = CreatePackage(_buffer, ChunkLimit);
             using (ElympicsMarkers.Elympics_SnapshotCollector_OnBufferLimit.Auto())
                 OnBufferLimit(chunk).Forget();
         }
@@ -153,7 +149,7 @@ namespace Elympics.SnapshotAnalysis
                 // Nothing drained here is ever applied, so every input keeps its bytes.
                 DrainReceivedPackets(_lastTick + 1, true);
                 // Always written, even with no snapshots: the end record is how a reader knows the replay is complete.
-                var package = CreatePackage(GetBuffer, _index);
+                var package = CreatePackage(_buffer, _index);
                 package.End = new ReplayEndRecord { EndTick = _lastTick, Reason = _endReason, PackageCount = _packageCount };
                 ElympicsLogger.LogInfo($"Saving the last snapshots, up to tick {_lastTick}.");
                 SaveLastDataAndDispose(package);
@@ -165,20 +161,6 @@ namespace Elympics.SnapshotAnalysis
         protected abstract void SaveInitData(SnapshotSaverInitData initData);
         protected abstract UniTaskVoid OnBufferLimit(SnapshotSerializationPackage package);
         protected abstract void SaveLastDataAndDispose(SnapshotSerializationPackage package);
-
-        protected ElympicsSnapshotWithMetadata[] GetBuffer => _currentBuffer switch
-        {
-            1 => _buffer1,
-            2 => _buffer2,
-            _ => throw new ArgumentOutOfRangeException()
-        };
-
-        private int GetNewBufferNumber() => _currentBuffer switch
-        {
-            1 => 2,
-            2 => 1,
-            _ => throw new InvalidOperationException()
-        };
 
         #region Logs
 

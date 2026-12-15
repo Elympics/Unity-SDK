@@ -66,7 +66,8 @@ namespace Elympics.SnapshotAnalysis
     {
         [Key(0)] public long Tick;
         [Key(1)] public ReceivedInputOutcome Outcome;
-        /// <summary>Kept only for an input that is never applied: outside the buffer, or buffered for a tick that had passed.</summary>
+        /// <summary>Kept for an input that is never applied (<see cref="ReceivedInputOutcome.OutsideBuffer"/>, <see cref="ReceivedInputOutcome.NoBuffer"/>, or <see cref="ReceivedInputOutcome.Buffered"/> for a tick that had already passed) and for every input drained at dispose.
+        /// Dropped for <see cref="ReceivedInputOutcome.Duplicate"/> and for inputs still to be applied.</summary>
         [Key(2)] public ElympicsInput? Input;
     }
 

@@ -73,7 +73,7 @@ namespace Elympics.Tests.SnapshotAnalysis.Formats
 
             Assert.AreEqual(ElympicsPlayer.FromIndex(0), players[0].Player);
             Assert.AreEqual(ElympicsPlayer.FromIndex(1), players[1].Player);
-            Assert.AreEqual(Replay020Fixture.SecondUserId, players[1].UserId);
+            Assert.AreEqual(ReplayFixture_0_2_0.SecondUserId, players[1].UserId);
         }
 
         [Test]

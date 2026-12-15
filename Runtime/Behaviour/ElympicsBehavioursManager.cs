@@ -257,6 +257,7 @@ namespace Elympics
 
         public void AddStateMetaData(ElympicsSnapshotWithMetadata snapshotWithMetadata)
         {
+            snapshotWithMetadata.Metadata = new List<ElympicsBehaviourMetadata>(snapshotWithMetadata.Metadata);
             foreach (var (id, _) in snapshotWithMetadata.Data)
             {
                 var elympicsBehaviour = _elympicsBehaviours.Behaviours[id];

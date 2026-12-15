@@ -9,10 +9,11 @@ namespace Elympics.SnapshotAnalysis.Serialization
 {
     internal static partial class SnapshotDeserializer
     {
-        /// <summary>Reads format 0.3.0, and 0.2.0 (<paramref name="isPreviousVersion"/>), which has no logs and no checksums.</summary>
+        /// <summary>Reads every version in <see cref="SerializationUtil.ReadableVersions"/>. Before 0.3.0 there are no logs and no checksums.</summary>
         private class LatestMessagePackDeserializer : Deserializer
         {
-            private readonly bool _isPreviousVersion;
+            private static readonly Version LogsAndChecksumsVersion = new(0, 3, 0);
+            private readonly bool _hasLogsAndChecksums;
             private MessagePackSerializerOptions? _options;
             private readonly Dictionary<int, byte[]> _unpackSourceData = new();
             private List<ElympicsBehaviourMetadata>? _lastMetadata;
@@ -20,7 +21,7 @@ namespace Elympics.SnapshotAnalysis.Serialization
             private long _packageBytesStart;
             private int _packageBytesEnd;
 
-            public LatestMessagePackDeserializer(bool isPreviousVersion) => _isPreviousVersion = isPreviousVersion;
+            public LatestMessagePackDeserializer(Version version) => _hasLogsAndChecksums = version >= LogsAndChecksumsVersion;
 
             public override SnapshotReplayData DeserializeSnapshots(Stream stream)
             {
@@ -64,7 +65,7 @@ namespace Elympics.SnapshotAnalysis.Serialization
                 ElympicsLogger.LogDebug($"Read {snapshots.Count} snapshots in {packageCount} packages.");
 
                 var isTruncated = false;
-                if (!_isPreviousVersion)
+                if (_hasLogsAndChecksums)
                 {
                     if (end is null)
                     {
@@ -89,7 +90,7 @@ namespace Elympics.SnapshotAnalysis.Serialization
                     SentSnapshots = sentSnapshots,
                     End = end,
                     IsTruncated = isTruncated,
-                    AppliedInputsByTick = _isPreviousVersion ? null : ResolveRepeatedInputs(appliedInputs),
+                    AppliedInputsByTick = _hasLogsAndChecksums ? ResolveRepeatedInputs(appliedInputs) : null,
                 };
             }
 
@@ -98,7 +99,7 @@ namespace Elympics.SnapshotAnalysis.Serialization
                 var start = stream.Position;
                 try
                 {
-                    if (_isPreviousVersion)
+                    if (!_hasLogsAndChecksums)
                         return MessagePackSerializer.Deserialize<SnapshotSerializationPackage>(stream, _options);
 
                     if (_packageBytes == null)
@@ -120,10 +121,10 @@ namespace Elympics.SnapshotAnalysis.Serialization
                     var reader = new MessagePackReader(new ReadOnlyMemory<byte>(_packageBytes, offset, _packageBytesEnd - offset));
                     reader.Skip();
                     var packageLength = (int)reader.Consumed;
-                    var expected = reader.ReadUInt32();
-                    var actual = ReplayPackageChecksum.ComputeCrc32(_packageBytes, offset, packageLength);
+                    var expected = ReplayPackageChecksum.ReadChecksum(ref reader);
+                    var actual = ReplayPackageChecksum.ComputeChecksum(_packageBytes, offset, packageLength);
                     if (expected != actual)
-                        throw new InvalidDataException($"The replay is corrupted: package {number} has checksum {actual:X8}, but {expected:X8} was written.");
+                        throw new InvalidDataException($"The replay is corrupted: package {number} has checksum {actual:X16}, but {expected:X16} was written.");
                     stream.Position = start + reader.Consumed;
                     return MessagePackSerializer.Deserialize<SnapshotSerializationPackage>(new ReadOnlyMemory<byte>(_packageBytes, offset, packageLength), _options);
                 }
@@ -176,7 +177,7 @@ namespace Elympics.SnapshotAnalysis.Serialization
                     snapshot.Metadata = _lastMetadata!;
                     return;
                 }
-                if (_isPreviousVersion)
+                if (!_hasLogsAndChecksums)
                     for (var i = 0; i < snapshot.Metadata.Count; i++)
                     {
                         var metadata = snapshot.Metadata[i];

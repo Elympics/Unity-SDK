@@ -1,14 +1,19 @@
 #nullable enable
 
+using System;
+using System.Buffers.Binary;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
+using MessagePack;
+using UnityEngine;
 
 namespace Elympics.SnapshotAnalysis.Serialization
 {
-    /// <summary>Writes a package followed by the CRC32 of its compressed bytes, as a MessagePack uint.</summary>
+    /// <summary>Writes a package followed by 64 bits of the <see cref="Hash128"/> of its compressed bytes, as a MessagePack uint64.</summary>
     internal static class ReplayPackageChecksum
     {
-        private static readonly uint[] Table = CreateTable();
+        private const byte Uint64Header = 0xCF;
 
         public static async Task WritePackageAsync(SnapshotSerializer serializer, Stream target, SnapshotSerializationPackage package)
         {
@@ -16,30 +21,33 @@ namespace Elympics.SnapshotAnalysis.Serialization
             await serializer.SerializeToStream(packageBytes, package).ConfigureAwait(false);
             var buffer = packageBytes.GetBuffer();
             var length = (int)packageBytes.Length;
-            var crc = ComputeCrc32(buffer, 0, length);
             await target.WriteAsync(buffer, 0, length).ConfigureAwait(false);
-            await serializer.SerializeToStream(target, crc).ConfigureAwait(false);
+            WriteChecksum(target, ComputeChecksum(buffer, 0, length));
         }
 
-        public static uint ComputeCrc32(byte[] data, int offset, int count)
+        /// <summary>Appends the package to <paramref name="target"/>, which must be positioned at its end.</summary>
+        public static void WritePackage(SnapshotSerializer serializer, MemoryStream target, SnapshotSerializationPackage package)
         {
-            var crc = 0xFFFFFFFFu;
-            for (var i = offset; i < offset + count; i++)
-                crc = Table[(crc ^ data[i]) & 0xFF] ^ (crc >> 8);
-            return ~crc;
+            var start = (int)target.Length;
+            serializer.Serialize(target, package);
+            WriteChecksum(target, ComputeChecksum(target.GetBuffer(), start, (int)target.Length - start));
         }
 
-        private static uint[] CreateTable()
+        /// <remarks>Keeps the hash's first 64 bits.</remarks>
+        public static ulong ComputeChecksum(byte[] data, int offset, int count)
         {
-            var table = new uint[256];
-            for (uint i = 0; i < table.Length; i++)
-            {
-                var value = i;
-                for (var bit = 0; bit < 8; bit++)
-                    value = (value & 1) != 0 ? 0xEDB88320u ^ (value >> 1) : value >> 1;
-                table[i] = value;
-            }
-            return table;
+            var hash = Hash128.Compute(data, offset, count);
+            return MemoryMarshal.Read<ulong>(MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref hash, 1)));
+        }
+
+        public static ulong ReadChecksum(ref MessagePackReader reader) => reader.ReadUInt64();
+
+        private static void WriteChecksum(Stream target, ulong checksum)
+        {
+            Span<byte> bytes = stackalloc byte[9];
+            bytes[0] = Uint64Header;
+            BinaryPrimitives.WriteUInt64BigEndian(bytes[1..], checksum);
+            target.Write(bytes);
         }
     }
 }

@@ -53,7 +53,7 @@ namespace Elympics
         internal readonly ConcurrentDictionary<ElympicsPlayer, ElympicsInput> LatestSimulatedTickInput = new();
         internal ConcurrentDictionary<ElympicsPlayer, ElympicsDataWithTickBuffer<ElympicsInput>> PlayerInputBuffers { get; } = new();
 
-        /// <summary>Records what the network thread receives and sends for the replay. Set by the server.</summary>
+        /// <summary>Records what the server's network thread receives and sends, for the replay. The adapter is server-only.</summary>
         internal SnapshotAnalysisCollector? ReplayRecorder { get; set; }
 
         internal GameEngineAdapter(ElympicsGameConfig elympicsGameConfig) =>

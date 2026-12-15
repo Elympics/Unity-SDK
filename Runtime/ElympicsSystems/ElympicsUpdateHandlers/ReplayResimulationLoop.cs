@@ -101,7 +101,10 @@ namespace Elympics.ElympicsSystems
         public void JumpToTick(long tick)
         {
             if (!_isStarted && tick <= _firstTick)
+            {
+                _pendingSeek = null;
                 return;
+            }
             tick = Math.Max(_firstTick, Math.Min(tick, _lastTick));
             if (!_server.Initialized)
             {
@@ -156,16 +159,15 @@ namespace Elympics.ElympicsSystems
                 ResetCursors(0);
                 return;
             }
+            var pendingSeek = _pendingSeek;
             Install(_firstTick);
-            if (_pendingSeek is { } seek)
-            {
-                _pendingSeek = null;
+            if (pendingSeek is { } seek)
                 Install(seek);
-            }
         }
 
         private void Install(long tick)
         {
+            _pendingSeek = null;
             ApplyRecorded(tick);
             _behavioursManager.CommitVars();
             Tick = tick + 1;

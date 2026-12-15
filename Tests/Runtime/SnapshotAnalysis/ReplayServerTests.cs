@@ -179,6 +179,23 @@ namespace Elympics.Tests.SnapshotAnalysis
         }
 
         [UnityTest]
+        public IEnumerator SeekAfterInitializationReplacesASeekMadeBeforeIt()
+        {
+            StartServer(CreateReplay());
+            _manipulator.Client.SetIsPlaying(false);
+            Assert.That(_server.Initialized, Is.False);
+            _manipulator.Client.JumpToTick(20);
+            yield return WaitUntilInitialized();
+
+            _manipulator.Client.JumpToTick(10);
+            _manipulator.Client.SetIsPlaying(true);
+            yield return PlayUntilFinished();
+
+            Assert.That(_loop.Report.TicksSimulated, Is.EqualTo(LastTick - 10));
+            Assert.That(_loop.Report.DivergenceCount, Is.EqualTo(0));
+        }
+
+        [UnityTest]
         public IEnumerator SeekToTheLastTickFinishesWithoutSimulatingAnotherTick()
         {
             StartServer(CreateReplay());

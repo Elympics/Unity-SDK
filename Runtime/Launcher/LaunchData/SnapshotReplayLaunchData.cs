@@ -3,6 +3,7 @@
 using System;
 using Elympics.SnapshotAnalysis.Retrievers;
 using JetBrains.Annotations;
+using UnityEngine;
 
 namespace Elympics
 {
@@ -61,13 +62,18 @@ namespace Elympics
         private protected override GameSceneInitializer CreateInitializer(GameSceneLaunchContext context)
         {
             var retriever = context.SnapshotRetriever ?? throw new ElympicsException("Snapshot replay launch without a loaded replay.");
-#if UNITY_EDITOR
-            if (EditorSnapshotReplayInitializer.UseServerView?.Invoke() == true)
-                return new EditorSnapshotReplayInitializer(retriever);
-            return new ReplayClientInitializer(retriever, UserId, Player, EditorSnapshotReplayInitializer.GetManipulator is { } getManipulator ? () => getManipulator() : null);
+#if UNITY_SERVER
+            return new ReplayServerInitializer(retriever, ReadReportPathParameter());
+#elif UNITY_EDITOR
+            if (ReplayControllerHooks.UseServerView?.Invoke() == true)
+                return new ReplayServerInitializer(retriever, ReadReportPathParameter());
+            return new ReplayClientInitializer(retriever, UserId, Player, ReplayControllerHooks.GetManipulator);
 #else
             return new ReplayClientInitializer(retriever, UserId, Player, null);
 #endif
         }
+
+        private static string? ReadReportPathParameter() =>
+            ApplicationParameters.IsInitialized || Application.isEditor ? ApplicationParameters.Parameters.ReplayReport.GetValue() : null;
     }
 }

@@ -10,8 +10,47 @@ The player to watch is picked by user ID, then by player index, then it is the l
 the server sent to that player, so the game never predicts from state its live client didn't have. Files in format
 0.2.0 don't record that, so they start from the first recorded snapshot.
 
-In the Editor, the Replay Controller drives play, pause and seeking. Its "Server view" toggle plays the recorded
-server state only, without running game code.
+In the Editor, the Replay Controller drives play, pause and seeking.
+
+## Server view: re-simulation and divergence report
+
+A replay can also run in the **server role**. The Replay Controller's "Server view" toggle starts one in the Editor, and
+a server build (`UNITY_SERVER`) always does. The game's server code runs for real (`OnServerInit`, bots, `ElympicsUpdate`)
+on the recorded inputs, the recorded RPCs that were invoked and the recorded `OnPlayerConnected` / `OnPlayerDisconnected`
+callbacks, each at its tick. After every tick the result is compared with the recorded state of that tick, and the recorded
+state is installed before the next tick, so one divergence does not cascade into the following ticks.
+
+Nothing leaves the process: no snapshots or RPCs are sent, no score is submitted, and `EndGame` called by game code is
+only noted in the report. Seeking installs the recorded state of the target tick and continues from the next one. Callbacks
+and RPCs of the skipped ticks do not run. In a batchmode server build the replay runs faster than real time and the process
+exits with code 0 when it ends and the report is written, also when the game diverged.
+
+Run it headless on a server build:
+
+```
+MyGame.exe -batchmode -nographics --elympics-launch-mode snapshotReplay --elympics-replay-path C:\replays\match.replay --elympics-replay-report C:\replays\out\
+```
+
+(or with the `ELYMPICS_LAUNCH_MODE`, `ELYMPICS_REPLAY_PATH` and `ELYMPICS_REPLAY_REPORT` environment variables). The report is
+a plain-text file. `ELYMPICS_REPLAY_REPORT` is a file path, or a directory (ending in a separator) that gets
+`replay-report-<match id>.txt`. Without it the report goes next to a local replay file as `<replay file>.report.txt`, and
+otherwise under `Application.persistentDataPath`. The path is logged.
+
+```
+Elympics replay re-simulation report
+Replay: C:\replays\match.replay
+Format: 0.3.0, game MyGame 1.2.0, SDK 0.32.0
+Recorded ticks: 0..1800
+
+First divergence of each behaviour field:
+tick 412: network id 7 (Ball) field Rigidbody.Velocity: re-simulated '(1, 0)', recorded '(1, 0.2)'
+
+Replay re-simulation finished: 1801 ticks simulated, 1 behaviours diverged, first divergent tick: 412.
+```
+
+Each behaviour field is listed once, at its first divergence, and also logged as a warning. Files in format 0.2.0 have no RPC
+and callback logs, so divergence is expected wherever the game uses RPCs or connection callbacks; the report header says so.
+Replay with the scene and game version that recorded the match, or the report will name behaviours the scene lacks.
 
 ## What game code must do
 

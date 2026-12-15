@@ -184,9 +184,9 @@ players, so **Play Mode never runs the fallback**: test it in a client build.
 
 `SnapshotReplayLaunchData` launches work in such a build too. A replay plays in the client role: the game's own client
 code runs (`ElympicsUpdate`, `IClientHandlerGuid` callbacks), fed with the recorded inputs and corrected by the recorded
-snapshots. Server-role code doesn't run, so `[ElympicsServerBuildOnly]` stubs are not reached by it. Only the Editor's
-"Server view" in the Replay Controller still applies recorded snapshots without running `ElympicsUpdate`, and it calls
-`IServerHandlerGuid.OnServerInit`. If that's stripped, its stub does nothing and logs
+snapshots. Server-role code doesn't run, so `[ElympicsServerBuildOnly]` stubs are not reached by it. A server build
+(`UNITY_SERVER`) and the Editor's "Server view" in the Replay Controller re-simulate the match in the server role instead.
+There the game's server code runs, `IServerHandlerGuid.OnServerInit` included. If that code is stripped, its stub does nothing and logs
 (an error in development builds, see [What a stub does](#what-a-stub-does)).
 
 If a client build must run these modes with all of its server code, define `ELYMPICS_KEEP_SERVER_BUILD_ONLY_CODE` (Project Settings > Elympics).

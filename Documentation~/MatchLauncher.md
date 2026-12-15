@@ -131,7 +131,8 @@ The replay must have been recorded with the game's current version.
 
 A replay plays in the client role. `UserId` (a GUID) or `Player` (an index) picks whose view to play: the player with that
 user ID, else the one with that index, else the lowest-numbered human player. The launch parameters are
-`ELYMPICS_REPLAY_USER_ID` and `ELYMPICS_REPLAY_PLAYER`. See [Replays](Replays.md) for what game code must do to look right.
+`ELYMPICS_REPLAY_USER_ID` and `ELYMPICS_REPLAY_PLAYER`. A server build (`UNITY_SERVER`) re-simulates the match in the server role instead
+and writes a divergence report to the path in `ELYMPICS_REPLAY_REPORT`. See [Replays](Replays.md) for what game code must do to look right.
 
 ### Launch options
 
@@ -272,8 +273,9 @@ The `ELYMPICS_LAUNCH_MODE` parameter (`--elympics-launch-mode=…`, an environme
 
 Its data comes from the half-remote parameters (`--half-remote-url` (client only), `--half-remote-ip`, `--half-remote-port`,
 `--half-remote-player-index`), from `ELYMPICS_CUSTOM_MATCHMAKING_DATA` (see below), from `ELYMPICS_REPLAY_PATH`
-(`--elympics-replay-path`, a path or URL), and from `ELYMPICS_REPLAY_USER_ID` and `ELYMPICS_REPLAY_PLAYER`
-(`--elympics-replay-user-id`, `--elympics-replay-player`). Everything else comes from `ElympicsGameConfig`.
+(`--elympics-replay-path`, a path or URL), from `ELYMPICS_REPLAY_USER_ID` and `ELYMPICS_REPLAY_PLAYER`
+(`--elympics-replay-user-id`, `--elympics-replay-player`), and from `ELYMPICS_REPLAY_REPORT` (`--elympics-replay-report`, a file or directory path for the
+server-role divergence report). Everything else comes from `ElympicsGameConfig`.
 
 A `snapshotReplay` process quits when the replay ends only in batchmode; otherwise it keeps running, so you can seek and watch again.
 

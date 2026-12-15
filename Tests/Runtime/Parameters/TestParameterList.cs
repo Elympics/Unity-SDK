@@ -442,6 +442,27 @@ namespace Elympics.Tests
         }
 
         [Test]
+        public void ReplayReportParameterIsReadFromItsEnvironmentVariableQueryKeyAndArgument()
+        {
+            var parameter = new ParameterList().ReplayReport;
+
+            Assert.That(parameter.EnvironmentVariableName, Is.EqualTo("ELYMPICS_REPLAY_REPORT"));
+            Assert.That(parameter.QueryKey, Is.EqualTo("elympicsReplayReport"));
+            Assert.That(parameter.LongArgumentName, Is.EqualTo("elympics-replay-report"));
+        }
+
+        [Test]
+        public void ReplayReportParameterKeepsThePathAsGiven()
+        {
+            var parameter = new ParameterList().ReplayReport;
+            parameter.SetRawValue("C:/replays/out/report.txt");
+
+            parameter.ValidateAndParseRawValue();
+
+            Assert.That(parameter.GetValue(), Is.EqualTo("C:/replays/out/report.txt"));
+        }
+
+        [Test]
         public void CustomMatchmakingDataParameterParsesPairs()
         {
             var parameter = new ParameterList().CustomMatchmakingData;

@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using UnityEngine.UIElements;
 
 namespace Elympics.Editor.Replay
@@ -18,7 +17,6 @@ namespace Elympics.Editor.Replay
         private readonly Foldout _inputsFoldout;
         private readonly Foldout _stateFoldout;
 
-        private readonly StringBuilder _stringBuilder;
         private Label[] _inputsData;
 
         internal TickEntryData SelectedTick { get; private set; } = null;
@@ -37,7 +35,6 @@ namespace Elympics.Editor.Replay
             _inputsFoldout = root.Q<Foldout>("inputs-foldout");
             _stateFoldout = root.Q<Foldout>("state-foldout");
 
-            _stringBuilder = new StringBuilder();
         }
 
         internal void SetData(TickEntryData tickEntryData, float expectedTime)
@@ -75,26 +72,6 @@ namespace Elympics.Editor.Replay
                     text = $"{state.NetworkId} - {state.Name} -> {SizeOfNetworkData(tickEntryData.Snapshot.Data.Where(x => x.Key == state.NetworkId).First())} B"
                 };
                 _stateData.Add(behaviour);
-
-                _ = _stringBuilder.Clear();
-
-                var stateMetadata = state.StateMetadata;
-                if (stateMetadata == null)
-                    _ = _stringBuilder.Append("Variable values are shown only in the server view.");
-                else
-                    foreach (var (componentName, vars) in stateMetadata)
-                    {
-                        if (stateMetadata.Count > 1)
-                            _ = _stringBuilder.AppendLine($" {componentName}:");
-
-                        foreach (var (elympicsVar, value) in vars)
-                            _ = _stringBuilder.AppendLine($"    - {elympicsVar} = {value}");
-                    }
-
-                var variables = new Label();
-                variables.style.whiteSpace = WhiteSpace.Normal;
-                variables.text = _stringBuilder.ToString();
-                behaviour.Add(variables);
             }
         }
 

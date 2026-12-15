@@ -23,14 +23,14 @@ namespace Elympics
         public override ElympicsPlayer Player => _currentPlayer;
         public override bool IsServer => true;
         public override bool IsBot => _currentIsBot;
-        public override bool IsClient => HandlingClientsInServer || _isReplay;
+        public override bool IsClient => HandlingClientsInServer;
         public override long Tick => _serverElympicsUpdate.Tick;
 
-        public override bool IsReplay => _isReplay;
+        public override bool IsReplay => _replayLoop != null;
 
         private bool HandlingClientsInServer { get; set; }
 
-        private bool _isReplay;
+        private ReplayResimulationLoop? _replayLoop;
 
         private bool _endGameRequested;
         private MatchEndReason _endReason;
@@ -76,20 +76,19 @@ namespace Elympics
             IServerPlayerHandler playerHandler,
             SnapshotAnalysisCollector snapshotAnalysisCollector,
             IServerElympicsUpdateLoop serverElympicsUpdate,
-            bool handlingClientsOverride = false,
-            long? replayGameStartTick = null)
+            bool handlingClientsOverride = false)
         {
             _serverPlayerHandler = playerHandler;
             _snapshotCollector = snapshotAnalysisCollector;
             _serverElympicsUpdate = serverElympicsUpdate;
-            _isReplay = _serverElympicsUpdate is SnapshotReplayElympicsUpdateLoop;
-            if (_isReplay)
-                _gameStartTick = replayGameStartTick;
+            _replayLoop = _serverElympicsUpdate as ReplayResimulationLoop;
+            if (_replayLoop != null)
+                _gameStartTick = _replayLoop.GameStartTick;
             InitializeInternal(elympicsGameConfig, elympicsBehavioursManager);
             SwitchBehaviourToServer();
             HandlingClientsInServer = handlingClientsOverride;
             _gameEngineAdapter = gameEngineAdapter;
-            if (!_isReplay && snapshotAnalysisCollector is { IsRecording: true })
+            if (!IsReplay && snapshotAnalysisCollector is { IsRecording: true })
             {
                 ReplayRecorder = snapshotAnalysisCollector;
                 if (_gameEngineAdapter != null)
@@ -112,7 +111,7 @@ namespace Elympics
                 CreateScore(args.Data.Count);
                 HumanPlayers.UnionWith(args.Data.Where(data => !data.IsBot).Select(data => data.Player));
                 InitializedUtc = DateTime.UtcNow;
-                if (!_isReplay)
+                if (!IsReplay)
                     LogMatchData(args.Data);
                 _snapshotCollector?.Initialize(
                     Config,
@@ -131,7 +130,11 @@ namespace Elympics
 
         private void InitializeBotsAndClientInServer(InitialMatchPlayerDatasGuid data) => _serverPlayerHandler.InitializePlayersOnServer(data);
 
-        protected override bool ShouldDoElympicsUpdate() => Initialized;
+        protected override double MaxUpdateTimeWarningThreshold => IsReplay ? TickDuration : base.MaxUpdateTimeWarningThreshold;
+
+        protected override bool ShouldDoElympicsUpdate() => Initialized && (_replayLoop?.IsRunning ?? true);
+
+        private protected override bool ShouldContinueElympicsUpdates() => _replayLoop?.IsRunning ?? true;
 
         /// <remarks>Callbacks wait for the first tick. Once the game has ended, the rest run every frame.</remarks>
         protected override bool ShouldDispatchWhileIdle() => _gameEnded;
@@ -142,14 +145,14 @@ namespace Elympics
             using (ElympicsMarkers.Elympics_GatheringClientInputMarker.Auto())
                 _serverPlayerHandler.RetrieveInput(Tick);
 
-            if (!_isReplay)
+            if (!IsReplay)
             {
                 UpdateGameStart();
                 SendStartMessages();
             }
 
             var snapshot = _serverElympicsUpdate.GenerateSnapshot();
-            if (!_isReplay)
+            if (!IsReplay)
                 TerminateIfPlayersLeft();
             _currentSnapshot = ElympicsBehavioursManager.AddMetadataToSnapshot(snapshot);
         }
@@ -165,8 +168,13 @@ namespace Elympics
                 _snapshotCollector?.CaptureSnapshot(_previousSnapshot, _currentSnapshot);
             _previousSnapshot = _currentSnapshot;
 
-            SendQueuedRpcMessages();
-            _score?.SubmitIfEnabled(forceSend: _endGameRequested);
+            if (IsReplay)
+                DiscardQueuedRpcMessages();
+            else
+            {
+                SendQueuedRpcMessages();
+                _score?.SubmitIfEnabled(forceSend: _endGameRequested);
+            }
             _serverElympicsUpdate.FinalizeTick(_currentSnapshot);
             if (_endGameRequested)
             {
@@ -299,12 +307,12 @@ namespace Elympics
         /// A start scheduled later is after the current tick, so only RPCs sent after it are held, and only within a client's prediction lead.
         /// </remarks>
         internal override bool ShouldHoldPlayerRpc(ElympicsRpcMessage rpcMessage) =>
-            !IsLocalMode && rpcMessage.Sender >= 0 && !_gameStartTick.HasValue
+            !IsReplay && !IsLocalMode && rpcMessage.Sender >= 0 && !_gameStartTick.HasValue
             && rpcMessage.SentOnTick > Tick && rpcMessage.SentOnTick <= Tick + Config.PredictionHorizonTicks;
 
         internal override bool ShouldIgnorePlayerRpc(ElympicsRpcMessage rpcMessage)
         {
-            if (IsGameStartedAt(rpcMessage.SentOnTick))
+            if (IsReplay || IsGameStartedAt(rpcMessage.SentOnTick))
                 return false;
             if (IsSentFromMovedRequestedStart(rpcMessage))
             {
@@ -344,6 +352,18 @@ namespace Elympics
             for (var i = 0; i < _playerData!.Count; i++)
                 result.Add(new ResultMatchPlayerData { MatchmakerData = new[] { _score.GetScore(i) }, GameEngineData = Array.Empty<byte>() });
             return result;
+        }
+
+        /// <summary>Sets how many recorded ticks run per tick duration of wall time.</summary>
+        internal void SetReplaySpeed(double speed) => ElympicsUpdateDuration = TickDuration / Math.Max(speed, 0.01);
+
+        /// <summary>Runs a recorded connection callback at the dispatch point of the next tick, as the live one did.</summary>
+        internal void QueueRecordedPlayerCallback(ReplayCallbackKind kind, ElympicsPlayer player)
+        {
+            if (kind == ReplayCallbackKind.PlayerConnected)
+                QueueTickCallback(() => ElympicsBehavioursManager.OnPlayerConnected(player));
+            else
+                QueueTickCallback(() => ElympicsBehavioursManager.OnPlayerDisconnected(player));
         }
 
         private void OnPlayerReadyReceived(ElympicsPlayer player, long? tick) => Enqueue(() => AddReadyPlayer(player, tick));
@@ -481,8 +501,11 @@ namespace Elympics
         private TimeSpan GetGameplayTime(int playerIndex, DateTime currentTime) =>
             currentTime - (GameStartUtc ?? throw new InvalidOperationException("The game has not started yet"));
 
-        private void SubmitIntermediateScore(int playerIndex, float score, string metadata, DateTime utcTime, TimeSpan gameplayTime) =>
-            _gameEngineAdapter?.SubmitIntermediateScore(score, ElympicsPlayer.FromIndex(playerIndex), metadata, utcTime, gameplayTime);
+        private void SubmitIntermediateScore(int playerIndex, float score, string metadata, DateTime utcTime, TimeSpan gameplayTime)
+        {
+            if (!IsReplay)
+                _gameEngineAdapter?.SubmitIntermediateScore(score, ElympicsPlayer.FromIndex(playerIndex), metadata, utcTime, gameplayTime);
+        }
 
         internal override void SendRpcMessageList(ElympicsRpcMessageList rpcMessageList, bool reliable) =>
             _gameEngineAdapter?.BroadcastDataToPlayers(rpcMessageList, reliable);
@@ -512,6 +535,11 @@ namespace Elympics
 
         private void RequestEndGame(ResultMatchPlayerDatas? result, MatchEndReason reason)
         {
+            if (_replayLoop != null)
+            {
+                _replayLoop.RecordEndGameCall(Tick, reason);
+                return;
+            }
             if (_gameEnded)
             {
                 _logger.LogWarning("EndGame was called after the game had ended. Ignored.");

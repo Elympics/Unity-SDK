@@ -255,23 +255,6 @@ namespace Elympics
             return snapshotWithMetadata;
         }
 
-        public void AddStateMetaData(ElympicsSnapshotWithMetadata snapshotWithMetadata)
-        {
-            snapshotWithMetadata.Metadata = new List<ElympicsBehaviourMetadata>(snapshotWithMetadata.Metadata);
-            foreach (var (id, _) in snapshotWithMetadata.Data)
-            {
-                var elympicsBehaviour = _elympicsBehaviours.Behaviours[id];
-                var index = snapshotWithMetadata.Metadata.FindIndex(x => x.NetworkId == id);
-                if (index == -1)
-                    throw new Exception("No metadata found for id: " + id);
-
-                var oldMetadata = snapshotWithMetadata.Metadata[index];
-                var stateMetaData = elympicsBehaviour.GetStateMetadata();
-                var newMetaData = oldMetadata.WithStateMetadata(stateMetaData);
-                snapshotWithMetadata.Metadata[index] = newMetaData;
-            }
-        }
-
         internal void ApplySnapshot(ElympicsSnapshot elympicsSnapshot, StatePredictability statePredictability = StatePredictability.Both, bool ignoreTolerance = false)
         {
             ApplyFactoryBasedOnStatePredictability(elympicsSnapshot.Factory, statePredictability);

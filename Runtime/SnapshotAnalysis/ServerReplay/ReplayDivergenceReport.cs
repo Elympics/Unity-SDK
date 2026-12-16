@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using Elympics.Core.Logger;
 using UnityEngine;
@@ -17,6 +18,7 @@ namespace Elympics.SnapshotAnalysis
         internal const string FactoryField = "factory";
         internal const string MissingField = "(missing)";
         internal const string LayoutField = "(layout)";
+        internal const string ExceptionField = "(exception)";
         internal const string InMemoryPath = "(in memory)";
 
         private readonly HashSet<(int NetworkId, int ComponentIndex, string Field)> _reported = new();
@@ -46,7 +48,7 @@ namespace Elympics.SnapshotAnalysis
         /// <returns>Whether this is the first divergence of the field; later ones are dropped.</returns>
         public bool RecordDivergence(long tick, int networkId, string behaviourName, string component, int componentIndex, string field, string? resimulated, string? recorded)
         {
-            if (!_reported.Add((networkId, componentIndex, field)))
+            if (!_reported.Add((networkId, componentIndex, field)) && field != ExceptionField)
                 return false;
             _ = _divergedBehaviours.Add(networkId);
             DivergenceCount++;
@@ -104,7 +106,7 @@ namespace Elympics.SnapshotAnalysis
         /// <summary>The report path: the given one, else next to the replay file, else under <see cref="Application.persistentDataPath"/>.</summary>
         public static string ResolvePath(string? configuredPath, string? replayPath, Guid matchId)
         {
-            var fileName = $"replay-report-{(matchId == Guid.Empty ? DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") : matchId.ToString())}.json";
+            var fileName = $"replay-report-{(matchId == Guid.Empty ? DateTime.UtcNow.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) : matchId.ToString())}.json";
             if (!string.IsNullOrWhiteSpace(configuredPath))
             {
                 var endsWithSeparator = configuredPath![^1] is '/' or '\\';

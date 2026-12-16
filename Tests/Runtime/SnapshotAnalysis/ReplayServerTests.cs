@@ -68,6 +68,7 @@ namespace Elympics.Tests.SnapshotAnalysis
         public void TearDown()
         {
             ReplayControllerHooks.Host = _previousHost;
+            ReplayResimulationLoop.BeforeReportWrite = null;
             if (_serverObject != null)
                 Object.DestroyImmediate(_serverObject);
             if (_clientObject != null)
@@ -116,6 +117,43 @@ namespace Elympics.Tests.SnapshotAnalysis
             Assert.That(_sink.MatchEndedCount, Is.EqualTo(1));
             Assert.That(_sink.FailureMessage, Does.Contain("report"));
             Assert.That(_sink.FailedBeforeEnd, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator AReportThatCannotBeFormattedFailsTheMatchAndStillEndsIt()
+        {
+            ReplayResimulationLoop.BeforeReportWrite = () => throw new InvalidOperationException("report broke");
+            StartServer(CreateReplay());
+            LogAssert.Expect(LogType.Exception, new Regex("report broke"));
+
+            yield return PlayUntilFinished();
+
+            Assert.That(_sink.MatchEndedCount, Is.EqualTo(1));
+            Assert.That(_sink.FailureMessage, Does.Contain("report"));
+            Assert.That(_sink.FailedBeforeEnd, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator AGameExceptionIsReportedAtItsTickAndTheReplayCarriesOn()
+        {
+            _counter.ThrowAtTick = TamperedTick;
+            StartServer(CreateReplay());
+            LogAssert.Expect(LogType.Exception, new Regex("game broke"));
+            LogAssert.Expect(LogType.Warning, new Regex($"tick {TamperedTick}: network id -1 .*exception"));
+
+            yield return PlayUntilFinished();
+
+            Assert.That(_loop.Report.TicksSimulated, Is.EqualTo(LastTick + 1));
+            Assert.That(_sink.MatchEndedCount, Is.EqualTo(1));
+            Assert.That(_loop.Report.FirstDivergentTick, Is.EqualTo(TamperedTick));
+            var report = ReadReport();
+            Assert.That(report.firstDivergentTick, Is.EqualTo(TamperedTick));
+            Assert.That(report.divergences, Has.Count.EqualTo(1));
+            Assert.That(report.divergences[0].tick, Is.EqualTo(TamperedTick));
+            Assert.That(report.divergences[0].field, Is.EqualTo(ReplayDivergenceReport.ExceptionField));
+            Assert.That(report.divergences[0].component, Is.EqualTo(nameof(InvalidOperationException)));
+            Assert.That(report.divergences[0].resimulated, Is.EqualTo("game broke"));
+            Assert.That(_counter.Sum.Value, Is.EqualTo(CalculateExpectedSum(LastTick)));
         }
 
         [UnityTest]
@@ -513,6 +551,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             public ElympicsInt Sum = new();
             public long EndGameAtTick = -1;
             public long AnnounceAtTick = -1;
+            public long ThrowAtTick = -1;
             public List<(long Tick, int Player)> Connected { get; } = new();
             public List<(long Tick, int Value)> Pings { get; } = new();
 
@@ -525,6 +564,8 @@ namespace Elympics.Tests.SnapshotAnalysis
                     Announce();
                 if (Elympics.Tick == EndGameAtTick)
                     Elympics.EndGame();
+                if (Elympics.Tick == ThrowAtTick)
+                    throw new InvalidOperationException("game broke");
             }
 
             public void OnInputForClient(IInputWriter inputSerializer) { }

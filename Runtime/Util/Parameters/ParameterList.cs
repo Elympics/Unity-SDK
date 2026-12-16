@@ -52,7 +52,7 @@ namespace Elympics
         /// <summary>The replay of <see cref="LaunchMode"/> snapshotReplay: a path or an http(s) URL. Defaults to the game config's snapshot file path.</summary>
         public readonly Parameter<string> ReplayPath = new("ELYMPICS_REPLAY_PATH", "elympicsReplayPath", "elympics-replay-path");
 
-        /// <summary>Where a server-role replay writes its divergence report: a file path, or a directory ending with a separator. Defaults to next to the replay file, else the persistent data path.</summary>
+        /// <summary>Where a server-role replay writes its divergence report: a file path or a directory (an existing one, or a path ending with a separator). Defaults to next to the replay file, else the persistent data path.</summary>
         public readonly Parameter<string> ReplayReport = new("ELYMPICS_REPLAY_REPORT", "elympicsReplayReport", "elympics-replay-report");
 
         /// <summary>The user ID of the player to replay as in <see cref="LaunchMode"/> snapshotReplay. If unset or not in the replay, <see cref="ReplayPlayer"/> picks the player, else the lowest-numbered human player.</summary>

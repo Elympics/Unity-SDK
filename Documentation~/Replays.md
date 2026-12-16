@@ -15,10 +15,12 @@ In the Editor, the Replay Controller drives play, pause and seeking.
 ## Server view: re-simulation and divergence report
 
 A replay can also run in the **server role**. The Replay Controller's "Server view" toggle starts one in the Editor, and
-a server build (`UNITY_SERVER`) always does. The game's server code runs for real (`OnServerInit`, bots, `ElympicsUpdate`)
+a server build (`UNITY_SERVER`) always does. The game's server code runs for real (`OnServerInit`, `ElympicsUpdate`)
 on the recorded inputs, the recorded RPCs that were invoked and the recorded `OnPlayerConnected` / `OnPlayerDisconnected`
 callbacks, each at its tick. After every tick the result is compared with the recorded state of that tick, and the recorded
 state is installed before the next tick, so one divergence does not cascade into the following ticks.
+Bot callbacks (`OnBotsOnServerInit`, `OnInputForBot`) don't run: bots act through their recorded inputs. A tick where game code
+throws is logged and reported as an `(exception)` entry, and the replay carries on from the recorded state.
 
 Nothing leaves the process: no snapshots or RPCs are sent, no score is submitted, and `EndGame` called by game code is
 only noted in the report. Seeking installs the recorded state of the target tick and continues from the next one. Callbacks
@@ -74,11 +76,12 @@ otherwise under `Application.persistentDataPath`. The path is logged, with a one
 - `replay`: where the replay came from (`(in memory)` if it has no path), its format, game, game version and SDK, the first and
   last recorded tick, whether it has RPC and callback logs (`false` for format 0.2.0, where divergence is expected wherever
   the game uses RPCs or connection callbacks) and whether it ends with its end record (`complete`).
-- `ticksSimulated`, and `firstDivergentTick` (`-1` if the game never diverged).
+- `ticksSimulated` (every simulated tick, including ticks simulated again after an Editor seek), and `firstDivergentTick` (`-1` if the game never diverged).
 - `ignoredEndGame`: the tick (`-1` if none) and the match end reason of the first `EndGame` call by game code, which was ignored.
 - `divergences`: the first divergence of each behaviour field. `component` and `componentIndex` (its position among the
   behaviour's observed components) tell fields with the same name apart; both are empty and `-1` for a divergence outside a
-  component, which has `factory`, `(layout)` or `(missing)` as its `field`.
+  component, which has `factory`, `(layout)`, `(missing)` or `(exception)` as its `field`. An `(exception)` entry has the exception
+  type name as its `component` and the message as `resimulated`; every tick that throws gets one.
 
 Each divergence is also logged as a warning. Replay with the scene and game version that recorded the match, or the report
 will name behaviours the scene lacks.

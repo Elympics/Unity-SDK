@@ -2,7 +2,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using Elympics.Core.Logger;
 using Elympics.SnapshotAnalysis;
@@ -52,6 +51,8 @@ namespace Elympics.ElympicsSystems
         private long? _pendingSeek;
         private bool _isReportWritten;
 
+        internal static Action? BeforeReportWrite;
+
         public long Tick { get; private set; }
 
         public long? GameStartTick => _replay.GameStartTick;
@@ -82,6 +83,8 @@ namespace Elympics.ElympicsSystems
             _replayPath = replayPath;
             _matchId = replay.InitData.CollectorMatchData.MatchId ?? Guid.Empty;
 
+            if (replay.Snapshots.Count == 0)
+                throw new ElympicsException("The replay has no snapshots to play.");
             _firstTick = replay.Snapshots.Keys.Min();
             _lastTick = replay.Snapshots.Keys.Max();
             Tick = _firstTick == 0 ? 0 : _firstTick + 1;
@@ -110,7 +113,7 @@ namespace Elympics.ElympicsSystems
                 _pendingSeek = null;
                 return;
             }
-            tick = Math.Max(_firstTick, Math.Min(tick, _lastTick));
+            tick = Math.Clamp(tick, _firstTick, _lastTick);
             if (!_server.Initialized)
             {
                 _pendingSeek = tick;
@@ -134,10 +137,18 @@ namespace Elympics.ElympicsSystems
                 Install(seek);
             }
 
-            SetBoundaryConditions();
+            try
+            {
+                SetBoundaryConditions();
 
-            using (ElympicsMarkers.Elympics_ElympicsUpdateMarker.Auto())
-                _behavioursManager.ElympicsUpdate();
+                using (ElympicsMarkers.Elympics_ElympicsUpdateMarker.Auto())
+                    _behavioursManager.ElympicsUpdate();
+            }
+            catch (Exception e)
+            {
+                ElympicsLogger.LogException(e);
+                _ = Report.RecordDivergence(Tick, -1, string.Empty, e.GetType().Name, -1, ReplayDivergenceReport.ExceptionField, e.Message, string.Empty);
+            }
 
             var snapshot = _behavioursManager.GetLocalSnapshot();
             snapshot.Tick = Tick;
@@ -292,7 +303,7 @@ namespace Elympics.ElympicsSystems
                 if (behaviour.CollectStateDifferences(resimulated, recorded, _differences))
                     return;
             }
-            catch (EndOfStreamException)
+            catch (Exception)
             {
                 if (!Report.IsReported(networkId, -1, ReplayDivergenceReport.LayoutField))
                     _ = Report.RecordDivergence(Tick, networkId, behaviour.gameObject.name, string.Empty, -1, ReplayDivergenceReport.LayoutField, $"{resimulated.Length} bytes", $"{recorded.Length} bytes");
@@ -320,9 +331,18 @@ namespace Elympics.ElympicsSystems
             {
                 _isReportWritten = true;
                 ElympicsLogger.LogInfo(Report.FormatSummary());
-                ReportPath = ReplayDivergenceReport.ResolvePath(_configuredReportPath, _replayPath, _matchId);
-                if (!Report.TryWrite(ReportPath, Report.FormatReport(_replay, _replayPath, _firstTick, _lastTick)))
+                try
+                {
+                    BeforeReportWrite?.Invoke();
+                    ReportPath = ReplayDivergenceReport.ResolvePath(_configuredReportPath, _replayPath, _matchId);
+                    if (!Report.TryWrite(ReportPath, Report.FormatReport(_replay, _replayPath, _firstTick, _lastTick)))
+                        _lifecycleSink?.MatchFailed("The replay divergence report could not be written.");
+                }
+                catch (Exception e)
+                {
+                    ElympicsLogger.LogException(e);
                     _lifecycleSink?.MatchFailed("The replay divergence report could not be written.");
+                }
             }
             _lifecycleSink?.MatchEnded(_matchId);
         }

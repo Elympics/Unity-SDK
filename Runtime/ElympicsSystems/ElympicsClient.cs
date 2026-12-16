@@ -50,10 +50,6 @@ namespace Elympics
         /// <summary>Disposes the match connection even if initialization did not finish. Safe to use in teardown, unlike <see cref="MatchConnectClient"/>.</summary>
         internal void DisposeMatchConnectClient() => _matchConnectClient?.Dispose();
         private IMatchClient _matchClient;
-        private IReplayManipulator? _replayManipulator;
-
-        /// <summary>The replay UI that follows the playback. It gets every tick the replay predicts.</summary>
-        internal void SetReplayManipulator(IReplayManipulator? manipulator) => _replayManipulator = manipulator;
 
         // Prediction
         private IRoundTripTimeCalculator _roundTripTimeCalculator;
@@ -527,7 +523,7 @@ namespace Elympics
                         ProcessSnapshot(Tick);
 
                     _previousTick = Tick;
-                    _replayManipulator?.SetCurrentTick(Tick);
+                    ReplayControl?.ReportTick(Tick);
                 }
                 else
                     DispatchTickCallbacks();

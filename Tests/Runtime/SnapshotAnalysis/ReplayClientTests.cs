@@ -115,7 +115,7 @@ namespace Elympics.Tests.SnapshotAnalysis
         }
 
         [UnityTest]
-        public IEnumerator ServerRpcIsInvokedOnceWithTheStateOfItsTickEvenWhenSentOnBothChannels()
+        public IEnumerator ServerRpcIsInvokedOnceWithTheStateOfItsTick()
         {
             StartClientWithPing();
 
@@ -223,15 +223,15 @@ namespace Elympics.Tests.SnapshotAnalysis
         }
 
         [Test]
-        public void RepeatedInputKeepsTheTickItWasSentFor([Values] bool format020)
+        public void RepeatedInputKeepsTheTickItWasSentFor([Values] bool format_0_2_0)
         {
             const long lastReceivedTick = GameStartTick + 2;
             var replay = CreateReplay();
             var lastReceived = replay.AppliedInputsByTick[(lastReceivedTick, 0)].Input;
             for (var tick = lastReceivedTick + 1; tick <= lastReceivedTick + 3; tick++)
                 replay.AppliedInputsByTick[(tick, 0)] = new AppliedInput { Input = lastReceived, IsRepeated = true };
-            if (format020)
-                replay = replay.ToFormat020();
+            if (format_0_2_0)
+                replay = replay.ToFormat_0_2_0();
             var client = new ReplayMatchClient(replay, ElympicsPlayer.FromIndex(0));
 
             Assert.IsFalse(client.TryGetInput(GameStartTick - 1, out _));
@@ -535,17 +535,17 @@ namespace Elympics.Tests.SnapshotAnalysis
         {
             var players = ReplayFixture_0_2_0.CreatePlayers();
 
-            Assert.That(ReplayPlayerSelector.Select(players, ReplayFixture_0_2_0.SecondUserId, 0).Player, Is.EqualTo(ElympicsPlayer.FromIndex(1)));
-            Assert.That(ReplayPlayerSelector.Select(players, null, 1).Player, Is.EqualTo(ElympicsPlayer.FromIndex(1)));
-            Assert.That(ReplayPlayerSelector.Select(players, null, null).Player, Is.EqualTo(ElympicsPlayer.FromIndex(0)));
+            Assert.That(ReplayClientInitializer.SelectPlayer(players, ReplayFixture_0_2_0.SecondUserId, 0).Player, Is.EqualTo(ElympicsPlayer.FromIndex(1)));
+            Assert.That(ReplayClientInitializer.SelectPlayer(players, null, 1).Player, Is.EqualTo(ElympicsPlayer.FromIndex(1)));
+            Assert.That(ReplayClientInitializer.SelectPlayer(players, null, null).Player, Is.EqualTo(ElympicsPlayer.FromIndex(0)));
             LogAssert.Expect(LogType.Warning, new Regex("user ID"));
-            Assert.That(ReplayPlayerSelector.Select(players, Guid.NewGuid(), 1).Player, Is.EqualTo(ElympicsPlayer.FromIndex(1)));
+            Assert.That(ReplayClientInitializer.SelectPlayer(players, Guid.NewGuid(), 1).Player, Is.EqualTo(ElympicsPlayer.FromIndex(1)));
 
             players[0].IsBot = true;
             players[1].IsBot = false;
-            Assert.That(ReplayPlayerSelector.Select(players, null, null).Player, Is.EqualTo(ElympicsPlayer.FromIndex(1)));
+            Assert.That(ReplayClientInitializer.SelectPlayer(players, null, null).Player, Is.EqualTo(ElympicsPlayer.FromIndex(1)));
             players[1].IsBot = true;
-            Assert.That(ReplayPlayerSelector.Select(players, null, null).Player, Is.EqualTo(ElympicsPlayer.FromIndex(0)));
+            Assert.That(ReplayClientInitializer.SelectPlayer(players, null, null).Player, Is.EqualTo(ElympicsPlayer.FromIndex(0)));
         }
 
         private void StartClientWithPing(long pingTick = PingTick, long firstSentTick = -1)
@@ -569,7 +569,6 @@ namespace Elympics.Tests.SnapshotAnalysis
             return CreateReplay(firstSentTick).WithSentRpcs(new[]
             {
                 new SentRpcRecord { Tick = pingTick, Channel = ReplayChannel.Reliable, Messages = new[] { rpc } },
-                new SentRpcRecord { Tick = pingTick, Channel = ReplayChannel.Unreliable, Messages = new[] { rpc } },
             });
         }
 
@@ -589,7 +588,7 @@ namespace Elympics.Tests.SnapshotAnalysis
 
         private void StartClient(SnapshotReplayData replay, ElympicsPlayer? player = null)
         {
-            var chosen = ReplayPlayerSelector.Select(replay.InitData.PlayerData, null, player is { } p ? (int)p : null);
+            var chosen = ReplayClientInitializer.SelectPlayer(replay.InitData.PlayerData, null, player is { } p ? (int)p : null);
             _matchClient = new ReplayMatchClient(replay, chosen.Player);
             var connectClient = new ReplayMatchConnectClient(_matchClient, ReplayClientInitializer.CreateMatchInitialData(replay.InitData), chosen.UserId);
             _clientObject = new GameObject("Elympics Client", typeof(ElympicsClient), typeof(ElympicsBehavioursManager), typeof(ElympicsFactory));
@@ -778,7 +777,7 @@ namespace Elympics.Tests.SnapshotAnalysis
         };
 
         /// <summary>Moves the received inputs into each snapshot's input window, as format 0.2.0 stored them.</summary>
-        public static SnapshotReplayData ToFormat020(this SnapshotReplayData data)
+        public static SnapshotReplayData ToFormat_0_2_0(this SnapshotReplayData data)
         {
             foreach (var ((tick, player), applied) in data.AppliedInputsByTick!)
                 if (!applied.IsRepeated)

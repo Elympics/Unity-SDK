@@ -1,7 +1,6 @@
 #nullable enable
 
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using MatchTcpClients.Synchronizer;
@@ -228,47 +227,14 @@ namespace Elympics.SnapshotAnalysis
         {
             if (records == null)
                 return;
-            var channels = new Dictionary<long, List<(ElympicsRpcMessage Message, ReplayChannel Channel, bool Matched)>>();
             foreach (var record in records)
             {
-                if (!channels.TryGetValue(record.Tick, out var entries))
-                    channels[record.Tick] = entries = new();
+                if (!_rpcsByTick.TryGetValue(record.Tick, out var list))
+                    _rpcsByTick[record.Tick] = list = new ElympicsRpcMessageList();
                 foreach (var message in record.Messages)
-                {
-                    if (!TryMatchOtherChannel(entries, message, record.Channel))
-                        entries.Add((message, record.Channel, false));
-                }
-            }
-            foreach (var (tick, entries) in channels)
-            {
-                var list = new ElympicsRpcMessageList();
-                foreach (var entry in entries)
-                    list.Messages.Add(entry.Message);
-                _rpcsByTick[tick] = list;
+                    list.Messages.Add(message);
             }
         }
-
-        /// <summary>A message the server sent on both channels is one RPC.</summary>
-        private static bool TryMatchOtherChannel(List<(ElympicsRpcMessage Message, ReplayChannel Channel, bool Matched)> entries, ElympicsRpcMessage message, ReplayChannel channel)
-        {
-            for (var i = 0; i < entries.Count; i++)
-            {
-                var entry = entries[i];
-                if (entry.Matched || entry.Channel == channel || !AreSameRpc(entry.Message, message))
-                    continue;
-                entries[i] = (entry.Message, entry.Channel, true);
-                return true;
-            }
-            return false;
-        }
-
-        private static bool AreSameRpc(ElympicsRpcMessage a, ElympicsRpcMessage b) =>
-            a.NetworkId == b.NetworkId
-            && a.MethodId == b.MethodId
-            && a.Sender == b.Sender
-            && a.SentOnTick == b.SentOnTick
-            && a.ExecuteNotBeforeTick == b.ExecuteNotBeforeTick
-            && StructuralComparisons.StructuralEqualityComparer.Equals(a.Arguments, b.Arguments);
 
         public void AddInputToSendBuffer(ElympicsInput input) => DiscardedSendCount++;
         public void SendRpcMessageList(ElympicsRpcMessageList rpcMessageList, bool reliable) => DiscardedSendCount++;

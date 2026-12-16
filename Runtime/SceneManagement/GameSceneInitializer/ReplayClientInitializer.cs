@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using Elympics.Communication.Models.Public;
+using Elympics.Core.Logger;
 using Elympics.SnapshotAnalysis;
 using Elympics.SnapshotAnalysis.Retrievers;
 
@@ -30,14 +31,14 @@ namespace Elympics
         protected override void InitializeClient(ElympicsClient client, ElympicsGameConfig gameConfig)
         {
             var replay = _retriever.Replay;
-            var chosen = ReplayPlayerSelector.Select(replay.InitData.PlayerData, _userId, _player);
+            var chosen = SelectPlayer(replay.InitData.PlayerData, _userId, _player);
             var matchClient = new ReplayMatchClient(replay, chosen.Player);
             var connectClient = new ReplayMatchConnectClient(matchClient, CreateMatchInitialData(replay.InitData), chosen.UserId);
 
             client.InitializeInternal(gameConfig, connectClient, matchClient, chosen, ElympicsBehavioursManager, gameConfig.MaxPlayers);
 
             _manipulator = _getManipulator?.Invoke() ?? new NullReplayManipulator();
-            client.SetReplayManipulator(_manipulator);
+            client.ReplayControl!.SetManipulator(_manipulator);
             _manipulator.LoadReplay(client.ReplayControl!, replay);
         }
 
@@ -46,6 +47,25 @@ namespace Elympics
             _manipulator?.UnloadReplay();
             _manipulator = null;
             base.Dispose();
+        }
+
+        internal static InitialMatchPlayerDataGuid SelectPlayer(IList<InitialMatchPlayerDataGuid>? players, Guid? userId, int? player)
+        {
+            if (players == null || players.Count == 0)
+                throw new ElympicsException("The replay has no players to replay as.");
+
+            var byUserId = userId is { } id ? players.FirstOrDefault(x => x.UserId == id) : null;
+            if (userId != null && byUserId == null)
+                ElympicsLogger.LogWarning($"The replay has no player with user ID {userId}. Falling back to the requested player index or the lowest-numbered human player.");
+
+            var byIndex = player is { } index ? players.FirstOrDefault(x => (int)x.Player == index) : null;
+            if (byUserId == null && player != null && byIndex == null)
+                ElympicsLogger.LogWarning($"The replay has no player with index {player}. Falling back to the lowest-numbered human player.");
+
+            return byUserId
+                ?? byIndex
+                ?? players.Where(x => !x.IsBot).OrderBy(x => (int)x.Player).FirstOrDefault()
+                ?? players.OrderBy(x => (int)x.Player).First();
         }
 
         internal static MatchInitialData CreateMatchInitialData(SnapshotSaverInitData initData)

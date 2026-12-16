@@ -16,6 +16,7 @@ namespace Elympics.SnapshotAnalysis
         private readonly double _ticksPerSecond;
         private double _speed = 1;
         private Action<long>? _seek;
+        private IReplayManipulator? _manipulator;
 
         public ReplayTickSource(ReplayMatchClient replay, ElympicsGameConfig config)
         {
@@ -25,6 +26,10 @@ namespace Elympics.SnapshotAnalysis
         }
 
         internal void Connect(Action<long> seek) => _seek = seek;
+
+        internal void SetManipulator(IReplayManipulator? manipulator) => _manipulator = manipulator;
+
+        internal void ReportTick(long tick) => _manipulator?.SetCurrentTick(tick);
 
         public bool IsPlaying { get; private set; } = true;
 

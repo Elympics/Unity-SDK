@@ -2,7 +2,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Linq;
 using Elympics.Communication.Models.Public;
 using Elympics.Core.Logger;
@@ -77,12 +76,8 @@ namespace Elympics
                 IsReplay = true,
                 QueueName = match.QueueName ?? string.Empty,
                 RegionName = match.RegionName ?? string.Empty,
-                CustomRoomData = match.CustomRoomData == null
-                    ? new Dictionary<Guid, IReadOnlyDictionary<string, string>>()
-                    : match.CustomRoomData.ToDictionary(x => x.Key, x => (IReadOnlyDictionary<string, string>)new ReadOnlyDictionary<string, string>(x.Value)),
-                CustomMatchmakingData = match.CustomMatchmakingData == null
-                    ? new Dictionary<string, string>()
-                    : match.CustomMatchmakingData.ToDictionary(x => x.Key, x => x.Value),
+                CustomRoomData = ReplayCustomDataConverter.CreateRoomData(match),
+                CustomMatchmakingData = ReplayCustomDataConverter.CreateMatchmakingData(match),
                 ExternalGameData = initData.ExternalGameData,
                 PlayerInitialDatas = initData.PlayerData.Select(x => new PlayerInitialData
                 {

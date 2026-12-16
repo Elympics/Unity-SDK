@@ -8,7 +8,7 @@ using UnityEngine;
 namespace Elympics
 {
     [Serializable]
-    public class ElympicsList<T> : ElympicsVar, IEnumerable<T> where T : ElympicsVar, new()
+    public class ElympicsList<T> : ElympicsVar, IEnumerable<T>, IPartiallyReadingVar where T : ElympicsVar, new()
     {
         private Func<T> _factoryFunc;
         [SerializeField] private List<T> values;

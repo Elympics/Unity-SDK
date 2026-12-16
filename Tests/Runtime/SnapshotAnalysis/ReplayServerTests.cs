@@ -46,6 +46,8 @@ namespace Elympics.Tests.SnapshotAnalysis
         private readonly Dictionary<long, byte[]> _states = new();
         private List<ElympicsBehaviourMetadata> _metadata;
         private FactoryState _factory;
+        private Func<IReplayManipulator> _previousGetManipulator;
+        private Func<bool> _previousUseServerView;
 
         [SetUp]
         public void SetUp()
@@ -59,14 +61,16 @@ namespace Elympics.Tests.SnapshotAnalysis
             _manipulator = new CapturingManipulator();
             _sink = new CapturingSink();
             _reportPath = Path.Combine(Application.temporaryCachePath, $"replay-server-test-{Guid.NewGuid():N}.txt");
+            _previousGetManipulator = ReplayControllerHooks.GetManipulator;
+            _previousUseServerView = ReplayControllerHooks.UseServerView;
             ReplayControllerHooks.GetManipulator = () => _manipulator;
         }
 
         [TearDown]
         public void TearDown()
         {
-            ReplayControllerHooks.GetManipulator = null;
-            ReplayControllerHooks.UseServerView = null;
+            ReplayControllerHooks.GetManipulator = _previousGetManipulator;
+            ReplayControllerHooks.UseServerView = _previousUseServerView;
             if (_serverObject != null)
                 Object.DestroyImmediate(_serverObject);
             if (_clientObject != null)

@@ -1,7 +1,5 @@
 #nullable enable
 
-using System;
-using System.Collections.ObjectModel;
 using System.Linq;
 using Elympics.ElympicsSystems;
 using Elympics.SnapshotAnalysis;
@@ -75,16 +73,16 @@ namespace Elympics
                 MatchmakerData = x.MatchmakerData,
                 GameEngineData = x.GameEngineData,
                 RoomId = x.RoomId,
-                TeamIndex = x.TeamIndex
+                TeamIndex = x.TeamIndex,
+                Nickname = x.Nickname,
+                NicknameType = x.NicknameType.ToString(),
+                CustomData = x.CustomData
             }).ToList(),
             MatchId = initData.CollectorMatchData.MatchId,
             QueueName = initData.CollectorMatchData.QueueName,
             RegionName = initData.CollectorMatchData.RegionName,
-            CustomRoomData = initData.CollectorMatchData.CustomRoomData == null
-                ? null
-                : new ReadOnlyDictionary<Guid, System.Collections.Generic.IReadOnlyDictionary<string, string>>(
-                    initData.CollectorMatchData.CustomRoomData.ToDictionary(x => x.Key, x => (System.Collections.Generic.IReadOnlyDictionary<string, string>)new ReadOnlyDictionary<string, string>(x.Value))),
-            CustomMatchmakingData = initData.CollectorMatchData.CustomMatchmakingData?.ToDictionary(x => x.Key, x => x.Value),
+            CustomRoomData = ReplayCustomDataConverter.CreateRoomData(initData.CollectorMatchData),
+            CustomMatchmakingData = ReplayCustomDataConverter.CreateMatchmakingData(initData.CollectorMatchData),
             ExternalGameData = initData.ExternalGameData
         };
     }

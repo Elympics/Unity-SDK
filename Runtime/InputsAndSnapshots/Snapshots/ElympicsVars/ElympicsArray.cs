@@ -7,7 +7,7 @@ using UnityEngine;
 namespace Elympics
 {
     [Serializable]
-    public class ElympicsArray<T> : ElympicsVar where T : ElympicsVar, new()
+    public class ElympicsArray<T> : ElympicsVar, IPartiallyReadingVar where T : ElympicsVar, new()
     {
         [SerializeField] private T[] values;
         public IReadOnlyList<T> Values => values;

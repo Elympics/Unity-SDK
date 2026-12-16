@@ -94,7 +94,12 @@ namespace Elympics.ElympicsSystems
 
         public void RecordEndGameCall(long tick, MatchEndReason reason) => Report.NoteGameCodeEndGame(tick, reason);
 
-        public void SetIsPlaying(bool isPlaying) => _isPlaying = isPlaying;
+        public void SetIsPlaying(bool isPlaying)
+        {
+            if (isPlaying && !_isPlaying)
+                _server.ResetTimer();
+            _isPlaying = isPlaying;
+        }
 
         public void SetSpeed(double speed) => _server.SetReplaySpeed(speed);
 
@@ -171,6 +176,7 @@ namespace Elympics.ElympicsSystems
         private void Install(long tick)
         {
             _pendingSeek = null;
+            _server.ResetTimer();
             ApplyRecorded(tick);
             _behavioursManager.CommitVars();
             Tick = tick + 1;

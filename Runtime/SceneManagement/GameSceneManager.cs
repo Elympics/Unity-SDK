@@ -90,11 +90,18 @@ namespace Elympics
             }
         }
 
+        private static Action<string, bool> CreateExitAction(bool isReplay) => (_, isError) =>
+        {
+            if (isReplay && isError)
+                ExitUtility.ExitCode = 1;
+            ExitUtility.ExitGame();
+        };
+
         private async UniTask RunFromLaunchModeParameterAsync()
         {
             var launcherTracker = ElympicsMatchLauncher.Current?.TrackParameterMatch();
             var isReplay = LaunchDataFromParameters.Normalize(ApplicationParameters.Parameters.LaunchMode.GetValue()) == LaunchDataFromParameters.SnapshotReplay;
-            var sink = new ExitAfterMatchSink(_ => ExitUtility.ExitGame(), launcherTracker, !isReplay || Application.isBatchMode);
+            var sink = new ExitAfterMatchSink(CreateExitAction(isReplay), launcherTracker, !isReplay || Application.isBatchMode);
             try
             {
                 var parameters = ApplicationParameters.Parameters;

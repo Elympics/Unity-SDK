@@ -394,6 +394,8 @@ namespace Elympics
                         if (differences == null)
                             break;
                         differences.Add(difference);
+                        if (backingField is IPartiallyReadingVar)
+                            return false;
                     }
 
                     if (!areEqual && differences == null)

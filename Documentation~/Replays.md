@@ -24,7 +24,7 @@ Nothing leaves the process: no snapshots or RPCs are sent, no score is submitted
 only noted in the report. Seeking installs the recorded state of the target tick and continues from the next one. Callbacks
 and RPCs of the skipped ticks do not run. In a batchmode server build the replay runs faster than real time and the process
 exits when it ends: with code 0 when the report is written, also when the game diverged, and with code 1 when the report
-could not be written.
+could not be written or the replay could not start (load, validation, scene initialization).
 
 Run it headless on a server build:
 

@@ -3,7 +3,9 @@ variables:
   DOTNET_VERSION: "8.0"
   DOTNET_ROOT: /usr/share/dotnet
   MESSAGEPACK_VERSION: "2.5.124"
+  # A new protoc or yq version also needs its file in the package registry, see download_package.sh.
   PROTOC_VERSION: "34.1"
+  PROTOC_SHA256: "af27ea66cd26938fe48587804ca7d4817457a08350021a1c6e23a27ccc8c6904"
   UNITY_ACTIVATION_FILE: ./unity3d.alf
   YQ_VERSION: "v4.54.1"
   YQ_SHA256: "8e34fc298390875de416e6a4afcb8cabeceb25d9aa8506c1a2f9353cf702ea5f"
@@ -200,8 +202,8 @@ workflow:
 
 .install_yq:
   script: &install_yq
-    - wget -qO /usr/local/bin/yq "https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}/yq_linux_amd64"
-      && echo "${YQ_SHA256}  /usr/local/bin/yq" | sha256sum -c -
+    - ./.scripts/ci/download_package.sh yq "$YQ_VERSION" yq_linux_amd64 "$YQ_SHA256"
+      "https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}/yq_linux_amd64" /usr/local/bin/yq
       && chmod +x /usr/local/bin/yq
 
 .install_dotnet:
@@ -270,7 +272,8 @@ detect-tested-release-merge:
   variables:
     GIT_DEPTH: 0
   before_script:
-    - apk add --no-cache bash git curl jq
+    # Alpine's built-in wget lacks the options download_package.sh uses.
+    - apk add --no-cache bash git curl jq wget
     - *install_yq
   script:
     - ./.scripts/ci/detect_tested_release_merge.sh skip.env
@@ -623,7 +626,8 @@ verify-compiled-protos:
   cache: []
   before_script:
     - *skip_if_tested
-    - wget "https://github.com/protocolbuffers/protobuf/releases/download/v${PROTOC_VERSION}/protoc-${PROTOC_VERSION}-linux-x86_64.zip" -O protoc.zip
+    - ./.scripts/ci/download_package.sh protoc "$PROTOC_VERSION" "protoc-${PROTOC_VERSION}-linux-x86_64.zip" "$PROTOC_SHA256"
+      "https://github.com/protocolbuffers/protobuf/releases/download/v${PROTOC_VERSION}/protoc-${PROTOC_VERSION}-linux-x86_64.zip" protoc.zip
     - unzip -o protoc.zip -d /usr/local
   script:
     - cd "$PROTO_SCHEMAS_DIR"

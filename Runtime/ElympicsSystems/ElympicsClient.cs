@@ -539,7 +539,11 @@ namespace Elympics
                 _logToFile?.LogNetworkDetailsToFile(_tickSource.Results);
         }
 
-        protected override void ElympicsRenderUpdate(in RenderData renderData) => ElympicsBehavioursManager.Render(renderData);
+        protected override void ElympicsRenderUpdate(in RenderData renderData)
+        {
+            ElympicsBehavioursManager.Render(renderData);
+            ReplayControl?.ReportRender();
+        }
 
         private void CheckIfPredictionIsBlocked()
         {

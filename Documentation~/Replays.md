@@ -12,6 +12,22 @@ the server sent to that player, so the game never predicts from state its live c
 
 In the Editor, the Replay Controller drives play, pause and seeking.
 
+### Opening, input files and hosts
+
+- **Opening tick.** A replay opens at the recorded game start tick (`SnapshotReplayData.GameStartTick`), or at the first
+  tick when the file has none. Earlier ticks stay reachable by seeking back. A replay from the launch mode parameter
+  plays at once; a launch that asks to start paused (the internal `StartPaused` option) waits for a host to play it.
+  The Editor's Replay Controller still opens at the first recorded snapshot, paused.
+- **Splash screen.** In players, a launch mode parameter of `snapshotReplay` stops the Unity splash screen at once,
+  before the first scene. Live games keep it.
+- **Replay file URLs.** Besides `http(s)` URLs and local paths (not on WebGL), `blob:` URLs are accepted, such as a file
+  a web page picked.
+- **Gzipped files.** The SDK doesn't decompress: `GZipStream` has failed on Unity WebGL with native-library errors. A
+  file that starts with the gzip magic (`1F 8B`) fails to load with "The replay file is gzipped; decompress it before
+  loading." A host that has gzipped files decompresses them itself and passes the bytes through the in-memory launch.
+- **How a host controls a replay.** Play, stop, speed (0.25 to 8), moving to a tick and the playback state are internal to
+  the package and reached by the PlayPad package, which reports them to its web host. They are not public API.
+
 ## Server view: re-simulation and divergence report
 
 A replay can also run in the **server role**. The Replay Controller's "Server view" toggle starts one in the Editor, and

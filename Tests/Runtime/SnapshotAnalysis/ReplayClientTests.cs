@@ -18,7 +18,7 @@ namespace Elympics.Tests.SnapshotAnalysis
 {
     [TestFixture]
     [Category("Core")]
-    public class ReplayClientTests
+    public partial class ReplayClientTests
     {
         private const int MaxPlayers = 2;
         private const int LastTick = 40;
@@ -60,6 +60,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             Object.DestroyImmediate(_counterObject);
             Object.DestroyImmediate(_config);
             ReplayPlayback.IsActive = false;
+            ReplayController.Release();
         }
 
         [Test]

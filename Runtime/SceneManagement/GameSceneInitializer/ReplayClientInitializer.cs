@@ -19,8 +19,11 @@ namespace Elympics
         private readonly Func<IReplayManipulator?>? _getManipulator;
         private IReplayManipulator? _manipulator;
 
-        public ReplayClientInitializer(SnapshotAnalysisRetriever retriever, Guid? userId, int? player, Func<IReplayManipulator?>? getManipulator)
+        private readonly bool _startPaused;
+
+        public ReplayClientInitializer(SnapshotAnalysisRetriever retriever, Guid? userId, int? player, Func<IReplayManipulator?>? getManipulator, bool startPaused = false)
         {
+            _startPaused = startPaused;
             _retriever = retriever;
             _userId = userId;
             _player = player;
@@ -35,6 +38,8 @@ namespace Elympics
             var connectClient = new ReplayMatchConnectClient(matchClient, CreateMatchInitialData(replay.InitData), chosen.UserId);
 
             client.InitializeInternal(gameConfig, connectClient, matchClient, chosen, ElympicsBehavioursManager, gameConfig.MaxPlayers);
+
+            _ = ReplayController.Start(client.ReplayControl!, matchClient, replay, chosen.UserId, _startPaused);
 
             _manipulator = _getManipulator?.Invoke();
             client.ReplayControl!.SetManipulator(_manipulator);

@@ -5,6 +5,7 @@ using System.Threading;
 using Elympics.Core.Logger;
 using Elympics.Cysharp.Threading.Tasks;
 using Elympics.Replication;
+using Elympics.SnapshotAnalysis;
 using Elympics.SnapshotAnalysis.Retrievers;
 using UnityEngine;
 
@@ -115,6 +116,8 @@ namespace Elympics
                 }
                 if (!data!.TryValidate(gameConfig, ElympicsLaunchPlatform.Current, out var failure))
                 {
+                    if (isReplay)
+                        ReplayController.RaiseFailedToStart(failure!.message);
                     sink.SceneInitializationFailed(failure!.Code, failure.message);
                     return;
                 }
@@ -131,6 +134,7 @@ namespace Elympics
                         return;
                     if (result.Failure != null)
                     {
+                        ReplayController.RaiseFailedToStart(result.Failure.message);
                         sink.SceneInitializationFailed(result.Failure.Code, result.Failure.message);
                         return;
                     }

@@ -14,7 +14,6 @@ namespace Elympics.SnapshotAnalysis
 
         private readonly ReplayMatchClient _replay;
         private readonly double _ticksPerSecond;
-        private double _speed = 1;
         private Action<long>? _seek;
         private IReplayManipulator? _manipulator;
 
@@ -29,14 +28,25 @@ namespace Elympics.SnapshotAnalysis
 
         internal void SetManipulator(IReplayManipulator? manipulator) => _manipulator = manipulator;
 
-        internal void ReportTick(long tick) => _manipulator?.SetCurrentTick(tick);
+        internal event Action<long>? TickExecuted;
+        internal event Action? Rendered;
+
+        internal void ReportTick(long tick)
+        {
+            TickExecuted?.Invoke(tick);
+            _manipulator?.SetCurrentTick(tick);
+        }
+
+        internal void ReportRender() => Rendered?.Invoke();
 
         public bool IsPlaying { get; private set; } = true;
 
         public void SetIsPlaying(bool isPlaying) => IsPlaying = isPlaying;
 
+        public double Speed { get; private set; } = 1;
+
         /// <summary>Plays <paramref name="speed"/> times faster; 1 is the recorded speed.</summary>
-        public void SetSpeed(double speed) => _speed = Math.Max(speed, 0.01);
+        public void SetSpeed(double speed) => Speed = Math.Max(speed, 0.01);
 
         public void JumpToTick(long tick) => _seek?.Invoke(tick);
 
@@ -54,7 +64,7 @@ namespace Elympics.SnapshotAnalysis
             Results.InputLagTicks = 0;
             Results.RttTicks = 0;
             Results.LcoTicks = 0;
-            Results.ElympicsUpdateTickRate = _ticksPerSecond * _speed;
+            Results.ElympicsUpdateTickRate = _ticksPerSecond * Speed;
             Results.CanPredict = IsPlaying && nextTick <= _replay.LastTick;
         }
     }

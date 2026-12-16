@@ -25,6 +25,18 @@ namespace Elympics
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics() => Shutdown();
 
+#if !UNITY_EDITOR
+        /// <summary>A replay host shows its own page, so the Unity logo is skipped for a replay launch. Live games keep it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSplashScreen)]
+        private static void StopSplashScreenForReplay()
+        {
+            if (!ApplicationParameters.InitializeParameters())
+                return;
+            if (LaunchDataFromParameters.Normalize(ApplicationParameters.Parameters.LaunchMode.GetValue()) == LaunchDataFromParameters.SnapshotReplay)
+                UnityEngine.Rendering.SplashScreen.Stop(UnityEngine.Rendering.SplashScreen.StopBehavior.StopImmediate);
+        }
+#endif
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         internal static void Create()
         {
@@ -32,7 +44,12 @@ namespace Elympics
                 return;
 
             // ElympicsEndpoints reads these, so initialize them before any scene code runs.
+#if UNITY_EDITOR
             if (!ApplicationParameters.InitializeParameters())
+#else
+            // The splash screen hook may have read them already.
+            if (!ApplicationParameters.IsInitialized && !ApplicationParameters.InitializeParameters())
+#endif
                 ElympicsLogger.LogError("Could not initialize application parameters.");
 #if !UNITY_EDITOR && !UNITY_SERVER
             ElympicsLogger.LogInfo($"Elympics endpoints: {ElympicsEndpoints.Describe()}.");

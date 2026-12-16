@@ -97,6 +97,23 @@ namespace Elympics.Tests.SnapshotAnalysis
             Assert.That(result.Failure.message, Does.Contain("version"));
         });
 
+        [UnityTest]
+        public IEnumerator GzippedLocalReplayFailsWithAClearReason() => UniTask.ToCoroutine(async () =>
+        {
+            var path = Path.Combine(_directory, "zipped" + EditorSnapshotAnalysisCollector.DefaultFileExtension);
+            await using (var file = File.Create(path))
+            await using (var zip = new System.IO.Compression.GZipStream(file, System.IO.Compression.CompressionLevel.Fastest))
+            {
+                var bytes = await GetReplayBytesAsync(GameVersion);
+                zip.Write(bytes, 0, bytes.Length);
+            }
+
+            var result = await Load(path);
+
+            Assert.That(result.Failure!.Code, Is.EqualTo(ElympicsLaunchErrorCode.InvalidPayload));
+            Assert.That(result.Failure.message, Is.EqualTo(SnapshotReplayLoader.GzippedMessage));
+        });
+
         #region URL
 
         private sealed class OneShotServer : IDisposable
@@ -158,6 +175,17 @@ namespace Elympics.Tests.SnapshotAnalysis
         {
             using var server = new OneShotServer(200, new byte[] { 1, 2, 3 });
             Assert.That((await Load(server.Url)).Failure!.Code, Is.EqualTo(ElympicsLaunchErrorCode.InvalidPayload));
+        });
+
+        [UnityTest]
+        [UnityPlatform(RuntimePlatform.WindowsEditor, RuntimePlatform.OSXEditor, RuntimePlatform.LinuxEditor)]
+        public IEnumerator GzippedReplayFromUrlFailsWithAClearReason() => UniTask.ToCoroutine(async () =>
+        {
+            using var server = new OneShotServer(200, new byte[] { 0x1F, 0x8B, 8, 0, 0, 0 });
+
+            var result = await SnapshotReplayLoader.LoadAsync(new SnapshotReplayLaunchData(server.Url), _config, CancellationToken.None);
+
+            Assert.That(result.Failure!.message, Is.EqualTo(SnapshotReplayLoader.GzippedMessage));
         });
 
         #endregion

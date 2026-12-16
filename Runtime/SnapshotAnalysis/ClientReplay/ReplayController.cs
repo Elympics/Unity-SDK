@@ -1,0 +1,259 @@
+#nullable enable
+
+using System;
+using Elympics.Core.Logger;
+using UnityEngine;
+
+namespace Elympics.SnapshotAnalysis
+{
+    internal enum ReplayEndReason
+    {
+        /// <summary>The recorded end of the match.</summary>
+        Last,
+        /// <summary>The end of a file that stops before the match end was recorded.</summary>
+        Cut,
+    }
+
+    /// <summary>What the replay file says about the match. A value the file doesn't hold is an empty string.</summary>
+    internal readonly struct ReplayFacts
+    {
+        /// <summary>From the recording's init data (<c>GameId</c>).</summary>
+        public string GameId { get; }
+        /// <summary>From the recording's collector match data; empty when it has none.</summary>
+        public string MatchId { get; }
+        /// <summary>Not recorded: always empty.</summary>
+        public string VersionId { get; }
+        /// <summary>From the recording's init data (<c>GameVersion</c>).</summary>
+        public string VersionName { get; }
+        /// <summary>The user ID of the player the replay is watched as.</summary>
+        public string ShownUserId { get; }
+
+        public ReplayFacts(string gameId, string matchId, string versionId, string versionName, string shownUserId)
+        {
+            GameId = gameId;
+            MatchId = matchId;
+            VersionId = versionId;
+            VersionName = versionName;
+            ShownUserId = shownUserId;
+        }
+    }
+
+    /// <summary>
+    /// What a host drives a client-role replay with: opening tick, play, stop, speed and seeking, plus the state to report back.
+    /// One instance per replay run, reachable through <see cref="Current"/> and <see cref="Started"/>. Main thread only.
+    /// </summary>
+    /// <remarks>Commands return null when done, else why they were refused.</remarks>
+    internal sealed class ReplayController
+    {
+        private static readonly double[] AllowedSpeeds = { 0.25, 0.5, 1, 2, 4, 8 };
+
+        internal static ReplayController? Current { get; private set; }
+
+        /// <summary>Raised once the controller exists and the opening tick is requested.</summary>
+        internal static event Action<ReplayController>? Started;
+
+        /// <summary>Raised with the reason when a replay from the launch mode parameter can't be loaded.</summary>
+        internal static event Action<string>? FailedToStart;
+
+        private readonly ReplayTickSource _tickSource;
+        private readonly ReplayMatchClient _matchClient;
+        private readonly long _start;
+        private bool _hasInstalled;
+        private bool _hasMoved;
+        private bool _hasRaisedEnded;
+
+        /// <summary>The first tick the player's live client received.</summary>
+        internal long FirstTick { get; }
+        /// <summary>The recorded end tick, or the last snapshot tick when the file has no end record.</summary>
+        internal long LastTick { get; }
+        /// <summary>Set to <see cref="LastTick"/> when the file has no end record, else null.</summary>
+        internal long? CutTick { get; }
+        /// <summary>The recorded game start tick within [first, end], null when the file has none.</summary>
+        internal long? MarkTick { get; }
+        /// <summary>Duration of a tick in the recording, in milliseconds.</summary>
+        internal double TickMs { get; }
+        internal ReplayFacts Facts { get; }
+        /// <summary>The progress of <see cref="FirstTick"/>: zero or less.</summary>
+        internal double FirstProgress { get; }
+
+        internal long EndTick => CutTick ?? LastTick;
+        /// <summary>The tick the client last executed or installed, within [first, end].</summary>
+        internal long At { get; private set; }
+        internal bool IsPlaying => _tickSource.IsPlaying;
+        internal double Speed => _tickSource.Speed;
+        /// <summary>False until the first snapshot is installed, and from a move until the next render after it.</summary>
+        internal bool IsDrawing { get; private set; }
+        internal double Progress => CalculateProgress(At);
+        internal bool HasEnded { get; private set; }
+
+        /// <summary>Raised once per controller, when playback first reaches the end. The tick is <see cref="At"/>.</summary>
+        internal event Action<ReplayEndReason, long>? Ended;
+
+        private ReplayController(ReplayTickSource tickSource, ReplayMatchClient matchClient, SnapshotReplayData data, Guid shownUserId)
+        {
+            _tickSource = tickSource;
+            _matchClient = matchClient;
+
+            FirstTick = matchClient.FirstTick;
+            LastTick = Math.Max(matchClient.LastTick, FirstTick);
+            CutTick = data.End == null ? LastTick : null;
+            MarkTick = data.GameStartTick is { } mark ? Math.Clamp(mark, FirstTick, EndTick) : null;
+            TickMs = data.InitData.TickDuration * 1000d;
+
+            _start = MarkTick ?? FirstTick;
+            FirstProgress = CalculateProgress(FirstTick);
+            At = _start;
+
+            var match = data.InitData.CollectorMatchData;
+            Facts = new ReplayFacts(
+                data.InitData.GameId ?? string.Empty,
+                match.MatchId?.ToString() ?? string.Empty,
+                string.Empty,
+                data.InitData.GameVersion ?? string.Empty,
+                shownUserId.ToString());
+        }
+
+        /// <summary>Opens the replay at <see cref="MarkTick"/> (else <see cref="FirstTick"/>), paused or playing, and makes it the current one.</summary>
+        internal static ReplayController Start(ReplayTickSource tickSource, ReplayMatchClient matchClient, SnapshotReplayData data, Guid shownUserId, bool startPaused)
+        {
+            var controller = new ReplayController(tickSource, matchClient, data, shownUserId);
+            controller.Attach(startPaused);
+            Current = controller;
+            RaiseSafely(() => Started?.Invoke(controller));
+            return controller;
+        }
+
+        internal static void RaiseFailedToStart(string reason) => RaiseSafely(() => FailedToStart?.Invoke(reason));
+
+        /// <summary>Drops the current controller. Called when the match is torn down.</summary>
+        internal static void Release()
+        {
+            Current?.Detach();
+            Current = null;
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => Current = null;
+
+        internal string? Play()
+        {
+            if (At >= EndTick)
+                return "at the end; move back first";
+            _tickSource.SetIsPlaying(true);
+            return null;
+        }
+
+        internal string? Stop()
+        {
+            _tickSource.SetIsPlaying(false);
+            return null;
+        }
+
+        internal string? SetSpeed(double speed)
+        {
+            foreach (var allowed in AllowedSpeeds)
+            {
+                if (speed != allowed)
+                    continue;
+                _tickSource.SetSpeed(speed);
+                return null;
+            }
+            return $"speed {speed} is not one of 0.25, 0.5, 1, 2, 4, 8";
+        }
+
+        /// <remarks>Doesn't change whether the replay is playing. The replay lands on the snapshot at or before <paramref name="tick"/>.</remarks>
+        internal string? MoveTo(long tick)
+        {
+            if (tick < FirstTick || tick > EndTick)
+                return $"tick {tick} is outside {FirstTick}..{EndTick}";
+            _tickSource.JumpToTick(tick);
+            _hasMoved = true;
+            if (_matchClient.HasStarted)
+                IsDrawing = false;
+            return null;
+        }
+
+        /// <summary>Clamps <paramref name="progress"/> to [<see cref="FirstProgress"/>, 1], then moves to the nearest tick.</summary>
+        internal string? MoveToProgress(double progress)
+        {
+            if (double.IsNaN(progress) || double.IsInfinity(progress))
+                return "progress is not a finite number";
+            progress = Math.Clamp(progress, FirstProgress, 1);
+            var tick = _start + (long)Math.Round(progress * (EndTick - _start), MidpointRounding.AwayFromZero);
+            return MoveTo(Math.Clamp(tick, FirstTick, EndTick));
+        }
+
+        /// <summary>True once after each move that ran.</summary>
+        internal bool ConsumeMoved()
+        {
+            var moved = _hasMoved;
+            _hasMoved = false;
+            return moved;
+        }
+
+        private void Attach(bool startPaused)
+        {
+            _matchClient.Installed += OnInstalled;
+            _matchClient.MatchEnded += OnMatchEnded;
+            _tickSource.TickExecuted += OnTickExecuted;
+            _tickSource.Rendered += OnRendered;
+            if (_matchClient.HasStarted)
+                OnInstalled(_matchClient.InstalledTick);
+            _tickSource.JumpToTick(_start);
+            if (startPaused)
+                _tickSource.SetIsPlaying(false);
+        }
+
+        private void Detach()
+        {
+            _matchClient.Installed -= OnInstalled;
+            _matchClient.MatchEnded -= OnMatchEnded;
+            _tickSource.TickExecuted -= OnTickExecuted;
+            _tickSource.Rendered -= OnRendered;
+        }
+
+        private void OnInstalled(long tick)
+        {
+            At = ClampToRange(tick);
+            _hasInstalled = true;
+            HasEnded = false;
+            IsDrawing = true;
+        }
+
+        private void OnTickExecuted(long tick) => At = ClampToRange(tick);
+
+        private void OnRendered() => IsDrawing = _hasInstalled;
+
+        private void OnMatchEnded(Guid matchId)
+        {
+            HasEnded = true;
+            _tickSource.SetIsPlaying(false);
+            if (_hasRaisedEnded)
+                return;
+            _hasRaisedEnded = true;
+            var reason = CutTick != null ? ReplayEndReason.Cut : ReplayEndReason.Last;
+            var at = At;
+            RaiseSafely(() => Ended?.Invoke(reason, at));
+        }
+
+        private long ClampToRange(long tick) => Math.Clamp(tick, FirstTick, EndTick);
+
+        private double CalculateProgress(long tick)
+        {
+            var end = EndTick;
+            return end == _start ? 0 : (double)(tick - _start) / (end - _start);
+        }
+
+        private static void RaiseSafely(Action raise)
+        {
+            try
+            {
+                raise();
+            }
+            catch (Exception e)
+            {
+                ElympicsLogger.LogException(e);
+            }
+        }
+    }
+}

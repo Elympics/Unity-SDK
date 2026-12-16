@@ -8,6 +8,7 @@
         "Elympics.Editor",
         "Elympics.UniTask",
         "Elympics.MessagePack",
+        "Elympics.MessagePack.Annotations",
         "Elympics.Tests",
         "Elympics.Editor.Weaving",
         "Elympics.Core",

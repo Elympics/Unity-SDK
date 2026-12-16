@@ -8,6 +8,7 @@ using Elympics.Communication.Models.Public;
 using Elympics.Core;
 using Elympics.Core.Logger;
 using Elympics.Cysharp.Threading.Tasks;
+using Elympics.SnapshotAnalysis;
 using MatchTcpClients.Synchronizer;
 using UnityEngine;
 
@@ -161,11 +162,26 @@ namespace Elympics
                     RpcMessagesToInvoke.RemoveAt(i);
                 }
             foreach (var rpcMessage in _rpcMessagesToInvokeInCurrentTick)
+            {
                 // Online, only player RPCs have a player as their sender.
                 // In local mode, the sender doesn't show the direction, so player RPCs are filtered when captured (ElympicsBehaviour.OnRpcCaptured).
-                if ((IsLocalMode || rpcMessage.Sender < 0 || !ShouldIgnorePlayerRpc(rpcMessage)) && TryGetBehaviour(rpcMessage.NetworkId, out var behaviour))
-                    behaviour.OnRpcInvoked(ElympicsPlayer.FromIndexExtended(rpcMessage.Sender), rpcMessage.MethodId, rpcMessage.Arguments);
+                if (IsLocalMode || rpcMessage.Sender < 0 || !ShouldIgnorePlayerRpc(rpcMessage))
+                {
+                    if (TryGetBehaviour(rpcMessage.NetworkId, out var behaviour))
+                    {
+                        ReplayRecorder?.RecordRpcInvoked(Tick, rpcMessage, RpcInvokeOutcome.Invoked);
+                        behaviour.OnRpcInvoked(ElympicsPlayer.FromIndexExtended(rpcMessage.Sender), rpcMessage.MethodId, rpcMessage.Arguments);
+                    }
+                    else
+                        ReplayRecorder?.RecordRpcInvoked(Tick, rpcMessage, RpcInvokeOutcome.BehaviourMissing);
+                }
+                else
+                    ReplayRecorder?.RecordRpcInvoked(Tick, rpcMessage, RpcInvokeOutcome.Ignored);
+            }
         }
+
+        /// <summary>Set by the server to record what happens for the replay.</summary>
+        internal SnapshotAnalysisCollector? ReplayRecorder { get; set; }
 
         internal virtual bool ShouldIgnorePlayerRpc(ElympicsRpcMessage rpcMessage) => false;
 
@@ -184,12 +200,14 @@ namespace Elympics
             ElympicsLogger.LogTrace($"Sending {totalRpcs} RPCs for Player: {Player} Tick: {Tick}");
             if (RpcMessagesToSendReliable.Count > 0)
             {
+                ReplayRecorder?.RecordSentRpcs(Tick, true, RpcMessagesToSendReliable);
                 SendRpcMessageList(RpcMessagesToSendReliable, true);
                 RpcMessagesToSendReliable.Clear();
             }
 
             if (RpcMessagesToSendUnreliable.Count > 0)
             {
+                ReplayRecorder?.RecordSentRpcs(Tick, false, RpcMessagesToSendUnreliable);
                 SendRpcMessageList(RpcMessagesToSendUnreliable, false);
                 RpcMessagesToSendUnreliable.Clear();
             }

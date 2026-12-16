@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Elympics.Core.Logger;
 using Elympics.Replication;
+using Elympics.SnapshotAnalysis;
 using GameEngineCore;
 using MessagePack;
 using UnityEngine.Assertions;
@@ -52,6 +53,9 @@ namespace Elympics
         internal readonly ConcurrentDictionary<ElympicsPlayer, ElympicsInput> LatestSimulatedTickInput = new();
         internal ConcurrentDictionary<ElympicsPlayer, ElympicsDataWithTickBuffer<ElympicsInput>> PlayerInputBuffers { get; } = new();
 
+        /// <summary>Records what the server's network thread receives and sends, for the replay. The adapter is server-only.</summary>
+        internal SnapshotAnalysisCollector? ReplayRecorder { get; set; }
+
         internal GameEngineAdapter(ElympicsGameConfig elympicsGameConfig) =>
             _playerInputBufferSize = elympicsGameConfig.PredictionBufferSize;
 
@@ -80,20 +84,23 @@ namespace Elympics
         }
 
         public void OnInGameDataFromPlayerReliableReceived(byte[] data, string userId) =>
-            ProcessReceivedInGameData(data, new Guid(userId));
+            ProcessReceivedInGameData(data, new Guid(userId), ReplayChannel.Reliable);
 
         public void OnInGameDataFromPlayerUnreliableReceived(byte[] data, string userId) =>
-            ProcessReceivedInGameData(data, new Guid(userId));
+            ProcessReceivedInGameData(data, new Guid(userId), ReplayChannel.Unreliable);
 
-        private void ProcessReceivedInGameData(byte[] data, Guid userId)
+        private void ProcessReceivedInGameData(byte[] data, Guid userId, ReplayChannel channel)
         {
             var player = _userIdsToPlayers[userId];
             var deserializedData = MessagePackSerializer.Deserialize<IToServer>(data);
 
             if (deserializedData is ElympicsInputList inputList)
-                ProcessReceivedInputList(inputList, player);
+                ProcessReceivedInputList(inputList, player, channel);
             else if (deserializedData is ElympicsRpcMessageList rpcMessageList)
             {
+                var recorder = ReplayRecorder;
+                var received = recorder is null ? null : rpcMessageList.Messages.ToArray();
+                var outcomes = received is null ? null : new ReceivedRpcOutcome[received.Length];
                 for (var i = rpcMessageList.Count - 1; i >= 0; i--)
                 {
                     var sentTick = rpcMessageList[i].SentOnTick;
@@ -101,10 +108,13 @@ namespace Elympics
                     if ((int)player != sender)
                     {
                         rpcMessageList.RemoveAt(i);
-                        ElympicsLogger.LogWarning($"[RPC] RPC from Tick {sentTick} Sender {sender} userId: {_initialMatchData.UserData[sender].UserId}"
+                        if (outcomes != null)
+                            outcomes[i] = ReceivedRpcOutcome.SenderMismatch;
+                        ElympicsLogger.LogWarning($"[RPC] RPC from Tick {sentTick} Sender {sender} userId: {DescribeRpcSender(sender)}"
                                                   + $" is not the same as socket owner {player} userId: {userId}. RPC will be not invoked.");
                     }
                 }
+                recorder?.RecordReceivedRpcPacket((int)player, channel, received!, outcomes!);
 
                 if (rpcMessageList.Count > 0)
                     RpcMessageListReceived?.Invoke(rpcMessageList);
@@ -115,37 +125,52 @@ namespace Elympics
                 ClientHelloReceived?.Invoke(player, clientHello);
         }
 
-        private void ProcessReceivedInputList(ElympicsInputList inputList, ElympicsPlayer player)
+        private string DescribeRpcSender(int sender) =>
+            sender >= 0 && sender < _initialMatchData.UserData.Count ? _initialMatchData.UserData[sender].UserId.ToString() : $"index {sender} (out of range)";
+
+        private void ProcessReceivedInputList(ElympicsInputList inputList, ElympicsPlayer player, ReplayChannel channel)
         {
             var playerIndex = (int)player;
             // Enqueue update for thread-safe drain at tick start
             var world = LiveWorld;
             world?.PlayerUpdateQueue.Enqueue(playerIndex, inputList.LastReceivedSnapshot);
 
-            foreach (var value in inputList.Values)
-                AddInputToBuffer(value, player, value.Tick == inputList.Values[^1].Tick);
+            var recorder = ReplayRecorder;
+            var records = recorder is null ? null : new ReceivedInputRecord[inputList.Values.Count];
+            for (var i = 0; i < inputList.Values.Count; i++)
+            {
+                var value = inputList.Values[i];
+                var outcome = AddInputToBuffer(value, player, value.Tick == inputList.Values[^1].Tick);
+                if (records != null)
+                    records[i] = new ReceivedInputRecord { Tick = value.Tick, Outcome = outcome, Input = value };
+            }
+            recorder?.RecordReceivedInputPacket(playerIndex, channel, inputList.LastReceivedSnapshot, records!);
         }
 
-        private void AddInputToBuffer(ElympicsInput input, ElympicsPlayer player, bool latestInput)
+        private ReceivedInputOutcome AddInputToBuffer(ElympicsInput input, ElympicsPlayer player, bool latestInput)
         {
             input.Player = player;
             if (!PlayerInputBuffers.TryGetValue(player, out var buffer))
             {
                 ElympicsLogger.LogWarning($"Input buffer for {player} not found.");
-                return;
+                return ReceivedInputOutcome.NoBuffer;
             }
 
-            var added = buffer.TryAddData(input);
+            var added = buffer.TryAddData(input, out var isDuplicate);
 
             if (!added && latestInput)
                 ElympicsLogger.LogWarning($"Input for Tick {input.Tick} from player {player} was not added to input buffer because it was not in range [{buffer.MinTick}, {buffer.MaxTick}].");
+            if (!added)
+                return ReceivedInputOutcome.OutsideBuffer;
+            return isDuplicate ? ReceivedInputOutcome.Duplicate : ReceivedInputOutcome.Buffered;
         }
 
-        internal void AddBotsOrClientsInServerInputToBuffer(ElympicsInput input) => AddInputToBuffer(input, input.Player, true);
+        internal void AddBotsOrClientsInServerInputToBuffer(ElympicsInput input) => _ = AddInputToBuffer(input, input.Player, true);
 
         public void OnPlayerConnected(string userId)
         {
             var player = _userIdsToPlayers[new Guid(userId)];
+            ReplayRecorder?.RecordPlayerConnected((int)player);
             var world = LiveWorld;
             world?.ActivatePlayer((int)player);
             PlayerConnected?.Invoke(player);
@@ -189,8 +214,12 @@ namespace Elympics
 
         internal void SendSnapshotsToPlayers(Dictionary<ElympicsPlayer, ElympicsSnapshot> snapshotPerPlayer)
         {
+            var recorder = ReplayRecorder;
             foreach (var (player, snapshot) in snapshotPerPlayer)
+            {
+                recorder?.RecordSentSnapshot(snapshot.Tick, (int)player, snapshot.Data);
                 SendDataToPlayer(snapshot, player, false);
+            }
         }
 
         internal void SendGameStartToPlayers(ElympicsGameStartMessage gameStart, List<ElympicsPlayer> players)

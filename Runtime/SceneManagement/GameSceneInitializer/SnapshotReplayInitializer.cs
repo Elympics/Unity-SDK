@@ -31,9 +31,10 @@ namespace Elympics
         {
             // ElympicsServer has to setup callbacks BEFORE initializing GameEngine - possible loss of events like PlayerConnected or Init ~pprzestrzelski 26.05.2021
             var gameEngineAdapter = new GameEngineAdapter(gameConfig);
-            var initData = snapshotRetriever.RetrieveInitData();
+            var replay = snapshotRetriever.Replay;
+            var initData = replay.InitData;
             //TODO Right now we drop support for bots on singleplayer. ~kpieta 20.02.2025
-            var snapshots = snapshotRetriever.RetrieveSnapshots();
+            var snapshots = replay.Snapshots;
             var updateLoop = new SnapshotReplayElympicsUpdateLoop(behavioursManager, snapshots, replayManipulator);
             server.InitializeInternal(gameConfig,
                 gameEngineAdapter,
@@ -41,7 +42,7 @@ namespace Elympics
                 new NullServerPlayerHandler(),
                 new NullSnapshotAnalysisCollector(),
                 updateLoop,
-                replayGameStartTick: snapshotRetriever.RetrieveGameStartTick());
+                replayGameStartTick: replay.GameStartTick);
 
             // @formatter:off
             gameEngineAdapter.Initialize(new InitialMatchData
@@ -73,7 +74,7 @@ namespace Elympics
             behavioursManager.InitializeInternal(server, gameConfig.MaxPlayers);
 
             _replayManipulator = replayManipulator;
-            replayManipulator.LoadReplay(updateLoop, new ReplayData { InitData = initData, Snapshots = snapshots });
+            replayManipulator.LoadReplay(updateLoop, replay);
         }
     }
 }

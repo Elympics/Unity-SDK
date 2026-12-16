@@ -1,17 +1,16 @@
 #nullable enable
 using System.IO;
-using System.Threading.Tasks;
 using Elympics.Cysharp.Threading.Tasks;
-using UnityEngine;
+using Elympics.SnapshotAnalysis.Serialization;
 
 namespace Elympics.SnapshotAnalysis
 {
     internal class ServerOnlineSnapshotAnalysisCollector : SnapshotAnalysisCollector
     {
+        private readonly MemoryStream _stream = new();
         private readonly GameEngineAdapter _gameEngineAdapter;
         private readonly ElympicsBase _elympicsBase;
         private readonly ElympicsBehavioursManager _elympicsBehavioursManager;
-        private readonly MemoryStream _memoryStream = new();
         public ServerOnlineSnapshotAnalysisCollector(GameEngineAdapter gameEngineAdapter, ElympicsBase elympicsBase, ElympicsBehavioursManager elympicsBehavioursManager)
         {
             _gameEngineAdapter = gameEngineAdapter;
@@ -19,38 +18,31 @@ namespace Elympics.SnapshotAnalysis
             _elympicsBehavioursManager = elympicsBehavioursManager;
         }
 
-        private async UniTaskVoid SerializeAndSendInitData(SnapshotSaverInitData initData)
+        /// <remarks>Called only on the main thread, and sent synchronously: the host connector copies the bytes before the stream is reused.</remarks>
+        private void SerializeAndSendInitData(SnapshotSaverInitData initData)
         {
-            ResetMemoryStream(_memoryStream);
-            await SnapshotSerializer.SerializeVersionToStream(_memoryStream, initData.SnapshotSaverVersion);
-            await SnapshotSerializer.SerializeToStream(_memoryStream, initData);
-            if (_memoryStream.TryGetBuffer(out var buffer))
+            _stream.SetLength(0);
+            SnapshotSerializer.SerializeVersion(_stream, initData.SnapshotSaverVersion);
+            SnapshotSerializer.Serialize(_stream, initData);
+            if (_stream.TryGetBuffer(out var buffer))
                 _gameEngineAdapter.SaveReplayInitData(buffer);
         }
-        private async ValueTask SerializeAndSendSnapshot(ElympicsSnapshotWithMetadata[] snapshotChunk)
+
+        private void SerializeAndSendPackage(SnapshotSerializationPackage package)
         {
-            Package.Snapshots = snapshotChunk;
-            Package.GameStartTick = GameStartTick;
-            ResetMemoryStream(_memoryStream);
-            await SnapshotSerializer.SerializeToStream(_memoryStream, Package);
-            if (_memoryStream.TryGetBuffer(out var buffer))
+            _stream.SetLength(0);
+            ReplayPackageChecksum.WritePackage(SnapshotSerializer, _stream, package);
+            if (_stream.TryGetBuffer(out var buffer))
                 _gameEngineAdapter.SaveSnapshotForReplay(buffer);
         }
+
         public override void CaptureSnapshot(ElympicsSnapshotWithMetadata? previousSnapshot, ElympicsSnapshotWithMetadata snapshot) => StoreToBuffer(previousSnapshot, snapshot);
-        protected override void SaveInitData(SnapshotSaverInitData initData) => SerializeAndSendInitData(initData).Forget();
-        protected override async UniTaskVoid OnBufferLimit(ElympicsSnapshotWithMetadata[] buffer) => await SerializeAndSendSnapshot(buffer);
-        protected override void SaveLastDataAndDispose(ElympicsSnapshotWithMetadata[] snapshots)
+        protected override void SaveInitData(SnapshotSaverInitData initData) => SerializeAndSendInitData(initData);
+        protected override UniTaskVoid OnBufferLimit(SnapshotSerializationPackage package)
         {
-            var task = SerializeAndSendSnapshot(snapshots);
-
-            if (!task.IsCompleted)
-                Debug.LogError($"{nameof(SerializeAndSendSnapshot)} returned a task that is not completed. Implementation of disposing {nameof(ServerOnlineSnapshotAnalysisCollector)} needs to be updated.");
+            SerializeAndSendPackage(package);
+            return default;
         }
-
-        private void ResetMemoryStream(MemoryStream stream)
-        {
-            _ = stream.Seek(0, SeekOrigin.Begin);
-            stream.SetLength(0);
-        }
+        protected override void SaveLastDataAndDispose(SnapshotSerializationPackage package) => SerializeAndSendPackage(package);
     }
 }

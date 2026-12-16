@@ -246,6 +246,8 @@ namespace Elympics
                     Name = elympicsBehaviour.name,
                     NetworkId = elympicsBehaviour.NetworkId,
                     PredictableFor = elympicsBehaviour.PredictableFor,
+                    VisibleFor = elympicsBehaviour.visibleFor,
+                    NetUpdateInterval = elympicsBehaviour.netUpdateIntervalInTicks > 0 ? elympicsBehaviour.netUpdateIntervalInTicks : 1,
                     PrefabName = elympicsBehaviour.PrefabName,
                 });
             }
@@ -255,6 +257,7 @@ namespace Elympics
 
         public void AddStateMetaData(ElympicsSnapshotWithMetadata snapshotWithMetadata)
         {
+            snapshotWithMetadata.Metadata = new List<ElympicsBehaviourMetadata>(snapshotWithMetadata.Metadata);
             foreach (var (id, _) in snapshotWithMetadata.Data)
             {
                 var elympicsBehaviour = _elympicsBehaviours.Behaviours[id];

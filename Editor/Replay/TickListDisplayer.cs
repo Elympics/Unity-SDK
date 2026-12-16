@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Elympics.SnapshotAnalysis;
 using UnityEngine.UIElements;
 
 namespace Elympics.Editor.Replay
@@ -64,11 +65,11 @@ namespace Elympics.Editor.Replay
 
         internal void SelectTick(long tick) => TickListElement.SetSelection(AllTicksData.FindIndex(x => x.Tick == tick));
 
-        internal void SetSnapshots(IEnumerable<ElympicsSnapshotWithMetadata> snapshots, int numberOfPlayers, float expectedTime)
+        internal void SetSnapshots(IEnumerable<ElympicsSnapshotWithMetadata> snapshots, SnapshotReplayData replay, int numberOfPlayers, float expectedTime)
         {
             AllTicksData.Clear();
             _expectedTime = expectedTime;
-            AllTicksData.AddRange(snapshots.Select(snapshot => new TickEntryData(snapshot, numberOfPlayers)));
+            AllTicksData.AddRange(snapshots.Select(snapshot => new TickEntryData(snapshot, replay, numberOfPlayers)));
         }
     }
 }

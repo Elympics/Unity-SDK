@@ -47,6 +47,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             using var stream = new MemoryStream();
             await serializer.SerializeVersionToStream(stream, SerializationUtil.LatestVersion);
             await serializer.SerializeToStream(stream, new SnapshotSaverInitData("test", "game", "id", gameVersion, 1, "sdk", 0.03f, default, null, new List<InitialMatchPlayerDataGuid>()));
+            await ReplayPackageChecksum.WritePackageAsync(serializer, stream, new SnapshotSerializationPackage { End = new ReplayEndRecord { PackageCount = 1 } });
             return stream.ToArray();
         }
 
@@ -68,7 +69,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             var result = await Load(path);
 
             Assert.That(result.Failure, Is.Null, result.Failure?.ToString());
-            Assert.That(result.Retriever!.RetrieveInitData().GameVersion, Is.EqualTo(GameVersion));
+            Assert.That(result.Retriever!.Replay.InitData.GameVersion, Is.EqualTo(GameVersion));
         });
 
         [UnityTest]
@@ -140,7 +141,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             var result = await Load(server.Url);
 
             Assert.That(result.Failure, Is.Null, result.Failure?.ToString());
-            Assert.That(result.Retriever!.RetrieveInitData().GameVersion, Is.EqualTo(GameVersion));
+            Assert.That(result.Retriever!.Replay.InitData.GameVersion, Is.EqualTo(GameVersion));
         });
 
         [UnityTest]

@@ -33,6 +33,7 @@ namespace Elympics
         private bool _isReplay;
 
         private bool _endGameRequested;
+        private MatchEndReason _endReason;
         private bool _gameEnded;
         private ResultMatchPlayerDatas? _matchResult;
         private GameEngineAdapter? _gameEngineAdapter;
@@ -88,6 +89,12 @@ namespace Elympics
             SwitchBehaviourToServer();
             HandlingClientsInServer = handlingClientsOverride;
             _gameEngineAdapter = gameEngineAdapter;
+            if (!_isReplay && snapshotAnalysisCollector is { IsRecording: true })
+            {
+                ReplayRecorder = snapshotAnalysisCollector;
+                if (_gameEngineAdapter != null)
+                    _gameEngineAdapter.ReplayRecorder = snapshotAnalysisCollector;
+            }
             SetupCallbacks();
         }
 
@@ -131,6 +138,7 @@ namespace Elympics
 
         internal override void ElympicsFixedUpdate()
         {
+            ReplayRecorder?.DrainReceivedPackets(Tick);
             using (ElympicsMarkers.Elympics_GatheringClientInputMarker.Auto())
                 _serverPlayerHandler.RetrieveInput(Tick);
 
@@ -165,6 +173,7 @@ namespace Elympics
                 _endGameRequested = false;
                 _gameEnded = true;
                 SetDeInitialized();
+                _snapshotCollector?.RecordMatchEnd(_endReason);
                 _snapshotCollector?.Dispose();
                 _gameEngineAdapter?.EndGame(ResolveMatchResult(_matchResult));
             }
@@ -257,7 +266,7 @@ namespace Elympics
                 return;
             _logger.LogError($"Ending the match without a result, because no player connected within {Config.NoPlayerTimeoutSeconds} s "
                 + $"(see {nameof(ElympicsGameConfig)}.{nameof(ElympicsGameConfig.NoPlayerTimeoutSeconds)}).");
-            EndGame();
+            RequestEndGame(null, MatchEndReason.NoPlayerJoined);
         }
 
         private void EndGameIfReadyTimedOut(DateTime firstConnectedUtc)
@@ -271,7 +280,7 @@ namespace Elympics
                 : "";
             _logger.LogError($"Ending the match without a result, because not all players were ready within {Config.ReadyTimeoutSeconds} s from the first connection. "
                 + $"Not ready: {notReady}. Fix: call {nameof(IElympics)}.{nameof(MarkReady)}() on every player client from a player action.{localModeHint}");
-            EndGame();
+            RequestEndGame(null, MatchEndReason.ReadyTimeout);
         }
 
         private static bool HasElapsed(DateTime sinceUtc, float seconds) => (DateTime.UtcNow - sinceUtc).TotalSeconds >= seconds;
@@ -376,7 +385,11 @@ namespace Elympics
 
         private void OnPlayerConnected(ElympicsPlayer player)
         {
-            QueueTickCallback(() => ElympicsBehavioursManager.OnPlayerConnected(player));
+            QueueTickCallback(() =>
+            {
+                ReplayRecorder?.RecordDispatchedCallback(Tick, ReplayCallbackKind.PlayerConnected, (int)player);
+                ElympicsBehavioursManager.OnPlayerConnected(player);
+            });
             Enqueue(() =>
             {
                 // A rejoin from another client (e.g. a refreshed browser tab) can arrive without a disconnect.
@@ -393,7 +406,11 @@ namespace Elympics
 
         private void OnPlayerDisconnected(ElympicsPlayer player)
         {
-            QueueTickCallback(() => ElympicsBehavioursManager.OnPlayerDisconnected(player));
+            QueueTickCallback(() =>
+            {
+                ReplayRecorder?.RecordDispatchedCallback(Tick, ReplayCallbackKind.PlayerDisconnected, (int)player);
+                ElympicsBehavioursManager.OnPlayerDisconnected(player);
+            });
             Enqueue(() =>
             {
                 _ = ConnectedHumans.Remove(player);
@@ -434,7 +451,7 @@ namespace Elympics
                 return;
             _logger.LogWarning($"Ending the match, because {Config.TerminateWhenPlayersLeave} players left "
                 + $"(see {nameof(ElympicsGameConfig)}.{nameof(ElympicsGameConfig.TerminateWhenPlayersLeave)}).");
-            EndGame();
+            RequestEndGame(null, Config.RejoinTimeoutTicks > 0 ? MatchEndReason.RejoinTimeout : MatchEndReason.PlayersLeft);
         }
 
         private void CancelRejoinDeadline()
@@ -491,7 +508,9 @@ namespace Elympics
 
         #region IElympics
 
-        public override void EndGame(ResultMatchPlayerDatas? result = null)
+        public override void EndGame(ResultMatchPlayerDatas? result = null) => RequestEndGame(result, MatchEndReason.GameCode);
+
+        private void RequestEndGame(ResultMatchPlayerDatas? result, MatchEndReason reason)
         {
             if (_gameEnded)
             {
@@ -500,6 +519,7 @@ namespace Elympics
             }
             _endGameRequested = true;
             _matchResult = result;
+            _endReason = reason;
         }
 
         public override ElympicsScore Score => Initialized ? _score! : throw new InvalidOperationException("Not initialized");

@@ -61,7 +61,7 @@ namespace Elympics
                 }
                 try
                 {
-                    retriever = new InMemorySnapshotAnalysisRetriever(SnapshotDeserializer.DeserializeSnapshots(new MemoryStream(bytes)));
+                    retriever = new InMemorySnapshotAnalysisRetriever(SnapshotDeserializer.DeserializeSnapshots(new MemoryStream(bytes, 0, bytes.Length, false, true)));
                 }
                 catch (Exception e)
                 {
@@ -109,7 +109,7 @@ namespace Elympics
         internal static bool TryCheckVersion(SnapshotAnalysisRetriever retriever, ElympicsGameConfig gameConfig, out ElympicsLaunchFailure? failure)
         {
             failure = null;
-            var replayVersion = retriever.RetrieveInitData().GameVersion;
+            var replayVersion = retriever.Replay.InitData.GameVersion;
             if (replayVersion == gameConfig.GameVersion)
                 return true;
             failure = new ElympicsLaunchFailure(ElympicsLaunchErrorCode.InvalidPayload,

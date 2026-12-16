@@ -11,6 +11,7 @@ namespace Elympics
         /// this call isn't repeated when a client resimulates across the start, and isn't made for objects spawned after the start.
         /// The server calls it exactly at <paramref name="startTick"/>. A client that learns about the start late calls it on its first predicted tick after that.
         /// A client that predicts the start (see <see cref="IElympics.MarkReady"/>) calls it at its predicted start, which the server may move later.
+        /// A replay client (<see cref="IElympics.IsReplay"/>) calls it again after a seek to a tick before the start.
         /// Inputs, <see cref="ElympicsMonoBehaviour.ElympicsInstantiate"/> and <see cref="ElympicsMonoBehaviour.ElympicsDestroy"/> aren't available here.
         /// </remarks>
         /// <param name="startTick">The tick the game started at.</param>

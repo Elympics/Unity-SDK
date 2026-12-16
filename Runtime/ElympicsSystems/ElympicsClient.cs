@@ -7,6 +7,7 @@ using Elympics.AssemblyCommunicator.Events;
 using Elympics.Core.Logger;
 using Elympics.Cysharp.Threading.Tasks;
 using Elympics.ElympicsSystems;
+using Elympics.SnapshotAnalysis;
 using MatchTcpClients.Synchronizer;
 using UnityEngine;
 
@@ -24,6 +25,7 @@ namespace Elympics
         private ElympicsPlayer _player;
         public override ElympicsPlayer Player => _player;
         public override bool IsClient => true;
+        public override bool IsReplay => _replay != null;
 
         private long _tick;
         public override long Tick => _tick;
@@ -51,7 +53,9 @@ namespace Elympics
 
         // Prediction
         private IRoundTripTimeCalculator _roundTripTimeCalculator;
-        private ClientTickCalculator _clientTickCalculator;
+        private IClientTickSource _tickSource;
+        private ReplayMatchClient? _replay;
+        private long _lastMissingIdCheckTick = -1;
         private PredictionBuffer _predictionBuffer;
 
         private static readonly object LastReceivedSnapshotLock = new();
@@ -63,11 +67,14 @@ namespace Elympics
         private readonly ReconciliationRecord[] _recentReconciliations = new ReconciliationRecord[ClientDiagnostics.RecentReconciliationCapacity];
         private int _recordedReconciliationCount;
 
+        /// <summary>The pause, speed and seek control of a replay played by this client. Null for a live match.</summary>
+        internal ReplayTickSource? ReplayControl { get; private set; }
+
         internal ClientDiagnostics Diagnostics
         {
             get
             {
-                var results = _clientTickCalculator?.Results;
+                var results = _tickSource?.Results;
                 var rttTicks = results?.RttTicks ?? 0;
                 var lastSnapshotTick = _hasReconciliationBase ? _latestReconciliationBaseSnapshotTick : -1;
                 return new ClientDiagnostics(
@@ -147,12 +154,24 @@ namespace Elympics
             _player = initialMatchPlayerData.Player;
             _matchConnectClient = matchConnectClient;
             _matchClient = matchClient;
+            _replay = matchClient as ReplayMatchClient;
             _prefabRegistryHash = PrefabRegistry.Hash.ToString();
             _isClientHelloPending = (int)_player >= 0;
             elympicsBehavioursManager.InitializeInternal(this, maxPlayerCount);
             _roundTripTimeCalculator = new RoundTripTimeCalculator();
             _logToFile = new ClientTickCalculatorNetworkDetailsToFile();
-            _clientTickCalculator = new ClientTickCalculator(_roundTripTimeCalculator, elympicsGameConfig);
+            if (_replay != null)
+            {
+                ReplayPlayback.IsActive = true;
+                _tick = -1;
+                _serverWorldState.ResetToEmpty();
+                _latestReconciliationBaseSnapshotTick = -1;
+                ReplayControl = new ReplayTickSource(_replay, elympicsGameConfig);
+                ReplayControl.Connect(JumpToReplayTick);
+                _tickSource = ReplayControl;
+            }
+            else
+                _tickSource = new ClientTickCalculator(_roundTripTimeCalculator, elympicsGameConfig);
             _predictionBuffer = new PredictionBuffer(elympicsGameConfig);
             _snapshotTracker = new ElympicsBehaviourFirstSnapshotTracker(elympicsBehavioursManager);
 
@@ -272,7 +291,8 @@ namespace Elympics
         {
             lock (LastReceivedSnapshotLock)
             {
-                _rxSnapshotTicksTracker.Update(elympicsSnapshot.Tick);
+                if (_replay == null || elympicsSnapshot.Tick > 0)
+                    _rxSnapshotTicksTracker.Update(elympicsSnapshot.Tick);
                 if (_lastReceivedSnapshot == null || _lastReceivedSnapshot.Tick < elympicsSnapshot.Tick)
                 {
                     _lastReceivedSnapshot = elympicsSnapshot;
@@ -319,9 +339,52 @@ namespace Elympics
         {
             _started = true;
             _wasEverStarted = true;
+            RequestRenderSnap();
         }
 
         private void StopClient() => _started = false;
+
+        private void JumpToReplayTick(long tick)
+        {
+            if (_replay == null)
+                return;
+            if (!_replay.HasStarted)
+            {
+                _replay.RequestStartTick(tick);
+                return;
+            }
+            var tickBeforeSeek = Tick;
+            var snapWasPending = IsRenderSnapPending;
+            ResetForReconnect();
+            var delivered = _replay.SeekTo(tick);
+            if (GameStartTick is { } startTick && Math.Min(tick, delivered) < startTick)
+                ResetGameStartReached();
+            _ = MergeAndReconcile(_lastReceivedSnapshot);
+            if (!snapWasPending && delivered - tickBeforeSeek is 0 or 1)
+                ClearRenderSnap();
+            _started = true;
+        }
+
+        /// <summary>Logs once per network id a recorded snapshot holds state for, but the scene has no behaviour with. The scene differs from the one recorded.</summary>
+        private void LogReplayedIdsMissingFromScene(ElympicsSnapshot? received)
+        {
+            if (_replay == null || received?.Data == null || received.Tick <= _lastMissingIdCheckTick)
+                return;
+            _lastMissingIdCheckTick = received.Tick;
+            foreach (var (networkId, _) in received.Data)
+            {
+                if (ElympicsBehavioursManager.TryGetBehaviour(networkId, out _))
+                    continue;
+                var hasMetadata = _replay.TryGetMetadata(received.Tick, networkId, out var metadata);
+                if (hasMetadata && !string.IsNullOrEmpty(metadata.PrefabName))
+                    continue;
+                if (!_replay.TryMarkMissingIdLogged(networkId))
+                    continue;
+                var name = hasMetadata ? $"\"{metadata.Name}\" " : string.Empty;
+                _logger.WithMethodName().LogWarning($"The replay has state for the behaviour {name}with network ID {networkId}, but the scene has no such behaviour, so its state is not played. "
+                    + "Fix: replay in the scene and game version the match was recorded with.");
+            }
+        }
 
         private void OnDisconnectedByServerHandler()
         {
@@ -337,6 +400,7 @@ namespace Elympics
 
         private void ResetForReconnect()
         {
+            RequestRenderSnap();
             var log = _logger.WithMethodName();
             log.LogInfo("Resetting for reconnect...");
 
@@ -348,6 +412,7 @@ namespace Elympics
             _rxSnapshotTicksTracker.Clear();
             _latestReconciliationBaseSnapshotTick = -1;
             _hasReconciliationBase = false;
+            _lastMissingIdCheckTick = -1;
             _reanchoredCount = 0;
             _replayedCount = 0;
             Array.Clear(_recentReconciliations, 0, _recentReconciliations.Length);
@@ -366,7 +431,8 @@ namespace Elympics
             _inputList.Clear();
 
             _roundTripTimeCalculator = new RoundTripTimeCalculator();
-            _clientTickCalculator = new ClientTickCalculator(_roundTripTimeCalculator, Config);
+            if (_replay == null)
+                _tickSource = new ClientTickCalculator(_roundTripTimeCalculator, Config);
             _predictionBuffer = new PredictionBuffer(Config);
             _snapshotTracker = new ElympicsBehaviourFirstSnapshotTracker(ElympicsBehavioursManager);
 
@@ -386,11 +452,8 @@ namespace Elympics
         /// </remarks>
         protected override bool ShouldDispatchWhileIdle() => true;
 
-        internal override void ElympicsFixedUpdate()
+        private ReconciliationResult MergeAndReconcile(ElympicsSnapshot? receivedSnapshot)
         {
-            // Before applying snapshots: a failing spawn mustn't keep the server from reporting a registry mismatch.
-            SendClientHelloIfPending();
-            var receivedSnapshot = _lastReceivedSnapshot;
             _serverWorldState.MergeWithSnapshot(receivedSnapshot);
 
             _predictionBuffer.UpdateMinTick(_serverWorldState.Tick);
@@ -406,27 +469,38 @@ namespace Elympics
                 _reanchoredCount++;
             else if (reconciliationResult.Kind == ReconciliationResult.Outcome.Replayed)
                 _replayedCount++;
+            return reconciliationResult;
+        }
 
-            _clientTickCalculator.CalculateNextTick(_serverWorldState.Tick, _previousTick, _lastDelayedInputTick, _serverWorldState.TickStartUtc, TickStartUtc, reconciliationResult);
+        internal override void ElympicsFixedUpdate()
+        {
+            // Before applying snapshots: a failing spawn mustn't keep the server from reporting a registry mismatch.
+            SendClientHelloIfPending();
+            _tickSource.PrepareTick(_previousTick);
+            var receivedSnapshot = _lastReceivedSnapshot;
+            var reconciliationResult = MergeAndReconcile(receivedSnapshot);
+
+            _tickSource.CalculateNextTick(_serverWorldState.Tick, _previousTick, _lastDelayedInputTick, _serverWorldState.TickStartUtc, TickStartUtc, reconciliationResult);
 
 
-            if (_clientTickCalculator.Results.CanPredict)
+            if (_tickSource.Results.CanPredict)
                 using (ElympicsMarkers.Elympics_ProcessingInputMarker.Auto())
                     ProcessInput();
 
             SendBufferInput(Tick);
-            if (_clientTickCalculator.Results.CanPredict)
-                SendReadyIfPending(_clientTickCalculator.Results.CurrentTick);
+            if (_tickSource.Results.CanPredict)
+                SendReadyIfPending(_tickSource.Results.CurrentTick);
 
             _snapshotTracker.ProcessNewSnapshot(_serverWorldState);
 
-            CheckIfPredictionIsBlocked();
+            if (_replay == null)
+                CheckIfPredictionIsBlocked();
 
 
             using (ElympicsMarkers.Elympics_PredictionMarker.Auto())
-                if (_clientTickCalculator.Results.CanPredict)
+                if (_tickSource.Results.CanPredict)
                 {
-                    _tick = _clientTickCalculator.Results.CurrentTick;
+                    _tick = _tickSource.Results.CurrentTick;
 
                     using (ElympicsMarkers.Elympics_ApplyUnpredictablePartOfSnapshotMarker.Auto())
                         ApplyUnpredictablePartOfSnapshot(_serverWorldState);
@@ -449,33 +523,36 @@ namespace Elympics
                         ProcessSnapshot(Tick);
 
                     _previousTick = Tick;
+                    ReplayControl?.ReportTick(Tick);
                 }
                 else
                     DispatchTickCallbacks();
 
-            ElympicsUpdateDuration = 1 / _clientTickCalculator.Results.ElympicsUpdateTickRate;
+            LogReplayedIdsMissingFromScene(receivedSnapshot);
+
+            ElympicsUpdateDuration = 1 / _tickSource.Results.ElympicsUpdateTickRate;
 
             SendQueuedRpcMessages();
 
             LogNetworkConditionsInInterval();
             if (Config.DetailedNetworkLog)
-                _logToFile?.LogNetworkDetailsToFile(_clientTickCalculator.Results);
+                _logToFile?.LogNetworkDetailsToFile(_tickSource.Results);
         }
 
         protected override void ElympicsRenderUpdate(in RenderData renderData) => ElympicsBehavioursManager.Render(renderData);
 
         private void CheckIfPredictionIsBlocked()
         {
-            var rttMs = _clientTickCalculator.Results.RttTicks * Config.TickDuration * 1000;
-            var lcoMs = _clientTickCalculator.Results.LcoTicks * Config.TickDuration * 1000;
+            var rttMs = _tickSource.Results.RttTicks * Config.TickDuration * 1000;
+            var lcoMs = _tickSource.Results.LcoTicks * Config.TickDuration * 1000;
 
-            if (_clientTickCalculator.Results.CanPredict)
+            if (_tickSource.Results.CanPredict)
             {
                 if (_currentTicksWithoutPrediction >= PredictionBlockedThreshold)
                 {
                     ElympicsLogger.LogWarning($"Prediction unblocked after {_currentTicksWithoutPrediction} ticks. "
                         + $"Check your Internet connection. Current RTT: {rttMs} ms, LCO: {lcoMs} ms");
-                    PredictionStateChanged(false, _clientTickCalculator.Results);
+                    PredictionStateChanged(false, _tickSource.Results);
                 }
 
                 _currentTicksWithoutPrediction = 0;
@@ -487,7 +564,7 @@ namespace Elympics
 
             ElympicsLogger.LogWarning("Prediction is blocked, probably due to a lag spike. "
                 + $"Check your Internet connection. Current RTT: {rttMs} ms, LCO: {lcoMs} ms");
-            PredictionStateChanged(true, _clientTickCalculator.Results);
+            PredictionStateChanged(true, _tickSource.Results);
         }
 
         private void LogNetworkConditionsInInterval()
@@ -497,8 +574,8 @@ namespace Elympics
             _lastClientPrintNetworkConditions ??= TickStartUtc;
             if (!((TickStartUtc - _lastClientPrintNetworkConditions.Value).TotalSeconds > networkConditionsLogInterval))
                 return;
-            var message = _clientTickCalculator.Results.ToString();
-            var networkConditions = _clientTickCalculator.Results.ToJson();
+            var message = _tickSource.Results.ToString();
+            var networkConditions = _tickSource.Results.ToJson();
             _lastClientPrintNetworkConditions = TickStartUtc;
             ElympicsLogger.WithMonitoringEnabled()
                 .WithConsoleDisabled()
@@ -517,20 +594,24 @@ namespace Elympics
 
         private void ProcessInput()
         {
+            // A replay reads the recorded inputs in ApplyPredictedInput.
+            if (_replay != null)
+                return;
+
             ElympicsInput input;
 
             using (ElympicsMarkers.Elympics_GatheringClientInputMarker.Auto())
                 input = ElympicsBehavioursManager.OnInputForClient();
 
             AddMetadataToInput(input);
-            _lastDelayedInputTick = _clientTickCalculator.Results.DelayedInputTick;
+            _lastDelayedInputTick = _tickSource.Results.DelayedInputTick;
             AddInputToSendBuffer(input);
             _ = _predictionBuffer.AddInputToBuffer(input);
         }
 
         private void AddMetadataToInput(ElympicsInput input)
         {
-            input.Tick = _clientTickCalculator.Results.DelayedInputTick;
+            input.Tick = _tickSource.Results.DelayedInputTick;
             input.Player = Player;
         }
 
@@ -595,11 +676,14 @@ namespace Elympics
         private void ApplyPredictedInput()
         {
             _inputList.Clear();
-            var currentTick = _clientTickCalculator.Results.CurrentTick;
-            if (IsGameStartedAt(currentTick) && _predictionBuffer.TryGetInputFromBuffer(currentTick, out var predictedInput))
+            var currentTick = _tickSource.Results.CurrentTick;
+            if (IsGameStartedAt(currentTick) && TryGetPredictedInput(currentTick, out var predictedInput))
                 _inputList.Add(predictedInput);
             ElympicsBehavioursManager.SetCurrentInputs(_inputList);
         }
+
+        private bool TryGetPredictedInput(long tick, out ElympicsInput input) =>
+            _replay != null ? _replay.TryGetInput(tick, out input) : _predictionBuffer.TryGetInputFromBuffer(tick, out input);
 
         private void ApplyUnpredictablePartOfSnapshot(ElympicsSnapshot snapshot) => ElympicsBehavioursManager.ApplySnapshot(snapshot, ElympicsBehavioursManager.StatePredictability.Unpredictable);
 
@@ -608,7 +692,7 @@ namespace Elympics
             if (receivedSnapshot == null)
                 return ReconciliationResult.None;
 
-            if (Config.ReconciliationFrequency == ElympicsGameConfig.ReconciliationFrequencyEnum.Never)
+            if (Config.ReconciliationFrequency == ElympicsGameConfig.ReconciliationFrequencyEnum.Never && _replay == null)
                 return ReconciliationResult.None;
 
             var clientWasBehind = receivedSnapshot.Tick > Tick;
@@ -636,7 +720,8 @@ namespace Elympics
                     historySnapshot = receivedSnapshot;
                     newSnapshot = receivedSnapshot;
                     _previousTick = receivedSnapshot.Tick;
-                    _logger.WithMethodName().LogWarning($"Forcing reconciliation to tick {receivedSnapshot.Tick} as it is higher than current tick {Tick}.");
+                    if (_replay == null)
+                        _logger.WithMethodName().LogWarning($"Forcing reconciliation to tick {receivedSnapshot.Tick} as it is higher than current tick {Tick}.");
                     break;
                 default:
                     newSnapshot = receivedSnapshot;
@@ -670,7 +755,7 @@ namespace Elympics
                     ElympicsBehavioursManager.CommitVars();
 
                     _inputList.Clear();
-                    if (IsGameStartedAt(resimulationTick) && _predictionBuffer.TryGetInputFromBuffer(resimulationTick, out var resimulatedInput))
+                    if (IsGameStartedAt(resimulationTick) && TryGetPredictedInput(resimulationTick, out var resimulatedInput))
                         _inputList.Add(resimulatedInput);
                     ElympicsBehavioursManager.SetCurrentInputs(_inputList);
 
@@ -682,7 +767,11 @@ namespace Elympics
                     _ = _predictionBuffer.AddOrReplaceSnapshotInBuffer(newResimulatedSnapshot);
                 }
 
+            if (_replay != null)
+                _tick = Math.Max(receivedSnapshot.Tick, endResimulation);
             ElympicsBehavioursManager.OnPostReconcile();
+            if (clientWasBehind || mismatch.Cause != ReconciliationCause.None)
+                RequestRenderSnap();
             var result = clientWasBehind
                 ? ReconciliationResult.Reanchored(receivedSnapshot.Tick)
                 : ReconciliationResult.Replayed();

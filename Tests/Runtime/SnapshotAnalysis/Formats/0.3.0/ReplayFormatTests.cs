@@ -125,6 +125,7 @@ namespace Elympics.Tests.SnapshotAnalysis.Formats
             Assert.IsTrue(replay.TryGetAppliedInput(6, 1, out applied));
             Assert.IsTrue(applied.IsRepeated);
             CollectionAssert.AreEqual(new byte[] { 1, 2 }, applied.Input.Data.Single().Value);
+            Assert.AreEqual(5, applied.Input.Tick);
 
             var inputPacket = replay.ReceivedInputPackets.Single();
             Assert.AreEqual(5, inputPacket.ArrivalTick);

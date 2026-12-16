@@ -440,6 +440,40 @@ namespace Elympics.Tests
         });
 
         [UnityTest]
+        public IEnumerator EndedReplayStaysOpenWithoutAReminderOrTimeout() => UniTask.ToCoroutine(async () =>
+        {
+            _launcher.PostMatchReminderDelay = TimeSpan.FromSeconds(0.2);
+            _loader.HoldGameplayLoad = true;
+            var launch = _launcher.LaunchSnapshotReplayAsync(GameId, Replay(_game.GameVersion), Request(postMatchTimeout: 1), default);
+            var sink = AttachScene();
+            _ = _loader.PendingGameplayLoad!.TrySetResult(true);
+            await UniTask.Yield();
+            sink.MatchJoined();
+            _ = await launch;
+
+            var warnings = new List<string>();
+            void CollectWarning(string message, string _, LogType type)
+            {
+                if (type == LogType.Warning)
+                    warnings.Add(message);
+            }
+            Application.logMessageReceived += CollectWarning;
+            try
+            {
+                sink.MatchEnded(Guid.Empty);
+                await UniTask.Delay(TimeSpan.FromSeconds(1.5));
+            }
+            finally
+            {
+                Application.logMessageReceived -= CollectWarning;
+            }
+
+            Assert.That(_launcher.State, Is.EqualTo(MatchLauncherState.Ended));
+            Assert.That(EventTypes, Has.No.Member("matchEndTimedOut"));
+            Assert.That(warnings, Is.Empty);
+        });
+
+        [UnityTest]
         public IEnumerator PreloadedReplayOfAnotherGameVersionIsInvalidPayload() => UniTask.ToCoroutine(async () =>
         {
             var result = await _launcher.LaunchSnapshotReplayAsync(GameId, Replay(_game.GameVersion + "-other"), Request(), default);

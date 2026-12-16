@@ -9,12 +9,14 @@ namespace Elympics
     {
         private readonly Action<string> _exit;
         private readonly IElympicsMatchLifecycleSink? _notifiedFirst;
+        private readonly bool _exitOnMatchEnd;
         private bool _exited;
 
-        public ExitAfterMatchSink(Action<string> exit, IElympicsMatchLifecycleSink? notifiedFirst = null)
+        public ExitAfterMatchSink(Action<string> exit, IElympicsMatchLifecycleSink? notifiedFirst = null, bool exitOnMatchEnd = true)
         {
             _exit = exit;
             _notifiedFirst = notifiedFirst;
+            _exitOnMatchEnd = exitOnMatchEnd;
         }
 
         public void SceneInitializationFailed(ElympicsLaunchErrorCode code, string message)
@@ -34,7 +36,8 @@ namespace Elympics
         public void MatchEnded(Guid matchId)
         {
             _notifiedFirst?.MatchEnded(matchId);
-            Exit($"Match {matchId} ended.", false);
+            if (_exitOnMatchEnd)
+                Exit($"Match {matchId} ended.", false);
         }
 
         public void Disconnected(bool byServer)

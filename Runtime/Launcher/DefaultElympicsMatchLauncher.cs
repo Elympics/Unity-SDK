@@ -27,7 +27,9 @@ namespace Elympics
 
         internal const string LimitedToParameterMatchMessage = "This process is limited to the match set by ELYMPICS_LAUNCH_MODE.";
 
-        internal override LaunchData? ActiveLaunchData => _session?.Launch.Data;
+        internal override LaunchData? ActiveLaunchData => _session?.Launch.Data ?? _parameterMatchData;
+
+        private LaunchData? _parameterMatchData;
 
         internal ElympicsMatchSession? SessionAwaitingScene => State == MatchLauncherState.Loading ? _session : null;
 
@@ -259,6 +261,9 @@ namespace Elympics
         {
             var session = _session!;
             SetState(MatchLauncherState.Ended);
+            // A replay viewer may stay after the end to seek back.
+            if (session.Launch.Data is SnapshotReplayLaunchData)
+                return;
             var timeout = session.Launch.PostMatchTimeout;
             if (timeout == null || timeout > PostMatchReminderDelay)
                 ArmTimer(PostMatchReminderDelay, () => OnPostMatchReminder(session));
@@ -354,6 +359,7 @@ namespace Elympics
             // Per-scene steps first, then process-wide state.
             session?.Detach();
             _session = null;
+            _parameterMatchData = null;
             ElympicsMatchTeardown.ReleaseStatics();
             ElympicsMatchTeardown.Try("restore process globals", () => _processGlobals?.Restore());
             _processGlobals = null;
@@ -432,6 +438,12 @@ namespace Elympics
             return new ParameterMatchTracker(this);
         }
 
+        internal override void SetParameterMatchData(LaunchData data)
+        {
+            if (_limitedToParameterMatch && _session == null && State != MatchLauncherState.Idle)
+                _parameterMatchData = data;
+        }
+
         private sealed class ParameterMatchTracker : IElympicsMatchLifecycleSink
         {
             private readonly DefaultElympicsMatchLauncher _owner;
@@ -461,6 +473,8 @@ namespace Elympics
         {
             if (State != from || _session != null)
                 return false;
+            if (to == MatchLauncherState.Idle)
+                _parameterMatchData = null;
             SetState(to);
             return true;
         }

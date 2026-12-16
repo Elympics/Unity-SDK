@@ -52,6 +52,13 @@ namespace Elympics
         /// <summary>The replay of <see cref="LaunchMode"/> snapshotReplay: a path or an http(s) URL. Defaults to the game config's snapshot file path.</summary>
         public readonly Parameter<string> ReplayPath = new("ELYMPICS_REPLAY_PATH", "elympicsReplayPath", "elympics-replay-path");
 
+        /// <summary>The user ID of the player to replay as in <see cref="LaunchMode"/> snapshotReplay. If unset or not in the replay, <see cref="ReplayPlayer"/> picks the player, else the lowest-numbered human player.</summary>
+        public readonly ValueParameter<Guid> ReplayUserId = new("ELYMPICS_REPLAY_USER_ID", "elympicsReplayUserId", "elympics-replay-user-id",
+            validate: value => Guid.TryParse(value, out _), parse: Guid.Parse);
+
+        /// <summary>The index of the player to replay as in <see cref="LaunchMode"/> snapshotReplay, when <see cref="ReplayUserId"/> is not set.</summary>
+        public readonly ValueParameter<int> ReplayPlayer = new("ELYMPICS_REPLAY_PLAYER", "elympicsReplayPlayer", "elympics-replay-player");
+
         /// <summary>Custom matchmaking data of a half-remote match, e.g. <c>:pub:seed=42;mode=fast</c>. Empty means unset.</summary>
         public readonly Parameter<IReadOnlyDictionary<string, string>> CustomMatchmakingData = new("ELYMPICS_CUSTOM_MATCHMAKING_DATA",
             "elympicsCustomMatchmakingData", "elympics-custom-matchmaking-data", validate: value => TryParseKeyValuePairs(value, out _),

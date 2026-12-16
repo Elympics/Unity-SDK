@@ -34,6 +34,7 @@ namespace Elympics
 
         private readonly Stopwatch _elympicsUpdateStopwatch = new();
         private double _timer;
+        private protected bool IsRenderSnapPending { get; private set; }
 
         private DateTime _previousUtcForDeltaTime = DateTime.UtcNow;
         private double MaxDeltaTime => 3 * TickDuration;
@@ -135,9 +136,11 @@ namespace Elympics
             var renderData = new RenderData
             {
                 Alpha = Convert.ToSingle(alpha),
-                FirstFrame = elympicsUpdateCalled
+                FirstFrame = elympicsUpdateCalled,
+                Snap = IsRenderSnapPending,
             };
             ElympicsRenderUpdate(renderData);
+            IsRenderSnapPending = false;
             _elympicsUpdateStopwatch.Reset();
             _elympicsUpdateStopwatch.Start();
         }
@@ -346,6 +349,10 @@ namespace Elympics
 
         protected virtual void ElympicsRenderUpdate(in RenderData renderData) { }
 
+        private protected void RequestRenderSnap() => IsRenderSnapPending = true;
+
+        private protected void ClearRenderSnap() => IsRenderSnapPending = false;
+
         #region ClientCallbacks
 
         protected void OnStandaloneClientInit(InitialMatchPlayerDataGuid data) => QueueTickCallback(() => ElympicsBehavioursManager.OnStandaloneClientInit(data));
@@ -438,6 +445,8 @@ namespace Elympics
 
         /// <summary>Latched once the start tick has run, unlike <see cref="IsGameStarted"/>, which compares against the already advanced <see cref="Tick"/>.</summary>
         internal bool GameStartReached { get; private set; }
+
+        internal void ResetGameStartReached() => GameStartReached = false;
 
         /// <summary>Calls <see cref="IGameStartHandler.OnGameStarted"/> once per instance, on the first tick from <see cref="GameStartTick"/> on.</summary>
         internal void NotifyGameStartedIfReached()

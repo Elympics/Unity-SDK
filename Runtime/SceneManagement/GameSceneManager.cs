@@ -93,7 +93,8 @@ namespace Elympics
         private async UniTask RunFromLaunchModeParameterAsync()
         {
             var launcherTracker = ElympicsMatchLauncher.Current?.TrackParameterMatch();
-            var sink = new ExitAfterMatchSink(_ => ExitUtility.ExitGame(), launcherTracker);
+            var isReplay = LaunchDataFromParameters.Normalize(ApplicationParameters.Parameters.LaunchMode.GetValue()) == LaunchDataFromParameters.SnapshotReplay;
+            var sink = new ExitAfterMatchSink(_ => ExitUtility.ExitGame(), launcherTracker, !isReplay || Application.isBatchMode);
             try
             {
                 var parameters = ApplicationParameters.Parameters;
@@ -104,7 +105,8 @@ namespace Elympics
                     sink.SceneInitializationFailed(ElympicsLaunchErrorCode.UnknownGame, "Game config not found.");
                     return;
                 }
-                if (!LaunchDataFromParameters.TryCreate(mode, parameters.ReplayPath.GetValue(), gameConfig, out var data, out var error))
+                if (!LaunchDataFromParameters.TryCreate(mode, parameters.ReplayPath.GetValue(), gameConfig, out var data, out var error,
+                        parameters.ReplayUserId.GetValue(), parameters.ReplayPlayer.GetValue()))
                 {
                     sink.SceneInitializationFailed(ElympicsLaunchErrorCode.UnsupportedMode, error);
                     return;
@@ -114,6 +116,8 @@ namespace Elympics
                     sink.SceneInitializationFailed(failure!.Code, failure.message);
                     return;
                 }
+                if (launcherTracker != null)
+                    ElympicsMatchLauncher.Current?.SetParameterMatchData(data);
                 ElympicsLogger.LogInfo($"Starting a {data.ModeName} match from the launch mode parameter.");
 
                 SnapshotAnalysisRetriever? retriever = null;

@@ -3,7 +3,7 @@ using Elympics.Core.Logger;
 
 namespace Elympics
 {
-    internal class ClientTickCalculator
+    internal class ClientTickCalculator : IClientTickSource
     {
         private const double MaxTickAheadWithNoChange = 1.0d;
         private const float LerpRatio = 0.35f;
@@ -18,6 +18,8 @@ namespace Elympics
             _roundTripTimeCalculator = roundTripTimeCalculator;
             _config = config;
         }
+
+        public void PrepareTick(long previousTick) { }
 
         public void CalculateNextTick(long lastReceivedTick, long previousTick, long lastDelayInputTick, DateTime receivedTickStartUtc, DateTime clientTickStartUtc, ReconciliationResult reconciliation)
         {

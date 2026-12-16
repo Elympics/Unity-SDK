@@ -1,8 +1,10 @@
 #nullable enable
 
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Threading;
+using Elympics.Cysharp.Threading.Tasks;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -64,6 +66,64 @@ namespace Elympics.Tests
         }
 
         [Test]
+        public void ReplayUserAndPlayerParametersReachTheLaunchData()
+        {
+            var userId = Guid.NewGuid();
+
+            Assert.That(LaunchDataFromParameters.TryCreate("snapshotReplay", null, _config, out var data, out var error, userId, 1), Is.True, error);
+
+            var replay = (SnapshotReplayLaunchData)data!;
+            Assert.That(replay.UserId, Is.EqualTo(userId));
+            Assert.That(replay.Player, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void NegativeReplayPlayerParameterMeansNoPlayer()
+        {
+            Assert.That(LaunchDataFromParameters.TryCreate("snapshotReplay", null, _config, out var data, out var error, null, -1), Is.True, error);
+
+            Assert.That(((SnapshotReplayLaunchData)data!).Player, Is.Null);
+        }
+
+        [Test]
+        public void ReplayLaunchDataDtoPassesValidValuesThrough()
+        {
+            var userId = Guid.NewGuid();
+            var dto = new SnapshotReplayLaunchDataDto { path = "Replays/x", userId = userId.ToString(), player = 2 };
+
+            Assert.That(dto.TryToLaunchData(out var data, out var failure), Is.True);
+
+            Assert.That(failure, Is.Null);
+            var replay = (SnapshotReplayLaunchData)data!;
+            Assert.That(replay.Path, Is.EqualTo("Replays/x"));
+            Assert.That(replay.UserId, Is.EqualTo(userId));
+            Assert.That(replay.Player, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void ReplayLaunchDataDtoDefaultsToNoUserAndNoPlayer()
+        {
+            var dto = new SnapshotReplayLaunchDataDto { path = "Replays/x", player = -1 };
+
+            Assert.That(dto.TryToLaunchData(out var data, out _), Is.True);
+
+            var replay = (SnapshotReplayLaunchData)data!;
+            Assert.That(replay.UserId, Is.Null);
+            Assert.That(replay.Player, Is.Null);
+        }
+
+        [Test]
+        public void ReplayLaunchDataDtoRejectsAnInvalidUserId()
+        {
+            var dto = new SnapshotReplayLaunchDataDto { path = "Replays/x", userId = "not-a-guid" };
+
+            Assert.That(dto.TryToLaunchData(out var data, out var failure), Is.False);
+
+            Assert.That(data, Is.Null);
+            Assert.That(failure!.Code, Is.EqualTo(ElympicsLaunchErrorCode.InvalidPayload));
+        }
+
+        [Test]
         public void HalfRemoteDataFromParametersResolvesToConfig()
         {
             _ = LaunchDataFromParameters.TryCreate("halfRemoteClient", null, _config, out var data, out _);
@@ -100,6 +160,20 @@ namespace Elympics.Tests
             end(sink);
             sink.MatchEnded(Guid.Empty);
 
+            Assert.That(exits, Has.Count.EqualTo(1));
+        }
+
+        [Test]
+        public void SinkWithoutExitOnMatchEndKeepsRunningButStillExitsOnFailure()
+        {
+            LogAssert.ignoreFailingMessages = true;
+            var exits = new List<string>();
+            IElympicsMatchLifecycleSink sink = new ExitAfterMatchSink(exits.Add, null, false);
+
+            sink.MatchEnded(Guid.Empty);
+            Assert.That(exits, Is.Empty);
+
+            sink.SceneInitializationFailed(ElympicsLaunchErrorCode.InternalError, "x");
             Assert.That(exits, Has.Count.EqualTo(1));
         }
 
@@ -162,6 +236,43 @@ namespace Elympics.Tests
         }
 
         [Test]
+        public void ParameterMatchReportsItsLaunchDataUntilItIsIdleAgain()
+        {
+            LogAssert.ignoreFailingMessages = true;
+            var launcher = CreateParameterLauncher();
+            var data = new SnapshotReplayLaunchData("replay.snapshots");
+            IElympicsMatchLifecycleSink sink = new ExitAfterMatchSink(_ => { }, launcher.TrackParameterMatch());
+
+            launcher.SetParameterMatchData(data);
+            Assert.That(launcher.ActiveLaunchData, Is.SameAs(data));
+            sink.JoinFailed("x");
+
+            Assert.That(launcher.ActiveLaunchData, Is.Null);
+            launcher.SetParameterMatchData(data);
+            Assert.That(launcher.ActiveLaunchData, Is.Null);
+        }
+
+        [UnityTest]
+        public IEnumerator ParameterMatchForgetsItsLaunchDataOnceItReturnedToBoot() => UniTask.ToCoroutine(async () =>
+        {
+            LogAssert.ignoreFailingMessages = true;
+            var launcher = CreateParameterLauncher();
+            var data = new SnapshotReplayLaunchData("replay.snapshots");
+            IElympicsMatchLifecycleSink sink = new ExitAfterMatchSink(_ => { }, launcher.TrackParameterMatch());
+            launcher.SetParameterMatchData(data);
+            sink.MatchJoined();
+            sink.MatchEnded(Guid.NewGuid());
+            Assert.That(launcher.State, Is.EqualTo(MatchLauncherState.Ended));
+            Assert.That(launcher.ActiveLaunchData, Is.SameAs(data));
+
+            var result = await launcher.ReturnToBootAsync("return", CancellationToken.None);
+
+            Assert.That(result.Success, Is.True);
+            Assert.That(launcher.State, Is.EqualTo(MatchLauncherState.Idle));
+            Assert.That(launcher.ActiveLaunchData, Is.Null);
+        });
+
+        [Test]
         public void OnlyALauncherLimitedToTheParameterMatchTracksIt()
         {
             var launcher = new DefaultElympicsMatchLauncher(new NullSceneLoader(), () => null, ElympicsLaunchPlatform.Unrestricted, _ => { });
@@ -175,11 +286,11 @@ namespace Elympics.Tests
 
         private sealed class NullSceneLoader : IElympicsSceneLoader
         {
-            public Cysharp.Threading.Tasks.UniTask<bool> LoadSingleAsync(string scenePath) => Cysharp.Threading.Tasks.UniTask.FromResult(false);
+            public UniTask<bool> LoadSingleAsync(string scenePath) => UniTask.FromResult(false);
             public bool IsInBuild(string scenePath) => false;
             public string ActiveScenePath => "";
-            public Cysharp.Threading.Tasks.UniTask ReturnToEmptySceneAsync() => Cysharp.Threading.Tasks.UniTask.CompletedTask;
-            public Cysharp.Threading.Tasks.UniTask ReleaseMemoryAsync(bool forceCollect) => Cysharp.Threading.Tasks.UniTask.CompletedTask;
+            public UniTask ReturnToEmptySceneAsync() => UniTask.CompletedTask;
+            public UniTask ReleaseMemoryAsync(bool forceCollect) => UniTask.CompletedTask;
         }
 
         // Enums by name: the test method is public, the enums internal.

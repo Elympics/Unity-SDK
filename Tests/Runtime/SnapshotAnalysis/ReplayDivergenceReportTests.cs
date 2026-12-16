@@ -44,7 +44,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             report.NoteGameCodeEndGame(9, MatchEndReason.PlayersLeft);
             _ = report.RecordDivergence(4, 7, "Ball", "Rigidbody", 1, "Velocity", "(1, 0)", "(1, 0.2)");
 
-            var json = report.FormatReport(CreateReplay(), "C:/replays/match.snapshots", 0, 12);
+            var json = report.FormatReport(CreateReplay(), "C:/replays/match.snapshots", 3, 12);
             var parsed = JsonUtility.FromJson<ReplayDivergenceReport.ReportData>(json);
 
             Assert.That(parsed.reportVersion, Is.EqualTo("1.0.0"));
@@ -53,6 +53,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             Assert.That(parsed.replay.game, Is.EqualTo("MyGame"));
             Assert.That(parsed.replay.gameVersion, Is.EqualTo("1.2"));
             Assert.That(parsed.replay.sdk, Is.EqualTo("0.32.0"));
+            Assert.That(parsed.replay.firstTick, Is.EqualTo(3));
             Assert.That(parsed.replay.lastTick, Is.EqualTo(12));
             Assert.That(parsed.replay.hasRpcLogs, Is.False);
             Assert.That(parsed.replay.complete, Is.True);
@@ -71,9 +72,22 @@ namespace Elympics.Tests.SnapshotAnalysis
         {
             var parsed = JsonUtility.FromJson<ReplayDivergenceReport.ReportData>(new ReplayDivergenceReport().FormatReport(CreateReplay(), null, 0, 0));
 
+            Assert.That(parsed.replay.path, Is.EqualTo(ReplayDivergenceReport.InMemoryPath));
             Assert.That(parsed.firstDivergentTick, Is.EqualTo(-1));
             Assert.That(parsed.ignoredEndGame.tick, Is.EqualTo(-1));
             Assert.That(parsed.divergences, Is.Empty);
+        }
+
+        [Test]
+        public void AReplayWithAnAppliedInputLogHasRpcLogsAndATruncatedOneIsIncomplete()
+        {
+            var initData = CreateReplay().InitData;
+            var replay = new SnapshotReplayData { InitData = initData, AppliedInputsByTick = new(), IsTruncated = true };
+
+            var parsed = JsonUtility.FromJson<ReplayDivergenceReport.ReportData>(new ReplayDivergenceReport().FormatReport(replay, null, 0, 0));
+
+            Assert.That(parsed.replay.hasRpcLogs, Is.True);
+            Assert.That(parsed.replay.complete, Is.False);
         }
 
         [Test]

@@ -91,6 +91,40 @@ namespace Elympics.Tests
             Assert.That(counts[0].Component, Is.Not.EqualTo(counts[1].Component));
         }
 
+        [Test]
+        public void IdenticalStatesCollectNothing()
+        {
+            var component = CreateComponent<IntThenFloat>(out var behaviour);
+            component.Count.Value = 3;
+            var state = behaviour.GetState();
+            var differences = new List<StateDifference>();
+
+            var areEqual = behaviour.CollectStateDifferences(state, (byte[])state.Clone(), differences);
+
+            Assert.That(areEqual, Is.True);
+            Assert.That(differences, Is.Empty);
+        }
+
+        [Test]
+        public void TheReconcileComparatorNamesOnlyTheFirstDifferingField()
+        {
+            var component = CreateComponent<IntThenFloat>(out var behaviour);
+            component.Count.Value = 1;
+            component.Speed.Value = 1f;
+            var state1 = behaviour.GetState();
+            component.Count.Value = 2;
+            component.Speed.Value = 2f;
+            var state2 = behaviour.GetState();
+
+            var areEqual = behaviour.AreStatesEqual(state1, state2, out var componentName, out var fieldName, out var value1, out var value2);
+
+            Assert.That(areEqual, Is.False);
+            Assert.That(componentName, Is.EqualTo(nameof(IntThenFloat)));
+            Assert.That(fieldName, Is.EqualTo(nameof(IntThenFloat.Count)));
+            Assert.That(value1, Is.EqualTo("1"));
+            Assert.That(value2, Is.EqualTo("2"));
+        }
+
         private T CreateComponent<T>(out ElympicsBehaviour behaviour, System.Action<GameObject> addMore = null) where T : ElympicsMonoBehaviour
         {
             _behaviourObject = new GameObject("Behaviour", typeof(ElympicsBehaviour));

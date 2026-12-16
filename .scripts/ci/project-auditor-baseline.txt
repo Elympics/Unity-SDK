@@ -28,7 +28,6 @@ UAL0010 | Packages/com.daftmobile.elympics/Runtime/SceneManagement/GameSceneInit
 UAL0010 | Packages/com.daftmobile.elympics/Runtime/SnapshotAnalysis/ClientReplay/ReplayPlayback.cs | Issue with AutoStaticsCleanup
 UAL0010 | Packages/com.daftmobile.elympics/Runtime/Util/BuildOnly/BuildOnlyStubs.cs | Issue with AutoStaticsCleanup
 UAL0010 | Packages/com.daftmobile.elympics/Runtime/Util/ElympicsCloudPing.cs | Issue with AutoStaticsCleanup
-UAL0010 | Packages/com.daftmobile.elympics/Runtime/Util/ExitUtility.cs | Issue with AutoStaticsCleanup
 UAL0010 | Packages/com.daftmobile.elympics/Runtime/Util/MainThread.cs | Issue with AutoStaticsCleanup
 UAL0010 | Packages/com.daftmobile.elympics/Runtime/Util/Parameters/ApplicationParameters.cs | Issue with AutoStaticsCleanup
 UAL0010 | Packages/com.daftmobile.elympics/Runtime/Util/Parameters/ParameterList.cs | Issue with AutoStaticsCleanup
@@ -64,7 +63,6 @@ UAL0013 | Packages/com.daftmobile.elympics/Runtime/SceneManagement/GameSceneInit
 UAL0013 | Packages/com.daftmobile.elympics/Runtime/SnapshotAnalysis/ClientReplay/ReplayPlayback.cs | Issue with AutoStaticsCleanup
 UAL0013 | Packages/com.daftmobile.elympics/Runtime/Util/BuildOnly/BuildOnlyStubs.cs | Issue with AutoStaticsCleanup
 UAL0013 | Packages/com.daftmobile.elympics/Runtime/Util/ElympicsCloudPing.cs | Issue with AutoStaticsCleanup
-UAL0013 | Packages/com.daftmobile.elympics/Runtime/Util/ExitUtility.cs | Issue with AutoStaticsCleanup
 UAL0013 | Packages/com.daftmobile.elympics/Runtime/Util/MainThread.cs | Issue with AutoStaticsCleanup
 UAL0013 | Packages/com.daftmobile.elympics/Runtime/Util/Parameters/ApplicationParameters.cs | Issue with AutoStaticsCleanup
 UAL0013 | Packages/com.daftmobile.elympics/Runtime/Util/Parameters/ParameterList.cs | Issue with AutoStaticsCleanup
@@ -81,7 +79,6 @@ UDR0001 | Packages/com.daftmobile.elympics/Runtime/Replication/ElympicsWorld.cs 
 UDR0001 | Packages/com.daftmobile.elympics/Runtime/Replication/ReplicationPipeline.cs | No method with RuntimeInitializeOnLoadMethod attribute
 UDR0001 | Packages/com.daftmobile.elympics/Runtime/SceneManagement/GameSceneInitializer/ReplayControllerHooks.cs | No method with RuntimeInitializeOnLoadMethod attribute
 UDR0001 | Packages/com.daftmobile.elympics/Runtime/Util/ElympicsCloudPing.cs | No method with RuntimeInitializeOnLoadMethod attribute
-UDR0001 | Packages/com.daftmobile.elympics/Runtime/Util/ExitUtility.cs | No method with RuntimeInitializeOnLoadMethod attribute
 UDR0001 | Packages/com.daftmobile.elympics/Runtime/Util/PlayModeInstance.cs | No method with RuntimeInitializeOnLoadMethod attribute
 UDR0001 | Packages/com.daftmobile.elympics/Runtime/WebRequest/ElympicsWebClient.cs | No method with RuntimeInitializeOnLoadMethod attribute
 UDR0004 | Packages/com.daftmobile.elympics/Runtime/BehaviourPredefined/ServerLogs/ServerLogBehaviour.cs | Non-static method subscribed to static event in Initialize is not deregistered. Deregister it in OnDisable.

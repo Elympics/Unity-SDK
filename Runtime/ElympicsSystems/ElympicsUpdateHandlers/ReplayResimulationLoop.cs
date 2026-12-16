@@ -51,8 +51,9 @@ namespace Elympics.ElympicsSystems
         private bool _isStarted;
         private long? _pendingSeek;
         private bool _isReportWritten;
+        private bool _isStopped;
 
-        internal static Action? BeforeReportWrite;
+        internal Action? BeforeReportWrite;
 
         public long Tick { get; private set; }
 
@@ -109,6 +110,11 @@ namespace Elympics.ElympicsSystems
 
         public void JumpToTick(long tick)
         {
+            if (_isStopped)
+            {
+                ElympicsLogger.LogWarning("The replay stopped on a recorded state it could not install, so it ignores the jump.");
+                return;
+            }
             if (!_isStarted && tick <= _firstTick)
             {
                 _pendingSeek = null;
@@ -123,19 +129,21 @@ namespace Elympics.ElympicsSystems
             if (!_isStarted)
             {
                 _pendingSeek = null;
-                Begin();
+                if (!Begin())
+                    return;
             }
-            Install(tick);
+            _ = Install(tick);
         }
 
         public ElympicsSnapshot GenerateSnapshot()
         {
-            if (!_isStarted)
-                Begin();
+            if (!_isStarted && !Begin())
+                return CreateStoppedSnapshot();
             if (_pendingSeek is { } seek)
             {
                 _pendingSeek = null;
-                Install(seek);
+                if (!Install(seek))
+                    return CreateStoppedSnapshot();
             }
 
             var hasThrown = false;
@@ -153,7 +161,16 @@ namespace Elympics.ElympicsSystems
                     ElympicsLogger.LogException(e);
             }
 
-            var snapshot = _behavioursManager.GetLocalSnapshot();
+            ElympicsSnapshot snapshot;
+            try
+            {
+                snapshot = _behavioursManager.GetLocalSnapshot();
+            }
+            catch (Exception e)
+            {
+                Stop(Tick, e);
+                return CreateStoppedSnapshot();
+            }
             snapshot.Tick = Tick;
             if (!hasThrown)
                 CompareWithRecording(snapshot);
@@ -163,8 +180,18 @@ namespace Elympics.ElympicsSystems
 
         public void FinalizeTick(ElympicsSnapshot fullSnapshot)
         {
+            if (_isStopped)
+                return;
             var simulatedTick = Tick;
-            ApplyRecorded(simulatedTick);
+            try
+            {
+                ApplyRecorded(simulatedTick);
+            }
+            catch (Exception e)
+            {
+                Stop(simulatedTick, e);
+                return;
+            }
             Tick++;
             _manipulator?.SetCurrentTick(simulatedTick);
             if (Tick > _lastTick)
@@ -174,27 +201,42 @@ namespace Elympics.ElympicsSystems
         public void HandleRenderFrame(in RenderData renderData)
         { }
 
-        private void Begin()
+        private ElympicsSnapshot CreateStoppedSnapshot()
+        {
+            var snapshot = ElympicsSnapshot.CreateEmpty();
+            snapshot.Tick = Tick;
+            return snapshot;
+        }
+
+        private bool Begin()
         {
             _isStarted = true;
             if (_firstTick == 0)
             {
                 ResetCursors(0);
-                return;
+                return true;
             }
             var pendingSeek = _pendingSeek;
-            Install(_firstTick);
-            if (pendingSeek is { } seek)
-                Install(seek);
+            if (!Install(_firstTick))
+                return false;
+            return pendingSeek is not { } seek || Install(seek);
         }
 
-        private void Install(long tick)
+        private bool Install(long tick)
         {
             _pendingSeek = null;
             var wasFinished = Finished;
-            _server.ResetTimer();
-            ApplyRecorded(tick);
-            _behavioursManager.CommitVars();
+            try
+            {
+                _server.ResetTimer();
+                ApplyRecorded(tick);
+                _behavioursManager.CommitVars();
+            }
+            catch (Exception e)
+            {
+                Stop(tick, e);
+                return false;
+            }
             Tick = tick + 1;
             Finished = false;
             Array.Clear(_lastInputs, 0, _lastInputs.Length);
@@ -203,11 +245,19 @@ namespace Elympics.ElympicsSystems
                 _server.ResetGameStartReached();
             _manipulator?.SetCurrentTick(tick);
             if (Tick <= _lastTick)
-                return;
+                return true;
             if (wasFinished)
                 Finished = true;
             else
                 Complete();
+            return true;
+        }
+
+        private void Stop(long tick, Exception exception)
+        {
+            _isStopped = true;
+            _ = Report.RecordDivergence(tick, -1, string.Empty, exception.GetType().Name, -1, ReplayDivergenceReport.InstallField, exception.Message, string.Empty, exception.ToString());
+            Complete($"The replay's recorded state at tick {tick} could not be installed.");
         }
 
         private void ApplyRecorded(long tick)
@@ -334,7 +384,7 @@ namespace Elympics.ElympicsSystems
             _ = Report.RecordDivergence(Tick, networkId, name, string.Empty, -1, ReplayDivergenceReport.MissingField, resimulated, recorded);
         }
 
-        private void Complete()
+        private void Complete(string? failure = null)
         {
             if (Finished)
                 return;
@@ -348,13 +398,15 @@ namespace Elympics.ElympicsSystems
                     BeforeReportWrite?.Invoke();
                     ReportPath = ReplayDivergenceReport.ResolvePath(_configuredReportPath, _replayPath, _matchId);
                     if (!Report.TryWrite(ReportPath, Report.FormatReport(_replay, _replayPath, _firstTick, _lastTick)))
-                        _lifecycleSink?.MatchFailed("The replay divergence report could not be written.");
+                        failure ??= "The replay divergence report could not be written.";
                 }
                 catch (Exception e)
                 {
                     ElympicsLogger.LogException(e);
-                    _lifecycleSink?.MatchFailed("The replay divergence report could not be written.");
+                    failure ??= "The replay divergence report could not be written.";
                 }
+                if (failure != null)
+                    _lifecycleSink?.MatchFailed(failure);
             }
             _lifecycleSink?.MatchEnded(_matchId);
         }

@@ -31,6 +31,10 @@ namespace Elympics.Tests.SnapshotAnalysis
         private const long ConnectTick = 10;
         private const long EndGameTick = 12;
         private const long TamperedTick = 20;
+        private const long DisconnectTick = 21;
+        private const long InstallFailTick = 25;
+        private const long RepeatedTick = 22;
+        private const long RecordedDifferenceTick = 18;
 
         private GameObject _counterObject;
         private GameObject _serverObject;
@@ -47,10 +51,13 @@ namespace Elympics.Tests.SnapshotAnalysis
         private List<ElympicsBehaviourMetadata> _metadata;
         private FactoryState _factory;
         private IReplayEditorHost _previousHost;
+        private ElympicsProcessGlobals _globals;
+        private readonly List<bool> _exits = new();
 
         [SetUp]
         public void SetUp()
         {
+            _globals = ElympicsProcessGlobals.Capture();
             _config = ScriptableObject.CreateInstance<ElympicsGameConfig>();
             _config.maxPlayers = MaxPlayers;
             ElympicsWorld.Current = new ElympicsWorld(MaxPlayers);
@@ -68,7 +75,7 @@ namespace Elympics.Tests.SnapshotAnalysis
         public void TearDown()
         {
             ReplayControllerHooks.Host = _previousHost;
-            ReplayResimulationLoop.BeforeReportWrite = null;
+            _globals.Restore();
             if (_serverObject != null)
                 Object.DestroyImmediate(_serverObject);
             if (_clientObject != null)
@@ -86,7 +93,8 @@ namespace Elympics.Tests.SnapshotAnalysis
         [UnityTest]
         public IEnumerator ADeterministicRecordingReplaysWithoutDivergence()
         {
-            StartServer(CreateReplay());
+            var replay = CreateReplay();
+            StartServer(replay);
 
             yield return PlayUntilFinished();
 
@@ -101,6 +109,8 @@ namespace Elympics.Tests.SnapshotAnalysis
             Assert.That(report.ticksSimulated, Is.EqualTo(LastTick + 1));
             Assert.That(report.replay.complete, Is.True);
             Assert.That(_sink.FailureMessage, Is.Null);
+            Assert.That(_counter.ServerInits, Has.Count.EqualTo(1));
+            Assert.That(_counter.ServerInits[0], Is.EqualTo(replay.InitData.PlayerData.Select(x => (int)x.Player)));
         }
 
         [UnityTest]
@@ -122,8 +132,8 @@ namespace Elympics.Tests.SnapshotAnalysis
         [UnityTest]
         public IEnumerator AReportThatCannotBeFormattedFailsTheMatchAndStillEndsIt()
         {
-            ReplayResimulationLoop.BeforeReportWrite = () => throw new InvalidOperationException("report broke");
             StartServer(CreateReplay());
+            _loop.BeforeReportWrite = () => throw new InvalidOperationException("report broke");
             LogAssert.Expect(LogType.Exception, new Regex("report broke"));
 
             yield return PlayUntilFinished();
@@ -179,11 +189,7 @@ namespace Elympics.Tests.SnapshotAnalysis
         [UnityTest]
         public IEnumerator ATamperedFieldIsReportedAtItsTickOnce()
         {
-            Object.DestroyImmediate(_counterObject);
-            ElympicsWorld.Current = new ElympicsWorld(MaxPlayers);
-            RecordStates(TamperedTick);
-            ElympicsWorld.Current = new ElympicsWorld(MaxPlayers);
-            _counterObject = CreateCounterObject(out _counter);
+            RerecordStates(TamperedTick);
             StartServer(CreateReplay());
             LogAssert.Expect(LogType.Warning, new Regex($"tick {TamperedTick}: network id {NetworkId} .*Sum"));
 
@@ -196,6 +202,10 @@ namespace Elympics.Tests.SnapshotAnalysis
             Assert.That(report.firstDivergentTick, Is.EqualTo(TamperedTick));
             Assert.That(report.divergences, Has.Count.EqualTo(1));
             Assert.That(report.divergences[0].tick, Is.EqualTo(TamperedTick));
+            Assert.That(report.divergences[0].field, Is.EqualTo(nameof(ServerCounter.Sum)));
+            Assert.That(report.divergences[0].networkId, Is.EqualTo(NetworkId));
+            Assert.That(report.divergences[0].resimulated, Is.EqualTo(CalculateExpectedSum(TamperedTick).ToString()));
+            Assert.That(report.divergences[0].recorded, Is.EqualTo((CalculateExpectedSum(TamperedTick) + 1000).ToString()));
         }
 
         [UnityTest]
@@ -206,6 +216,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             yield return PlayUntilFinished();
 
             Assert.That(_counter.Connected, Is.EqualTo(new[] { (ConnectTick, 1) }));
+            Assert.That(_counter.Disconnected, Is.EqualTo(new[] { (DisconnectTick, 1) }));
             Assert.That(_counter.Pings, Is.EqualTo(new[] { (PingTick, 77) }));
             Assert.That(_loop.Report.DivergenceCount, Is.EqualTo(0));
         }
@@ -354,6 +365,119 @@ namespace Elympics.Tests.SnapshotAnalysis
             Assert.That(ReadReport().replay.hasRpcLogs, Is.False);
         }
 
+        [UnityTest]
+        public IEnumerator TheGameStartHandlerRunsOnceAtTheStartTickAndAgainAfterASeekBeforeIt()
+        {
+            StartServer(CreateReplay());
+            yield return PlayUntilFinished();
+            Assert.That(_counter.GameStarts, Is.EqualTo(new[] { GameStartTick }));
+            _manipulator.Client.SetIsPlaying(false);
+            yield return null;
+
+            _manipulator.Client.JumpToTick(2);
+            _manipulator.Client.SetIsPlaying(true);
+            yield return PlayUntilFinished();
+
+            Assert.That(_counter.GameStarts, Is.EqualTo(new[] { GameStartTick, GameStartTick }));
+            Assert.That(_loop.Report.DivergenceCount, Is.EqualTo(0));
+        }
+
+        [UnityTest]
+        public IEnumerator ALegacyRecordingRepeatsTheLastInputOnATickWithoutOne()
+        {
+            RerecordStates(-1, RepeatedTick);
+            _counter.InputAbsenceTicks = 1;
+            var replay = CreateReplay();
+            replay.AppliedInputsByTick[(RepeatedTick, 0)] = new AppliedInput { Input = replay.AppliedInputsByTick[(RepeatedTick - 1, 0)].Input, IsRepeated = true };
+            StartServer(replay.ToFormat_0_2_0());
+
+            yield return PlayUntilFinished();
+
+            Assert.That(_loop.Report.DivergenceCount, Is.EqualTo(0));
+            Assert.That(_counter.Sum.Value, Is.EqualTo(CalculateExpectedSum(LastTick) + CalculateInputValue(RepeatedTick - 1) - CalculateInputValue(RepeatedTick)));
+        }
+
+        [UnityTest]
+        public IEnumerator ARecordedTickWithADifferentFactoryIsReportedOnce()
+        {
+            var replay = CreateReplay();
+            var part = new FactoryPartState(3, new DynamicElympicsBehaviourInstancesDataState(0, new Dictionary<int, DynamicElympicsBehaviourInstanceData>()));
+            replay.Snapshots[RecordedDifferenceTick].Factory = new FactoryState(new Dictionary<int, FactoryPartState> { { 0, part } });
+            StartServer(replay);
+            LogAssert.Expect(LogType.Warning, new Regex($"tick {RecordedDifferenceTick}: network id -1 .*factory"));
+
+            yield return PlayUntilFinished();
+
+            var report = ReadReport();
+            Assert.That(report.divergences, Has.Count.EqualTo(1));
+            Assert.That(report.divergences[0].field, Is.EqualTo(ReplayDivergenceReport.FactoryField));
+            Assert.That(report.divergences[0].tick, Is.EqualTo(RecordedDifferenceTick));
+        }
+
+        [UnityTest]
+        public IEnumerator ARecordedSnapshotWithoutABehaviourIsReportedAsMissing()
+        {
+            var replay = CreateReplay();
+            replay.Snapshots[RecordedDifferenceTick].Data = new Dictionary<int, byte[]>();
+            StartServer(replay);
+            LogAssert.Expect(LogType.Warning, new Regex($"tick {RecordedDifferenceTick}: network id {NetworkId} .*\\(missing\\)"));
+
+            yield return PlayUntilFinished();
+
+            var report = ReadReport();
+            Assert.That(report.divergences, Has.Count.EqualTo(1));
+            Assert.That(report.divergences[0].field, Is.EqualTo(ReplayDivergenceReport.MissingField));
+            Assert.That(report.divergences[0].resimulated, Is.EqualTo("present"));
+            Assert.That(report.divergences[0].recorded, Is.EqualTo("absent"));
+        }
+
+        [UnityTest]
+        [Timeout(30000)]
+        public IEnumerator ARecordedStateThatCannotBeInstalledStopsTheReplayAtItsTickAndFailsTheExit()
+        {
+            var replay = CreateReplay();
+            replay.Snapshots[InstallFailTick].Data = new Dictionary<int, byte[]> { { NetworkId, _states[InstallFailTick].Take(2).ToArray() } };
+            _counter.ThrowOnApplyAtTick = InstallFailTick;
+            StartServer(replay, true);
+            LogAssert.Expect(LogType.Warning, new Regex($"tick {InstallFailTick}: network id {NetworkId} .*\\(layout\\)"));
+            LogAssert.Expect(LogType.Warning, new Regex($"tick {InstallFailTick}: network id -1 .*\\(install\\)"));
+            LogAssert.Expect(LogType.Error, new Regex("This process runs only the match"));
+
+            yield return PlayUntilFinished();
+            for (var i = 0; i < 5; i++)
+                yield return null;
+
+            var report = ReadReport();
+            Assert.That(report.divergences.Select(x => x.field), Is.EquivalentTo(new[] { ReplayDivergenceReport.LayoutField, ReplayDivergenceReport.InstallField }));
+            Assert.That(report.divergences.All(x => x.tick == InstallFailTick), Is.True);
+            Assert.That(report.firstDivergentTick, Is.EqualTo(InstallFailTick));
+            Assert.That(report.ticksSimulated, Is.EqualTo(InstallFailTick + 1));
+            Assert.That(report.gameExceptions, Is.EqualTo(0));
+            Assert.That(_loop.Tick, Is.EqualTo(InstallFailTick));
+            Assert.That(_exits, Is.EqualTo(new[] { true }));
+            Assert.That(_sink.MatchEndedCount, Is.EqualTo(1));
+            Assert.That(_sink.FailedBeforeEnd, Is.True);
+            Assert.That(_sink.FailureMessage, Does.Contain($"tick {InstallFailTick}"));
+
+            LogAssert.Expect(LogType.Warning, new Regex("ignores the jump"));
+            _manipulator.Client.JumpToTick(5);
+            yield return null;
+
+            Assert.That(_loop.Tick, Is.EqualTo(InstallFailTick));
+            Assert.That(_loop.Report.TicksSimulated, Is.EqualTo(InstallFailTick + 1));
+            Assert.That(_sink.MatchEndedCount, Is.EqualTo(1));
+            Assert.That(_exits, Has.Count.EqualTo(1));
+        }
+
+        private void RerecordStates(long tamperedTick, long repeatedTick = -1)
+        {
+            Object.DestroyImmediate(_counterObject);
+            ElympicsWorld.Current = new ElympicsWorld(MaxPlayers);
+            RecordStates(tamperedTick, repeatedTick);
+            ElympicsWorld.Current = new ElympicsWorld(MaxPlayers);
+            _counterObject = CreateCounterObject(out _counter);
+        }
+
         private IEnumerator PlayUntilFinished(float timeoutSeconds = 10f)
         {
             yield return PlayUntil(() => _loop.Finished, timeoutSeconds);
@@ -377,7 +501,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             Assert.That(_server.Initialized, Is.True);
         }
 
-        private void StartServer(SnapshotReplayData replay)
+        private void StartServer(SnapshotReplayData replay, bool exitsLikeABatchProcess = false)
         {
             _serverObject = new GameObject("Elympics Server", typeof(ElympicsServer), typeof(ElympicsBehavioursManager), typeof(ElympicsFactory));
             _clientObject = new GameObject("Elympics Client", typeof(ElympicsClient));
@@ -388,7 +512,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             var registry = ScriptableObject.CreateInstance<ElympicsPrefabRegistry>();
             registry.SetContents(Array.Empty<ElympicsPrefabRegistry.Entry>(), new Hash128(1, 2, 3, 4), 1);
             _server.PrefabRegistry = registry;
-            var initializer = new ReplayServerInitializer(new InMemoryRetriever(replay), _reportPath) { LifecycleSink = _sink };
+            var initializer = new ReplayServerInitializer(new InMemoryRetriever(replay), _reportPath) { LifecycleSink = exitsLikeABatchProcess ? new ExitAfterMatchSink((_, isError) => _exits.Add(isError), _sink) : _sink };
             initializer.Initialize(_clientObject.GetComponent<ElympicsClient>(), _server, _config, manager);
             _loop = (ReplayResimulationLoop)_manipulator.Client;
             SetRpcMethodId(replay);
@@ -421,7 +545,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             return counterObject;
         }
 
-        private void RecordStates(long tamperedTick)
+        private void RecordStates(long tamperedTick, long repeatedTick = -1)
         {
             var recorded = CreateCounterObject(out var recordedCounter);
             var host = new GameObject("Recorder", typeof(ElympicsClient), typeof(ElympicsBehavioursManager), typeof(ElympicsFactory));
@@ -434,7 +558,8 @@ namespace Elympics.Tests.SnapshotAnalysis
                 for (var tick = 0L; tick <= LastTick; tick++)
                 {
                     recordedCounter.Ticks.Value = (int)tick + 1;
-                    recordedCounter.Sum.Value = CalculateExpectedSum(tick) + (tick == tamperedTick ? 1000 : 0);
+                    var repeatedShift = repeatedTick >= 0 && tick >= repeatedTick ? CalculateInputValue(repeatedTick - 1) - CalculateInputValue(repeatedTick) : 0;
+                    recordedCounter.Sum.Value = CalculateExpectedSum(tick) + repeatedShift + (tick == tamperedTick ? 1000 : 0);
                     manager.CommitVars();
                     var snapshot = manager.GetLocalSnapshot();
                     _states[tick] = snapshot.Data[NetworkId];
@@ -473,7 +598,11 @@ namespace Elympics.Tests.SnapshotAnalysis
                     new RpcInvokeRecord { Tick = IgnoredPingTick, Player = 0, Channel = ReplayChannel.Reliable, Ordinal = 1, IndexInPacket = 0, Outcome = RpcInvokeOutcome.Ignored },
                 },
                 SentRpcs = replay.SentRpcs,
-                DispatchedCallbacks = new[] { new DispatchedCallbackRecord { Tick = ConnectTick, Kind = ReplayCallbackKind.PlayerConnected, Player = 1 } },
+                DispatchedCallbacks = new[]
+                {
+                    new DispatchedCallbackRecord { Tick = ConnectTick, Kind = ReplayCallbackKind.PlayerConnected, Player = 1 },
+                    new DispatchedCallbackRecord { Tick = DisconnectTick, Kind = ReplayCallbackKind.PlayerDisconnected, Player = 1 },
+                },
                 SentSnapshots = replay.SentSnapshots,
                 AppliedInputsByTick = replay.AppliedInputsByTick,
             };
@@ -578,7 +707,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             public void MatchFailed(string message) => FailureMessage = message;
         }
 
-        private sealed class ServerCounter : ElympicsMonoBehaviour, IUpdatable, IInputHandler, IServerHandlerGuid
+        private sealed class ServerCounter : ElympicsMonoBehaviour, IUpdatable, IInputHandler, IServerHandlerGuid, IGameStartHandler, IStateSerializationHandler
         {
             public ElympicsInt Ticks = new();
             public ElympicsInt Sum = new();
@@ -586,15 +715,20 @@ namespace Elympics.Tests.SnapshotAnalysis
             public long AnnounceAtTick = -1;
             public long ThrowAtTick = -1;
             public long ThrowAgainAtTick = -1;
+            public int InputAbsenceTicks;
+            public long ThrowOnApplyAtTick = -1;
             public List<(long Tick, int Player)> Connected { get; } = new();
             public List<(long Tick, int Value)> Pings { get; } = new();
+            public List<(long Tick, int Player)> Disconnected { get; } = new();
+            public List<long> GameStarts { get; } = new();
+            public List<int[]> ServerInits { get; } = new();
 
             public void ElympicsUpdate()
             {
                 if (Elympics.Tick == ThrowAtTick || Elympics.Tick == ThrowAgainAtTick)
                     throw new InvalidOperationException("game broke");
                 Ticks.Value++;
-                if (ElympicsBehaviour.TryGetInput(ElympicsPlayer.FromIndex(0), out var reader))
+                if (ElympicsBehaviour.TryGetInput(ElympicsPlayer.FromIndex(0), out var reader, InputAbsenceTicks))
                     Sum.Value += reader.ReadInt32();
                 if (Elympics.Tick == AnnounceAtTick)
                     Announce();
@@ -604,9 +738,17 @@ namespace Elympics.Tests.SnapshotAnalysis
 
             public void OnInputForClient(IInputWriter inputSerializer) { }
             public void OnInputForBot(IInputWriter inputSerializer) { }
-            public void OnServerInit(InitialMatchPlayerDatasGuid initialMatchPlayerDatas) { }
+            public void OnServerInit(InitialMatchPlayerDatasGuid initialMatchPlayerDatas) => ServerInits.Add(initialMatchPlayerDatas.Select(x => (int)x.Player).ToArray());
             public void OnPlayerConnected(ElympicsPlayer player) => Connected.Add((Elympics.Tick, (int)player));
-            public void OnPlayerDisconnected(ElympicsPlayer player) { }
+            public void OnPlayerDisconnected(ElympicsPlayer player) => Disconnected.Add((Elympics.Tick, (int)player));
+            public void OnGameStarted(long startTick) => GameStarts.Add(startTick);
+            public void OnPreStateSerialize() { }
+
+            public void OnPostStateDeserialize()
+            {
+                if (Elympics.Tick == ThrowOnApplyAtTick)
+                    throw new InvalidOperationException("state broke");
+            }
 
             [ElympicsRpc(ElympicsRpcDirection.PlayerToServer)]
             public void Ping(int value) => Pings.Add((Elympics.Tick, value));

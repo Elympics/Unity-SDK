@@ -19,6 +19,7 @@ namespace Elympics.SnapshotAnalysis
         internal const string MissingField = "(missing)";
         internal const string LayoutField = "(layout)";
         internal const string ExceptionField = "(exception)";
+        internal const string InstallField = "(install)";
         internal const string InMemoryPath = "(in memory)";
 
         private readonly HashSet<(int NetworkId, int ComponentIndex, string Field)> _reported = new();

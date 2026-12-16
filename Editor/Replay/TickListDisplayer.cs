@@ -63,7 +63,19 @@ namespace Elympics.Editor.Replay
             TickListElement.Q<ScrollView>().verticalScrollerVisibility = ScrollerVisibility.AlwaysVisible;
         }
 
-        internal void SelectTick(long tick) => TickListElement.SetSelection(AllTicksData.FindIndex(x => x.Tick == tick));
+        internal void SelectTick(long tick)
+        {
+            var index = AllTicksData.FindIndex(x => x.Tick == tick);
+            TickListElement.SetSelection(index);
+            if (index >= 0)
+                TickListElement.ScrollToItem(index);
+        }
+
+        internal void ScrollToSelectedTick()
+        {
+            if (TickListElement.selectedIndex >= 0)
+                TickListElement.ScrollToItem(TickListElement.selectedIndex);
+        }
 
         internal void SetSnapshots(IEnumerable<ElympicsSnapshotWithMetadata> snapshots, SnapshotReplayData replay, int numberOfPlayers, float expectedTime)
         {

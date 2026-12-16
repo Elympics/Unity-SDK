@@ -191,6 +191,7 @@ namespace Elympics.ElympicsSystems
         private void Install(long tick)
         {
             _pendingSeek = null;
+            var wasFinished = Finished;
             _server.ResetTimer();
             ApplyRecorded(tick);
             _behavioursManager.CommitVars();
@@ -201,7 +202,11 @@ namespace Elympics.ElympicsSystems
             if (GameStartTick is { } startTick && Tick <= startTick)
                 _server.ResetGameStartReached();
             _manipulator?.SetCurrentTick(tick);
-            if (Tick > _lastTick)
+            if (Tick <= _lastTick)
+                return;
+            if (wasFinished)
+                Finished = true;
+            else
                 Complete();
         }
 

@@ -285,7 +285,7 @@ namespace Elympics.Tests.SnapshotAnalysis
         public IEnumerator SeekToTheLastTickFinishesWithoutSimulatingAnotherTick()
         {
             StartServer(CreateReplay());
-            yield return PlayUntil(() => _loop.Tick >= 30);
+            yield return WaitUntilInitialized();
             _manipulator.Client.SetIsPlaying(false);
             yield return null;
             var simulatedBefore = _loop.Report.TicksSimulated;
@@ -298,6 +298,19 @@ namespace Elympics.Tests.SnapshotAnalysis
             Assert.That(_loop.Finished, Is.True);
             Assert.That(_loop.Report.TicksSimulated, Is.EqualTo(simulatedBefore));
             Assert.That(_counter.Sum.Value, Is.EqualTo(CalculateExpectedSum(LastTick)));
+            Assert.That(_sink.MatchEndedCount, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator SeekingToTheLastTickOfAFinishedReplayDoesNotEndTheMatchAgain()
+        {
+            StartServer(CreateReplay());
+            yield return PlayUntilFinished();
+
+            _manipulator.Client.JumpToTick(LastTick);
+            yield return null;
+
+            Assert.That(_loop.Finished, Is.True);
             Assert.That(_sink.MatchEndedCount, Is.EqualTo(1));
         }
 

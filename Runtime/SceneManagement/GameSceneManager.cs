@@ -90,12 +90,7 @@ namespace Elympics
             }
         }
 
-        private static Action<string, bool> CreateExitAction(bool isReplay) => (_, isError) =>
-        {
-            if (isReplay && isError)
-                ExitUtility.ExitCode = 1;
-            ExitUtility.ExitGame();
-        };
+        private static Action<string, bool> CreateExitAction(bool isReplay) => (_, isError) => ExitUtility.ExitGame(isReplay && isError ? 1 : 0);
 
         private async UniTask RunFromLaunchModeParameterAsync()
         {

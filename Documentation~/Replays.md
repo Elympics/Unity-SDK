@@ -33,25 +33,55 @@ MyGame.exe -batchmode -nographics --elympics-launch-mode snapshotReplay --elympi
 ```
 
 (or with the `ELYMPICS_LAUNCH_MODE`, `ELYMPICS_REPLAY_PATH` and `ELYMPICS_REPLAY_REPORT` environment variables). The report is
-a plain-text file. `ELYMPICS_REPLAY_REPORT` is a file path, or a directory (ending in a separator) that gets
-`replay-report-<match id>.txt`. Without it the report goes next to a local replay file as `<replay file>.report.txt`, and
-otherwise under `Application.persistentDataPath`. The path is logged.
+a JSON file. `ELYMPICS_REPLAY_REPORT` is a file path, or a directory (ending in a separator) that gets
+`replay-report-<match id>.json`. Without it the report goes next to a local replay file as `<replay file>.report.json`, and
+otherwise under `Application.persistentDataPath`. The path is logged, with a one-line summary.
 
+```json
+{
+    "reportVersion": "1.0.0",
+    "replay": {
+        "path": "C:\\replays\\match.replay",
+        "format": "0.3.0",
+        "game": "MyGame",
+        "gameVersion": "1.2.0",
+        "sdk": "0.32.0",
+        "firstTick": 0,
+        "lastTick": 1800,
+        "hasRpcLogs": true,
+        "complete": true
+    },
+    "ticksSimulated": 1801,
+    "firstDivergentTick": 412,
+    "ignoredEndGame": { "tick": -1, "reason": "" },
+    "divergences": [
+        {
+            "tick": 412,
+            "networkId": 7,
+            "behaviour": "Ball",
+            "component": "Rigidbody",
+            "componentIndex": 1,
+            "field": "Velocity",
+            "resimulated": "(1, 0)",
+            "recorded": "(1, 0.2)"
+        }
+    ]
+}
 ```
-Elympics replay re-simulation report
-Replay: C:\replays\match.replay
-Format: 0.3.0, game MyGame 1.2.0, SDK 0.32.0
-Recorded ticks: 0..1800
 
-First divergence of each behaviour field:
-tick 412: network id 7 (Ball) field Rigidbody.Velocity: re-simulated '(1, 0)', recorded '(1, 0.2)'
+- `reportVersion` is the version of this format. An added field bumps the minor version; a removed, renamed or retyped field
+  bumps the major version.
+- `replay`: where the replay came from (`(in memory)` if it has no path), its format, game, game version and SDK, the first and
+  last recorded tick, whether it has RPC and callback logs (`false` for format 0.2.0, where divergence is expected wherever
+  the game uses RPCs or connection callbacks) and whether it ends with its end record (`complete`).
+- `ticksSimulated`, and `firstDivergentTick` (`-1` if the game never diverged).
+- `ignoredEndGame`: the tick (`-1` if none) and the match end reason of the first `EndGame` call by game code, which was ignored.
+- `divergences`: the first divergence of each behaviour field. `component` and `componentIndex` (its position among the
+  behaviour's observed components) tell fields with the same name apart; both are empty and `-1` for a divergence outside a
+  component, which has `factory`, `(layout)` or `(missing)` as its `field`.
 
-Replay re-simulation finished: 1801 ticks simulated, 1 behaviours diverged, first divergent tick: 412.
-```
-
-Each behaviour field is listed once, at its first divergence, and also logged as a warning. Files in format 0.2.0 have no RPC
-and callback logs, so divergence is expected wherever the game uses RPCs or connection callbacks; the report header says so.
-Replay with the scene and game version that recorded the match, or the report will name behaviours the scene lacks.
+Each divergence is also logged as a warning. Replay with the scene and game version that recorded the match, or the report
+will name behaviours the scene lacks.
 
 ## What game code must do
 

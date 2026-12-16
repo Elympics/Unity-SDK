@@ -65,9 +65,9 @@ namespace Elympics
 #if UNITY_SERVER
             return new ReplayServerInitializer(retriever, ReadReportPathParameter());
 #elif UNITY_EDITOR
-            if (ReplayControllerHooks.UseServerView?.Invoke() == true)
+            if (ReplayControllerHooks.Host?.UseServerView == true)
                 return new ReplayServerInitializer(retriever, ReadReportPathParameter());
-            return new ReplayClientInitializer(retriever, UserId, Player, ReplayControllerHooks.GetManipulator);
+            return new ReplayClientInitializer(retriever, UserId, Player, () => ReplayControllerHooks.Host?.GetManipulator());
 #else
             return new ReplayClientInitializer(retriever, UserId, Player, null);
 #endif

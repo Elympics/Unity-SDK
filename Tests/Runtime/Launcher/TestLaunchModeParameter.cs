@@ -186,6 +186,20 @@ namespace Elympics.Tests
         }
 
         [Test]
+        public void SinkExitsWithAnErrorWhenTheMatchFailedBeforeItEnded()
+        {
+            LogAssert.ignoreFailingMessages = true;
+            var errors = new List<bool>();
+            IElympicsMatchLifecycleSink sink = new ExitAfterMatchSink((_, isError) => errors.Add(isError));
+
+            sink.MatchFailed("x");
+            Assert.That(errors, Is.Empty);
+
+            sink.MatchEnded(Guid.Empty);
+            Assert.That(errors, Is.EqualTo(new[] { true }));
+        }
+
+        [Test]
         public void SinkWithoutExitOnMatchEndKeepsRunningButStillExitsOnFailure()
         {
             LogAssert.ignoreFailingMessages = true;

@@ -1,16 +1,20 @@
 #nullable enable
 
-using System;
 using Elympics.SnapshotAnalysis;
 
 namespace Elympics
 {
-    /// <summary>What the Editor's Replay Controller window registers for the next replay. Always unset outside the Editor.</summary>
-    internal static class ReplayControllerHooks
+    /// <summary>What the Editor's Replay Controller window offers to a replay. Always unset outside the Editor.</summary>
+    internal interface IReplayEditorHost
     {
-        public static Func<IReplayManipulator?>? GetManipulator;
+        IReplayManipulator? GetManipulator();
 
         /// <summary>Whether to re-simulate in the server role instead of replaying in the client role.</summary>
-        public static Func<bool>? UseServerView;
+        bool UseServerView { get; }
+    }
+
+    internal static class ReplayControllerHooks
+    {
+        public static IReplayEditorHost? Host;
     }
 }

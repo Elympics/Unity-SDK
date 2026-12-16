@@ -455,11 +455,11 @@ namespace Elympics.Tests
         public void ReplayReportParameterKeepsThePathAsGiven()
         {
             var parameter = new ParameterList().ReplayReport;
-            parameter.SetRawValue("C:/replays/out/report.txt");
+            parameter.SetRawValue("C:/replays/out/report.json");
 
             parameter.ValidateAndParseRawValue();
 
-            Assert.That(parameter.GetValue(), Is.EqualTo("C:/replays/out/report.txt"));
+            Assert.That(parameter.GetValue(), Is.EqualTo("C:/replays/out/report.json"));
         }
 
         [Test]

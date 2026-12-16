@@ -381,13 +381,14 @@ namespace Elympics
             var areEqual = true;
             try
             {
-                foreach (var (component, backingFields) in _backingFieldsByComponents)
+                for (var componentIndex = 0; componentIndex < _backingFieldsByComponents.Count; componentIndex++)
                 {
+                    var (component, backingFields) = _backingFieldsByComponents[componentIndex];
                     foreach (var backingField in backingFields)
                     {
                         if (backingField.Equals(_binaryReader1, _binaryReader2, out var difference1, out var difference2))
                             continue;
-                        var difference = new StateDifference(component, _backingFieldsNames[backingField], difference1, difference2);
+                        var difference = new StateDifference(component, componentIndex, _backingFieldsNames[backingField], difference1, difference2);
                         if (areEqual)
                             first = difference;
                         areEqual = false;

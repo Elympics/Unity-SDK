@@ -255,8 +255,8 @@ namespace Elympics.ElympicsSystems
             if (!_replay.Snapshots.TryGetValue(Tick, out var recorded))
                 return;
 
-            if (!Report.IsReported(-1, ReplayDivergenceReport.FactoryField) && !local.Factory.Equals(recorded.Factory))
-                _ = Report.RecordDivergence(Tick, -1, "factory", string.Empty, ReplayDivergenceReport.FactoryField, "differs", "recorded");
+            if (!Report.IsReported(-1, -1, ReplayDivergenceReport.FactoryField) && !local.Factory.Equals(recorded.Factory))
+                _ = Report.RecordDivergence(Tick, -1, "factory", string.Empty, -1, ReplayDivergenceReport.FactoryField, "differs", "recorded");
 
             var localData = local.Data;
             var recordedData = recorded.Data;
@@ -294,21 +294,21 @@ namespace Elympics.ElympicsSystems
             }
             catch (EndOfStreamException)
             {
-                if (!Report.IsReported(networkId, ReplayDivergenceReport.LayoutField))
-                    _ = Report.RecordDivergence(Tick, networkId, behaviour.gameObject.name, string.Empty, ReplayDivergenceReport.LayoutField, $"{resimulated.Length} bytes", $"{recorded.Length} bytes");
+                if (!Report.IsReported(networkId, -1, ReplayDivergenceReport.LayoutField))
+                    _ = Report.RecordDivergence(Tick, networkId, behaviour.gameObject.name, string.Empty, -1, ReplayDivergenceReport.LayoutField, $"{resimulated.Length} bytes", $"{recorded.Length} bytes");
                 return;
             }
             foreach (var difference in _differences)
-                if (!Report.IsReported(networkId, difference.Field))
-                    _ = Report.RecordDivergence(Tick, networkId, behaviour.gameObject.name, difference.Component, difference.Field, difference.Value1, difference.Value2);
+                if (!Report.IsReported(networkId, difference.ComponentIndex, difference.Field))
+                    _ = Report.RecordDivergence(Tick, networkId, behaviour.gameObject.name, difference.Component, difference.ComponentIndex, difference.Field, difference.Value1, difference.Value2);
         }
 
         private void ReportMissing(int networkId, string resimulated, string recorded)
         {
-            if (Report.IsReported(networkId, ReplayDivergenceReport.MissingField))
+            if (Report.IsReported(networkId, -1, ReplayDivergenceReport.MissingField))
                 return;
             var name = _behavioursManager.TryGetBehaviour(networkId, out var behaviour) ? behaviour.gameObject.name : "unknown";
-            _ = Report.RecordDivergence(Tick, networkId, name, string.Empty, ReplayDivergenceReport.MissingField, resimulated, recorded);
+            _ = Report.RecordDivergence(Tick, networkId, name, string.Empty, -1, ReplayDivergenceReport.MissingField, resimulated, recorded);
         }
 
         private void Complete()
@@ -322,7 +322,7 @@ namespace Elympics.ElympicsSystems
                 ElympicsLogger.LogInfo(Report.FormatSummary());
                 ReportPath = ReplayDivergenceReport.ResolvePath(_configuredReportPath, _replayPath, _matchId);
                 if (!Report.TryWrite(ReportPath, Report.FormatReport(_replay, _replayPath, _firstTick, _lastTick)))
-                    ExitUtility.ExitCode = 1;
+                    _lifecycleSink?.MatchFailed("The replay divergence report could not be written.");
             }
             _lifecycleSink?.MatchEnded(_matchId);
         }

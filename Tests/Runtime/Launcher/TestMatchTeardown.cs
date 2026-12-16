@@ -39,6 +39,7 @@ namespace Elympics.Tests
             public void JoinFailed(string message) { }
             public void MatchEnded(Guid matchId) { }
             public void Disconnected(bool byServer) { }
+            public void MatchFailed(string message) { }
         }
 
         private static ElympicsMatchSession NewSession()

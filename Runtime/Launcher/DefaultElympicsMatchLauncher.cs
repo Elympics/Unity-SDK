@@ -257,6 +257,10 @@ namespace Elympics
             }
         }
 
+        void IElympicsMatchLifecycleSink.MatchFailed(string message)
+        {
+        }
+
         private void EnterEnded()
         {
             var session = _session!;
@@ -458,6 +462,10 @@ namespace Elympics
             {
                 if (_owner.MoveParameterMatch(MatchLauncherState.Running, MatchLauncherState.Ended))
                     _owner.Raise(_owner.MatchEnded, new ElympicsMatchEndedInfo { matchId = matchId.ToString() });
+            }
+
+            public void MatchFailed(string message)
+            {
             }
 
             public void Disconnected(bool byServer)

@@ -11,6 +11,7 @@ namespace Elympics
         private readonly IElympicsMatchLifecycleSink? _notifiedFirst;
         private readonly bool _exitOnMatchEnd;
         private bool _exited;
+        private bool _failed;
 
         public ExitAfterMatchSink(Action<string, bool> exit, IElympicsMatchLifecycleSink? notifiedFirst = null, bool exitOnMatchEnd = true)
         {
@@ -37,7 +38,13 @@ namespace Elympics
         {
             _notifiedFirst?.MatchEnded(matchId);
             if (_exitOnMatchEnd)
-                Exit($"Match {matchId} ended.", false);
+                Exit($"Match {matchId} ended.", _failed);
+        }
+
+        public void MatchFailed(string message)
+        {
+            _notifiedFirst?.MatchFailed(message);
+            _failed = true;
         }
 
         public void Disconnected(bool byServer)

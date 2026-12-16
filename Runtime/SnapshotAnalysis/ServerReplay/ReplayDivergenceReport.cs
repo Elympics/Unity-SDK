@@ -3,22 +3,25 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Text;
 using Elympics.Core.Logger;
 using UnityEngine;
 
 namespace Elympics.SnapshotAnalysis
 {
-    /// <summary>Collects where a re-simulation first parted from the recording, and writes that as a plain-text report.</summary>
+    /// <summary>Collects where a re-simulation first parted from the recording, and writes that as a versioned JSON report.</summary>
     internal sealed class ReplayDivergenceReport
     {
+        /// <summary>The <c>reportVersion</c> of the JSON report. An added field bumps the minor; a removed, renamed or retyped field bumps the major.</summary>
+        internal const string ReportVersion = "1.0.0";
+
         internal const string FactoryField = "factory";
         internal const string MissingField = "(missing)";
         internal const string LayoutField = "(layout)";
+        internal const string InMemoryPath = "(in memory)";
 
-        private readonly HashSet<(int NetworkId, string Field)> _reported = new();
+        private readonly HashSet<(int NetworkId, int ComponentIndex, string Field)> _reported = new();
         private readonly HashSet<int> _divergedBehaviours = new();
-        private readonly StringBuilder _entries = new();
+        private readonly List<DivergenceEntry> _entries = new();
 
         public int TicksSimulated { get; private set; }
         public int DivergenceCount { get; private set; }
@@ -37,21 +40,31 @@ namespace Elympics.SnapshotAnalysis
             GameCodeEndGameReason = reason;
         }
 
-        public bool IsReported(int networkId, string field) => _reported.Contains((networkId, field));
+        public bool IsReported(int networkId, int componentIndex, string field) => _reported.Contains((networkId, componentIndex, field));
 
+        /// <param name="componentIndex">The component's position in the behaviour's observed components, or -1 if the divergence is not in a component.</param>
         /// <returns>Whether this is the first divergence of the field; later ones are dropped.</returns>
-        public bool RecordDivergence(long tick, int networkId, string behaviourName, string component, string field, string? resimulated, string? recorded)
+        public bool RecordDivergence(long tick, int networkId, string behaviourName, string component, int componentIndex, string field, string? resimulated, string? recorded)
         {
-            if (!_reported.Add((networkId, field)))
+            if (!_reported.Add((networkId, componentIndex, field)))
                 return false;
             _ = _divergedBehaviours.Add(networkId);
             DivergenceCount++;
             FirstDivergentTick ??= tick;
 
+            _entries.Add(new DivergenceEntry
+            {
+                tick = tick,
+                networkId = networkId,
+                behaviour = behaviourName,
+                component = component,
+                componentIndex = componentIndex,
+                field = field,
+                resimulated = resimulated ?? string.Empty,
+                recorded = recorded ?? string.Empty,
+            });
             var location = string.IsNullOrEmpty(component) ? field : $"{component}.{field}";
-            var line = $"tick {tick}: network id {networkId} ({behaviourName}) field {location}: re-simulated '{resimulated}', recorded '{recorded}'";
-            _ = _entries.AppendLine(line);
-            ElympicsLogger.LogWarning($"Replay diverged at {line}.");
+            ElympicsLogger.LogWarning($"Replay diverged at tick {tick}: network id {networkId} ({behaviourName}) field {location}: re-simulated '{resimulated}', recorded '{recorded}'.");
             return true;
         }
 
@@ -61,36 +74,44 @@ namespace Elympics.SnapshotAnalysis
 
         public string FormatReport(SnapshotReplayData replay, string? sourcePath, long firstTick, long lastTick)
         {
-            var builder = new StringBuilder();
-            _ = builder.AppendLine("Elympics replay re-simulation report");
-            _ = builder.AppendLine($"Replay: {(string.IsNullOrEmpty(sourcePath) ? "(in memory)" : sourcePath)}");
-            _ = builder.AppendLine($"Format: {replay.InitData.SnapshotSaverVersion}, game {replay.InitData.GameName} {replay.InitData.GameVersion}, SDK {replay.InitData.SdkVersion}");
-            _ = builder.AppendLine($"Recorded ticks: {firstTick}..{lastTick}");
-            if (replay.AppliedInputsByTick == null)
-                _ = builder.AppendLine("Note: this recording has no RPC and callback logs, so divergence is expected wherever the game uses RPCs or connection callbacks.");
-            if (replay.IsTruncated)
-                _ = builder.AppendLine("Note: the recording ends without its end record.");
-            if (GameCodeEndGameTick is { } endTick)
-                _ = builder.AppendLine($"Game code called EndGame at tick {endTick} ({GameCodeEndGameReason}); it was ignored.");
-            _ = builder.AppendLine();
-            _ = builder.AppendLine(DivergenceCount == 0 ? "No divergence." : "First divergence of each behaviour field:");
-            _ = builder.Append(_entries);
-            _ = builder.AppendLine();
-            _ = builder.AppendLine(FormatSummary());
-            return builder.ToString();
+            var report = new ReportData
+            {
+                reportVersion = ReportVersion,
+                replay = new ReplayInfo
+                {
+                    path = string.IsNullOrEmpty(sourcePath) ? InMemoryPath : sourcePath!,
+                    format = replay.InitData.SnapshotSaverVersion,
+                    game = replay.InitData.GameName,
+                    gameVersion = replay.InitData.GameVersion,
+                    sdk = replay.InitData.SdkVersion,
+                    firstTick = firstTick,
+                    lastTick = lastTick,
+                    hasRpcLogs = replay.AppliedInputsByTick != null,
+                    complete = !replay.IsTruncated,
+                },
+                ticksSimulated = TicksSimulated,
+                firstDivergentTick = FirstDivergentTick ?? -1,
+                ignoredEndGame = new IgnoredEndGameInfo
+                {
+                    tick = GameCodeEndGameTick ?? -1,
+                    reason = GameCodeEndGameReason?.ToString() ?? string.Empty,
+                },
+                divergences = _entries,
+            };
+            return JsonUtility.ToJson(report, true);
         }
 
         /// <summary>The report path: the given one, else next to the replay file, else under <see cref="Application.persistentDataPath"/>.</summary>
         public static string ResolvePath(string? configuredPath, string? replayPath, Guid matchId)
         {
-            var fileName = $"replay-report-{(matchId == Guid.Empty ? DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") : matchId.ToString())}.txt";
+            var fileName = $"replay-report-{(matchId == Guid.Empty ? DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") : matchId.ToString())}.json";
             if (!string.IsNullOrWhiteSpace(configuredPath))
             {
                 var endsWithSeparator = configuredPath![^1] is '/' or '\\';
                 return endsWithSeparator || Directory.Exists(configuredPath) ? Path.Combine(configuredPath, fileName) : configuredPath;
             }
             if (!string.IsNullOrEmpty(replayPath))
-                return replayPath + ".report.txt";
+                return replayPath + ".report.json";
             return Path.Combine(Application.persistentDataPath, fileName);
         }
 
@@ -110,6 +131,51 @@ namespace Elympics.SnapshotAnalysis
                 ElympicsLogger.LogError($"Could not write the replay divergence report to {path}: {e.Message}");
                 return false;
             }
+        }
+
+        [Serializable]
+        internal sealed class ReportData
+        {
+            public string reportVersion = string.Empty;
+            public ReplayInfo replay = new();
+            public int ticksSimulated;
+            public long firstDivergentTick = -1;
+            public IgnoredEndGameInfo ignoredEndGame = new();
+            public List<DivergenceEntry> divergences = new();
+        }
+
+        [Serializable]
+        internal sealed class ReplayInfo
+        {
+            public string path = string.Empty;
+            public string format = string.Empty;
+            public string game = string.Empty;
+            public string gameVersion = string.Empty;
+            public string sdk = string.Empty;
+            public long firstTick;
+            public long lastTick;
+            public bool hasRpcLogs;
+            public bool complete;
+        }
+
+        [Serializable]
+        internal sealed class IgnoredEndGameInfo
+        {
+            public long tick = -1;
+            public string reason = string.Empty;
+        }
+
+        [Serializable]
+        internal sealed class DivergenceEntry
+        {
+            public long tick;
+            public int networkId;
+            public string behaviour = string.Empty;
+            public string component = string.Empty;
+            public int componentIndex = -1;
+            public string field = string.Empty;
+            public string resimulated = string.Empty;
+            public string recorded = string.Empty;
         }
     }
 }

@@ -24,10 +24,12 @@ namespace Elympics.Editor.Replay
 
         [SerializeField] private bool _serverView;
 
-        static ReplayControllerWindow()
+        static ReplayControllerWindow() => ReplayControllerHooks.Host = new EditorHost();
+
+        private sealed class EditorHost : IReplayEditorHost
         {
-            ReplayControllerHooks.GetManipulator = () => GetWindow<ReplayControllerWindow>().ReplayManipulator;
-            ReplayControllerHooks.UseServerView = () => HasOpenInstances<ReplayControllerWindow>() && GetWindow<ReplayControllerWindow>()._serverView;
+            public IReplayManipulator GetManipulator() => GetWindow<ReplayControllerWindow>().ReplayManipulator;
+            public bool UseServerView => HasOpenInstances<ReplayControllerWindow>() && GetWindow<ReplayControllerWindow>()._serverView;
         }
 
         [MenuItem(MenuPath)]

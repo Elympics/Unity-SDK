@@ -40,11 +40,11 @@ namespace Elympics
                 Application.targetFrameRate = gameConfig.TicksPerSecond * 2;
             }
 
-            _manipulator = ReplayControllerHooks.GetManipulator?.Invoke();
+            _manipulator = ReplayControllerHooks.Host?.GetManipulator();
             var gameEngineAdapter = new GameEngineAdapter(gameConfig);
             var loop = new ReplayResimulationLoop(server, behavioursManager, replay, _manipulator, LifecycleSink, _reportPath, _retriever.SourcePath);
 
-            // ElympicsServer has to setup callbacks BEFORE initializing GameEngine - possible loss of events like PlayerConnected or Init
+            // GameEngineAdapter.Initialize raises ReceivedInitialMatchPlayerDatas synchronously, so the server has to subscribe (in InitializeInternal) first or OnServerInit is lost.
             server.InitializeInternal(gameConfig, gameEngineAdapter, behavioursManager, new NullServerPlayerHandler(), new NullSnapshotAnalysisCollector(), loop);
             gameEngineAdapter.Initialize(CreateInitialMatchData(replay.InitData), true);
             behavioursManager.InitializeInternal(server, gameConfig.MaxPlayers);

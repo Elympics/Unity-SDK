@@ -72,13 +72,33 @@ namespace Elympics.Tests
             Assert.That(differences.ConvertAll(x => x.Field), Is.EqualTo(new[] { nameof(IntThenFloat.Count), nameof(IntThenFloat.Speed) }));
         }
 
-        private T CreateComponent<T>(out ElympicsBehaviour behaviour) where T : ElympicsMonoBehaviour
+        [Test]
+        public void TwoComponentsWithTheSameFieldNameAreToldApartByTheirIndex()
+        {
+            var first = CreateComponent<IntThenFloat>(out var behaviour, x => _ = x.AddComponent<OtherIntThenFloat>());
+            var second = _behaviourObject.GetComponent<OtherIntThenFloat>();
+            var state1 = behaviour.GetState();
+            first.Count.Value = 1;
+            second.Count.Value = 1;
+            var state2 = behaviour.GetState();
+            var differences = new List<StateDifference>();
+
+            _ = behaviour.CollectStateDifferences(state1, state2, differences);
+
+            var counts = differences.FindAll(x => x.Field == nameof(IntThenFloat.Count));
+            Assert.That(counts, Has.Count.EqualTo(2));
+            Assert.That(counts[0].ComponentIndex, Is.Not.EqualTo(counts[1].ComponentIndex));
+            Assert.That(counts[0].Component, Is.Not.EqualTo(counts[1].Component));
+        }
+
+        private T CreateComponent<T>(out ElympicsBehaviour behaviour, System.Action<GameObject> addMore = null) where T : ElympicsMonoBehaviour
         {
             _behaviourObject = new GameObject("Behaviour", typeof(ElympicsBehaviour));
             behaviour = _behaviourObject.GetComponent<ElympicsBehaviour>();
             behaviour.NetworkId = 1;
             behaviour.predictableFor = ElympicsPlayer.All;
             var component = _behaviourObject.AddComponent<T>();
+            addMore?.Invoke(_behaviourObject);
             _host = new GameObject("Host", typeof(ElympicsClient), typeof(ElympicsBehavioursManager), typeof(ElympicsFactory));
             var manager = _host.GetComponent<ElympicsBehavioursManager>();
             manager.factory = _host.GetComponent<ElympicsFactory>();
@@ -91,6 +111,12 @@ namespace Elympics.Tests
         {
             public ElympicsList<ElympicsInt> List = new();
             public ElympicsInt Value = new();
+        }
+
+        private sealed class OtherIntThenFloat : ElympicsMonoBehaviour
+        {
+            public ElympicsInt Count = new();
+            public ElympicsFloat Speed = new();
         }
 
         private sealed class IntThenFloat : ElympicsMonoBehaviour

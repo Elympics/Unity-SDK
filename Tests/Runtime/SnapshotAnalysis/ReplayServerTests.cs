@@ -46,8 +46,7 @@ namespace Elympics.Tests.SnapshotAnalysis
         private readonly Dictionary<long, byte[]> _states = new();
         private List<ElympicsBehaviourMetadata> _metadata;
         private FactoryState _factory;
-        private Func<IReplayManipulator> _previousGetManipulator;
-        private Func<bool> _previousUseServerView;
+        private IReplayEditorHost _previousHost;
 
         [SetUp]
         public void SetUp()
@@ -60,17 +59,15 @@ namespace Elympics.Tests.SnapshotAnalysis
             _counterObject = CreateCounterObject(out _counter);
             _manipulator = new CapturingManipulator();
             _sink = new CapturingSink();
-            _reportPath = Path.Combine(Application.temporaryCachePath, $"replay-server-test-{Guid.NewGuid():N}.txt");
-            _previousGetManipulator = ReplayControllerHooks.GetManipulator;
-            _previousUseServerView = ReplayControllerHooks.UseServerView;
-            ReplayControllerHooks.GetManipulator = () => _manipulator;
+            _reportPath = Path.Combine(Application.temporaryCachePath, $"replay-server-test-{Guid.NewGuid():N}.json");
+            _previousHost = ReplayControllerHooks.Host;
+            ReplayControllerHooks.Host = new TestEditorHost(_manipulator);
         }
 
         [TearDown]
         public void TearDown()
         {
-            ReplayControllerHooks.GetManipulator = _previousGetManipulator;
-            ReplayControllerHooks.UseServerView = _previousUseServerView;
+            ReplayControllerHooks.Host = _previousHost;
             if (_serverObject != null)
                 Object.DestroyImmediate(_serverObject);
             if (_clientObject != null)
@@ -83,7 +80,6 @@ namespace Elympics.Tests.SnapshotAnalysis
                 File.Delete(_reportPath);
             if (_blockingFile != null)
                 File.Delete(_blockingFile);
-            ExitUtility.ExitCode = 0;
         }
 
         [UnityTest]
@@ -98,23 +94,28 @@ namespace Elympics.Tests.SnapshotAnalysis
             Assert.That(_counter.Sum.Value, Is.EqualTo(CalculateExpectedSum(LastTick)));
             Assert.That(_server.IsReplay, Is.True);
             Assert.That(_sink.MatchEndedCount, Is.EqualTo(1));
-            Assert.That(File.ReadAllText(_reportPath), Does.Contain("No divergence."));
-            Assert.That(ExitUtility.ExitCode, Is.EqualTo(0));
+            var report = ReadReport();
+            Assert.That(report.divergences, Is.Empty);
+            Assert.That(report.firstDivergentTick, Is.EqualTo(-1));
+            Assert.That(report.ticksSimulated, Is.EqualTo(LastTick + 1));
+            Assert.That(report.replay.complete, Is.True);
+            Assert.That(_sink.FailureMessage, Is.Null);
         }
 
         [UnityTest]
-        public IEnumerator AReportThatCannotBeWrittenSetsExitCodeOne()
+        public IEnumerator AReportThatCannotBeWrittenFailsTheMatchBeforeItEnds()
         {
             _blockingFile = _reportPath;
             File.WriteAllText(_blockingFile, string.Empty);
-            _reportPath = Path.Combine(_blockingFile, "report.txt");
+            _reportPath = Path.Combine(_blockingFile, "report.json");
             StartServer(CreateReplay());
             LogAssert.Expect(LogType.Error, new Regex("Could not write the replay divergence report"));
 
             yield return PlayUntilFinished();
 
             Assert.That(_sink.MatchEndedCount, Is.EqualTo(1));
-            Assert.That(ExitUtility.ExitCode, Is.EqualTo(1));
+            Assert.That(_sink.FailureMessage, Does.Contain("report"));
+            Assert.That(_sink.FailedBeforeEnd, Is.True);
         }
 
         [UnityTest]
@@ -133,7 +134,10 @@ namespace Elympics.Tests.SnapshotAnalysis
             Assert.That(_loop.Report.DivergenceCount, Is.EqualTo(1));
             Assert.That(_loop.Report.BehavioursDiverged, Is.EqualTo(1));
             Assert.That(_loop.Report.FirstDivergentTick, Is.EqualTo(TamperedTick));
-            Assert.That(File.ReadAllText(_reportPath), Does.Contain($"tick {TamperedTick}:"));
+            var report = ReadReport();
+            Assert.That(report.firstDivergentTick, Is.EqualTo(TamperedTick));
+            Assert.That(report.divergences, Has.Count.EqualTo(1));
+            Assert.That(report.divergences[0].tick, Is.EqualTo(TamperedTick));
         }
 
         [UnityTest]
@@ -160,7 +164,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             Assert.That(_loop.Report.GameCodeEndGameTick, Is.EqualTo(EndGameTick));
             Assert.That(_loop.Report.TicksSimulated, Is.EqualTo(LastTick + 1));
             Assert.That(_sink.MatchEndedCount, Is.EqualTo(1));
-            Assert.That(File.ReadAllText(_reportPath), Does.Contain($"EndGame at tick {EndGameTick}"));
+            Assert.That(ReadReport().ignoredEndGame.tick, Is.EqualTo(EndGameTick));
         }
 
         [UnityTest]
@@ -276,7 +280,7 @@ namespace Elympics.Tests.SnapshotAnalysis
 
             Assert.That(_loop.Report.TicksSimulated, Is.EqualTo(LastTick + 1));
             Assert.That(_loop.Report.DivergenceCount, Is.EqualTo(0));
-            Assert.That(File.ReadAllText(_reportPath), Does.Contain("no RPC and callback logs"));
+            Assert.That(ReadReport().replay.hasRpcLogs, Is.False);
         }
 
         private IEnumerator PlayUntilFinished(float timeoutSeconds = 10f)
@@ -473,15 +477,34 @@ namespace Elympics.Tests.SnapshotAnalysis
             public void SetCurrentTick(long tick) => LastTick = tick;
         }
 
+        private ReplayDivergenceReport.ReportData ReadReport() => JsonUtility.FromJson<ReplayDivergenceReport.ReportData>(File.ReadAllText(_reportPath));
+
+        private sealed class TestEditorHost : IReplayEditorHost
+        {
+            private readonly IReplayManipulator _manipulator;
+
+            public TestEditorHost(IReplayManipulator manipulator) => _manipulator = manipulator;
+
+            public IReplayManipulator GetManipulator() => _manipulator;
+            public bool UseServerView => false;
+        }
+
         private sealed class CapturingSink : IElympicsMatchLifecycleSink
         {
             public int MatchEndedCount { get; private set; }
+            public string FailureMessage { get; private set; }
+            public bool FailedBeforeEnd { get; private set; }
 
             public void SceneInitializationFailed(ElympicsLaunchErrorCode code, string message) { }
             public void MatchJoined() { }
             public void JoinFailed(string message) { }
-            public void MatchEnded(Guid matchId) => MatchEndedCount++;
+            public void MatchEnded(Guid matchId)
+            {
+                FailedBeforeEnd = FailureMessage != null;
+                MatchEndedCount++;
+            }
             public void Disconnected(bool byServer) { }
+            public void MatchFailed(string message) => FailureMessage = message;
         }
 
         private sealed class ServerCounter : ElympicsMonoBehaviour, IUpdatable, IInputHandler, IServerHandlerGuid

@@ -14,21 +14,17 @@ namespace Elympics
     {
         private static bool isInPlayMode;
 
-        /// <summary>Ignored in the Editor, which only leaves Play mode.</summary>
-        internal static int ExitCode { get; set; }
-
         static ExitUtility() => EditorApplication.playModeStateChanged += change =>
         {
             if (change == PlayModeStateChange.EnteredEditMode)
                 isInPlayMode = false;
             else if (change == PlayModeStateChange.EnteredPlayMode)
-            {
                 isInPlayMode = true;
-                ExitCode = 0;
-            }
         };
 
-        public static void ExitGame() => ExitPlaymode().Forget();
+        /// <param name="exitCode">Ignored in the Editor, which only leaves Play mode.</param>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Style", "IDE0060:Remove unused parameter", Justification = "Same signature as in the player.")]
+        public static void ExitGame(int exitCode = 0) => ExitPlaymode().Forget();
 
         private static async UniTask ExitPlaymode()
         {
@@ -40,9 +36,7 @@ namespace Elympics
 #else
     internal static class ExitUtility
     {
-        internal static int ExitCode { get; set; }
-
-        public static void ExitGame() => Application.Quit(ExitCode);
+        public static void ExitGame(int exitCode = 0) => Application.Quit(exitCode);
     }
 #endif
 }

@@ -186,10 +186,11 @@ players, so **Play Mode never runs the fallback**: test it in a client build.
 code runs (`ElympicsUpdate`, `IClientHandlerGuid` callbacks), fed with the recorded inputs and corrected by the recorded
 snapshots. Server-role code doesn't run, so `[ElympicsServerBuildOnly]` stubs are not reached by it. A server build
 (`UNITY_SERVER`) and the Editor's "Server view" in the Replay Controller re-simulate the match in the server role instead.
-There the game's server code runs, `IServerHandlerGuid.OnServerInit` included. If that code is stripped, its stub does nothing and logs
-(an error in development builds, see [What a stub does](#what-a-stub-does)).
+There the game's server code runs, `IServerHandlerGuid.OnServerInit` included. Server builds and the Editor keep
+`[ElympicsServerBuildOnly]` code, so no `[ElympicsServerBuildOnly]` stub is reached there. A client build always plays the client role, also with
+`ELYMPICS_KEEP_SERVER_BUILD_ONLY_CODE`.
 
-If a client build must run these modes with all of its server code, define `ELYMPICS_KEEP_SERVER_BUILD_ONLY_CODE` (Project Settings > Elympics).
+If a client build must run the single-player and half-remote server modes with all of its server code, define `ELYMPICS_KEEP_SERVER_BUILD_ONLY_CODE` (Project Settings > Elympics).
 That build keeps all `[ElympicsServerBuildOnly]` code, so **the server code ships in it and can be decompiled**.
 Don't define it for builds whose server code you want to protect. It doesn't change `[ElympicsClientBuildOnly]`.
 

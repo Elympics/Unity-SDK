@@ -26,7 +26,8 @@ Nothing leaves the process: no snapshots or RPCs are sent, no score is submitted
 only noted in the report. Seeking installs the recorded state of the target tick and continues from the next one. Callbacks
 and RPCs of the skipped ticks do not run. In a batchmode server build the replay runs faster than real time and the process
 exits when it ends: with code 0 when the report is written, also when the game diverged, and with code 1 when the report
-could not be written or the replay could not start (load, validation, scene initialization).
+could not be written, the replay could not start (load, validation, scene initialization), or it stopped on an `(install)` or
+`(snapshot)` entry (the report is still written).
 
 Run it headless on a server build:
 
@@ -80,12 +81,13 @@ otherwise under `Application.persistentDataPath`. The path is logged, with a one
 - `ticksSimulated` (every simulated tick, including ticks simulated again after an Editor seek), `gameExceptions` (every exception game code threw while simulating a tick, also those without an entry; an exception while comparing state is a `(layout)` divergence instead) and `firstDivergentTick` (`-1` if the game never diverged).
 - `ignoredEndGame`: the tick (`-1` if none) and the match end reason of the first `EndGame` call by game code, which was ignored.
 - `divergences`: the first divergence of each behaviour field. `component` and `componentIndex` (its position among the
-  behaviour's observed components) tell fields with the same name apart; both are empty and `-1` for a divergence outside a
-  component, which has `factory`, `(layout)`, `(missing)`, `(install)`, `(snapshot)` or `(exception)` as its `field`. An `(exception)` entry has the exception
-  type name as its `component` and the message as `resimulated`; only the first exception of each type gets one, and `gameExceptions` counts every such throw.
+  behaviour's observed components) tell fields with the same name apart. A divergence whose `field` is `factory`, `(layout)` or `(missing)` has no
+  component: `component` is empty and `componentIndex` is `-1`. An entry whose `field` is `(exception)`, `(install)` or `(snapshot)` has `networkId` `-1`, `componentIndex` `-1`,
+  an empty `behaviour`, the exception type name as `component` and its message as `resimulated`; only the first exception of each type
+  gets an `(exception)` entry, and `gameExceptions` counts every such throw.
 
-Each divergence is also logged as a warning. Replay with the scene and game version that recorded the match, or the report
-will name behaviours the scene lacks.
+Each divergence is also logged as a warning. Replay with the scene that recorded the match, or the report
+will name behaviours the scene lacks (a replay from another game version doesn't start, see [Match launcher](MatchLauncher.md#launch-data)).
 
 ## What game code must do
 
@@ -108,5 +110,5 @@ will name behaviours the scene lacks.
 - **Server RPCs run in the tick after their snapshot.** An RPC the server sent on tick N is invoked on tick N+1, together
   with the state of tick N, as early as a live client could get it. This holds after a seek too.
 - **Use `IElympics.IsReplay`** to hide controls that make no sense while watching, such as a ready button.
-- **Replay in the scene and game version that recorded the match.** A network id in a snapshot that the scene lacks is
-  logged once, with the behaviour name, and skipped.
+- **Replay in the scene that recorded the match.** A network id in a snapshot that the scene lacks is
+  logged once, with the behaviour name, and skipped. A replay of another game version doesn't start (see above).

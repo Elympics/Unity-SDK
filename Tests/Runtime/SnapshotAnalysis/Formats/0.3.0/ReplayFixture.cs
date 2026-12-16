@@ -22,7 +22,12 @@ namespace Elympics.Tests.SnapshotAnalysis.Formats
     /// To rebuild the file, run this from a test in this assembly: an EditorSnapshotAnalysisCollector (it adds .snapshots to a file path without that extension) initialized with an ElympicsGameConfig from ScriptableObject.CreateInstance, CreateMatchData and LatestMessagePackSerializer.
     /// Set GameStartTick. For every tick call RecordTick, then CaptureSnapshot with CreateSnapshot(tick) and the previous tick's snapshot (null at tick 0).
     /// Then call RecordTrailingPackets, RecordMatchEnd with EndReason, and Dispose.
+    /// Put that test in a temporary file next to this one and write outside the package. Compare the result with replay.bytes byte for byte,
+    /// copy it over only for an intended change, and delete the temporary file and its .meta.
     /// The init data holds the default config's game name, id, version and tick duration, and the SDK version (0.31.1), so a rebuild with another SDK version differs there.
+    /// A change of SnapshotCount also changes "the remaining 100" above, the repeated ticks listed in
+    /// ReplayCompatibilityTests_0_3_0.AppliedInputLogHasOneRecordPerTickAndPlayer, and TrailingInputTick, which must stay after LastTick.
+    /// The other event ticks must stay at or before LastTick, and ChunkSize a multiple of RepeatPeriod.
     /// </summary>
     internal static class ReplayFixture_0_3_0
     {

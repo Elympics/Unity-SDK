@@ -13,6 +13,8 @@ namespace Elympics.Tests.SnapshotAnalysis.Formats
     /// an EditorSnapshotAnalysisCollector initialized with an ElympicsGameConfig from ScriptableObject.CreateInstance, match data made of CreatePlayers
     /// and only the custom matchmaking value seed = "12345", and LatestMessagePackSerializer. Set GameStartTick,
     /// then for every tick call CaptureSnapshot with CreateSnapshot(tick) and the previous tick's snapshot (null at tick 0), then Dispose.
+    /// Run it from a temporary test in a scratch worktree at 2b3ad20f, with this file at the same path there, writing outside the package.
+    /// Compare the result with replay.bytes byte for byte, copy it over only for an intended change, and delete the worktree.
     /// The init data holds the default config's game name, id, version and tick duration, and the SDK version (0.31.1), so a rebuild with another SDK version differs there.
     /// </summary>
     internal static class ReplayFixture_0_2_0

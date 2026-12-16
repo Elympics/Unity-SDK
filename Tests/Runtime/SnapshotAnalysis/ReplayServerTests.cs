@@ -459,8 +459,9 @@ namespace Elympics.Tests.SnapshotAnalysis
             Assert.That(_sink.FailedBeforeEnd, Is.True);
             Assert.That(_sink.FailureMessage, Does.Contain($"tick {InstallFailTick}"));
 
-            LogAssert.Expect(LogType.Warning, new Regex("ignores the jump"));
+            LogAssert.Expect(LogType.Warning, new Regex("ignores jumps"));
             _manipulator.Client.JumpToTick(5);
+            _manipulator.Client.JumpToTick(6);
             yield return null;
 
             Assert.That(_loop.Tick, Is.EqualTo(InstallFailTick));

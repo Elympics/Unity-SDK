@@ -52,6 +52,7 @@ namespace Elympics.ElympicsSystems
         private long? _pendingSeek;
         private bool _isReportWritten;
         private bool _isStopped;
+        private bool _isIgnoredJumpReported;
 
         internal Action? BeforeReportWrite;
 
@@ -112,7 +113,11 @@ namespace Elympics.ElympicsSystems
         {
             if (_isStopped)
             {
-                ElympicsLogger.LogWarning("The replay stopped on a recorded state it could not install, so it ignores the jump.");
+                if (!_isIgnoredJumpReported)
+                {
+                    _isIgnoredJumpReported = true;
+                    ElympicsLogger.LogWarning("The replay stopped on a state it could not install or serialize, so it ignores jumps.");
+                }
                 return;
             }
             if (!_isStarted && tick <= _firstTick)
@@ -168,7 +173,7 @@ namespace Elympics.ElympicsSystems
             }
             catch (Exception e)
             {
-                Stop(Tick, e);
+                Stop(Tick, e, ReplayDivergenceReport.SnapshotField, $"The re-simulated state at tick {Tick} could not be serialized.");
                 return CreateStoppedSnapshot();
             }
             snapshot.Tick = Tick;
@@ -253,11 +258,14 @@ namespace Elympics.ElympicsSystems
             return true;
         }
 
-        private void Stop(long tick, Exception exception)
+        private void Stop(long tick, Exception exception) =>
+            Stop(tick, exception, ReplayDivergenceReport.InstallField, $"The replay's recorded state at tick {tick} could not be installed.");
+
+        private void Stop(long tick, Exception exception, string field, string reason)
         {
             _isStopped = true;
-            _ = Report.RecordDivergence(tick, -1, string.Empty, exception.GetType().Name, -1, ReplayDivergenceReport.InstallField, exception.Message, string.Empty, exception.ToString());
-            Complete($"The replay's recorded state at tick {tick} could not be installed.");
+            _ = Report.RecordDivergence(tick, -1, string.Empty, exception.GetType().Name, -1, field, exception.Message, string.Empty, exception.ToString());
+            Complete(reason);
         }
 
         private void ApplyRecorded(long tick)

@@ -61,6 +61,7 @@ namespace Elympics.SnapshotAnalysis
         private bool _hasInstalled;
         private bool _hasMoved;
         private bool _hasRaisedEnded;
+        private bool _closed;
 
         /// <summary>The first tick the player's live client received.</summary>
         internal long FirstTick { get; }
@@ -133,10 +134,19 @@ namespace Elympics.SnapshotAnalysis
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() => Current = null;
+        private static void ResetStatics()
+        {
+            Current = null;
+            Started = null;
+            FailedToStart = null;
+        }
+
+        private const string ClosedMessage = "replay closed";
 
         internal string? Play()
         {
+            if (_closed)
+                return ClosedMessage;
             if (At >= EndTick)
                 return "at the end; move back first";
             _tickSource.SetIsPlaying(true);
@@ -145,12 +155,16 @@ namespace Elympics.SnapshotAnalysis
 
         internal string? Stop()
         {
+            if (_closed)
+                return ClosedMessage;
             _tickSource.SetIsPlaying(false);
             return null;
         }
 
         internal string? SetSpeed(double speed)
         {
+            if (_closed)
+                return ClosedMessage;
             foreach (var allowed in AllowedSpeeds)
             {
                 if (speed != allowed)
@@ -164,18 +178,23 @@ namespace Elympics.SnapshotAnalysis
         /// <remarks>Doesn't change whether the replay is playing. The replay lands on the snapshot at or before <paramref name="tick"/>.</remarks>
         internal string? MoveTo(long tick)
         {
+            if (_closed)
+                return ClosedMessage;
             if (tick < FirstTick || tick > EndTick)
                 return $"tick {tick} is outside {FirstTick}..{EndTick}";
             _tickSource.JumpToTick(tick);
+            if (!_matchClient.HasStarted)
+                return null;
             _hasMoved = true;
-            if (_matchClient.HasStarted)
-                IsDrawing = false;
+            IsDrawing = false;
             return null;
         }
 
         /// <summary>Clamps <paramref name="progress"/> to [<see cref="FirstProgress"/>, 1], then moves to the nearest tick.</summary>
         internal string? MoveToProgress(double progress)
         {
+            if (_closed)
+                return ClosedMessage;
             if (double.IsNaN(progress) || double.IsInfinity(progress))
                 return "progress is not a finite number";
             progress = Math.Clamp(progress, FirstProgress, 1);
@@ -186,7 +205,7 @@ namespace Elympics.SnapshotAnalysis
         /// <summary>True once after each move that ran.</summary>
         internal bool ConsumeMoved()
         {
-            var moved = _hasMoved;
+            var moved = _hasMoved && !_closed;
             _hasMoved = false;
             return moved;
         }
@@ -206,6 +225,7 @@ namespace Elympics.SnapshotAnalysis
 
         private void Detach()
         {
+            _closed = true;
             _matchClient.Installed -= OnInstalled;
             _matchClient.MatchEnded -= OnMatchEnded;
             _tickSource.TickExecuted -= OnTickExecuted;

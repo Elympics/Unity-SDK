@@ -27,12 +27,20 @@ namespace Elympics
 
 #if !UNITY_EDITOR
         /// <summary>A replay host shows its own page, so the Unity logo is skipped for a replay launch. Live games keep it.</summary>
+        /// <remarks>A stop before the splash screen starts may be ignored, so it is repeated before the first scene loads.</remarks>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSplashScreen)]
+        private static void StopSplashScreenForReplayBeforeSplashScreen() => StopSplashScreenForReplay();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void StopSplashScreenForReplayBeforeSceneLoad() => StopSplashScreenForReplay();
+
         private static void StopSplashScreenForReplay()
         {
-            if (!ApplicationParameters.InitializeParameters())
+            if (UnityEngine.Rendering.SplashScreen.isFinished)
                 return;
-            if (LaunchDataFromParameters.Normalize(ApplicationParameters.Parameters.LaunchMode.GetValue()) == LaunchDataFromParameters.SnapshotReplay)
+            var launchMode = ParameterList.ReadLaunchMode(System.Environment.GetEnvironmentVariables(), System.Environment.GetCommandLineArgs(),
+                ElympicsJsApi.GetUrlQuery(), ElympicsJsApi.GetElympicsUrlQuery());
+            if (LaunchDataFromParameters.Normalize(launchMode) == LaunchDataFromParameters.SnapshotReplay)
                 UnityEngine.Rendering.SplashScreen.Stop(UnityEngine.Rendering.SplashScreen.StopBehavior.StopImmediate);
         }
 #endif
@@ -44,12 +52,7 @@ namespace Elympics
                 return;
 
             // ElympicsEndpoints reads these, so initialize them before any scene code runs.
-#if UNITY_EDITOR
             if (!ApplicationParameters.InitializeParameters())
-#else
-            // The splash screen hook may have read them already.
-            if (!ApplicationParameters.IsInitialized && !ApplicationParameters.InitializeParameters())
-#endif
                 ElympicsLogger.LogError("Could not initialize application parameters.");
 #if !UNITY_EDITOR && !UNITY_SERVER
             ElympicsLogger.LogInfo($"Elympics endpoints: {ElympicsEndpoints.Describe()}.");

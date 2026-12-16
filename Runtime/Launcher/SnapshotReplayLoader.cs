@@ -59,6 +59,8 @@ namespace Elympics
                 {
                     return Result.Failed(ElympicsLaunchErrorCode.ConnectionFailed, $"Could not download replay {data.Path}: {e.Message}");
                 }
+                if (bytes == null || bytes.Length == 0)
+                    return Result.Failed(ElympicsLaunchErrorCode.InvalidPayload, EmptyMessage);
                 if (IsGzipped(bytes))
                     return Result.Failed(ElympicsLaunchErrorCode.InvalidPayload, GzippedMessage);
                 try
@@ -93,7 +95,9 @@ namespace Elympics
         // GZipStream has failed on Unity WebGL with native-library errors, so the host decompresses.
         internal const string GzippedMessage = "The replay file is gzipped; decompress it before loading.";
 
-        private static bool IsGzipped(byte[] bytes) => bytes.Length >= 2 && bytes[0] == 0x1F && bytes[1] == 0x8B;
+        internal const string EmptyMessage = "The replay file is empty.";
+
+        private static bool IsGzipped(byte[]? bytes) => bytes is { Length: >= 2 } && bytes[0] == 0x1F && bytes[1] == 0x8B;
 
 #if !(UNITY_WEBGL && !UNITY_EDITOR)
         private static bool StartsWithGzipMagic(string path)

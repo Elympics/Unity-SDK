@@ -173,6 +173,18 @@ namespace Elympics
             return true;
         }
 
+        /// <summary>Reads only the launch mode from the sources <see cref="Initialize"/> reads it from, without parsing or logging anything.</summary>
+        internal static string ReadLaunchMode(IDictionary envVariables, IList<string> args, NameValueCollection urlQuery, NameValueCollection elympicsUrlQuery)
+        {
+            var launchMode = new ParameterList().LaunchMode;
+            var parameters = new Parameter[] { launchMode };
+            CollectFromEnvironmentVariables(parameters, envVariables);
+            CollectFromUrlQuery(parameters, urlQuery);
+            CollectFromUrlQuery(parameters, elympicsUrlQuery);
+            CollectFromNamedArguments(parameters, args);
+            return launchMode.GetRawValue();
+        }
+
         private struct ParametersAndNames
         {
             public Parameter[] Parameters;

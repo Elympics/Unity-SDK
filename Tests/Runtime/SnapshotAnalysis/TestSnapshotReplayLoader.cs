@@ -9,6 +9,7 @@ using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 using Elympics.Cysharp.Threading.Tasks;
+using Elympics.Replication;
 using Elympics.SnapshotAnalysis;
 using Elympics.SnapshotAnalysis.Serialization;
 using NUnit.Framework;
@@ -186,6 +187,93 @@ namespace Elympics.Tests.SnapshotAnalysis
             var result = await SnapshotReplayLoader.LoadAsync(new SnapshotReplayLaunchData(server.Url), _config, CancellationToken.None);
 
             Assert.That(result.Failure!.message, Is.EqualTo(SnapshotReplayLoader.GzippedMessage));
+        });
+
+        [UnityTest]
+        [UnityPlatform(RuntimePlatform.WindowsEditor, RuntimePlatform.OSXEditor, RuntimePlatform.LinuxEditor)]
+        public IEnumerator EmptyReplayFromUrlIsInvalidPayload() => UniTask.ToCoroutine(async () =>
+        {
+            using var server = new OneShotServer(200, Array.Empty<byte>());
+
+            var result = await Load(server.Url);
+
+            Assert.That(result.Failure!.Code, Is.EqualTo(ElympicsLaunchErrorCode.InvalidPayload));
+            Assert.That(result.Failure.message, Is.EqualTo(SnapshotReplayLoader.EmptyMessage));
+        });
+
+        #endregion
+
+        #region FailedToStart through GameSceneManager
+
+        private async UniTask<List<string>> RunLaunchAsync(string mode, string? replayPath, Func<ElympicsGameConfig?> loadGameConfig)
+        {
+            var reasons = new List<string>();
+            void OnFailed(string reason) => reasons.Add(reason);
+            LogAssert.ignoreFailingMessages = true;
+            var gameObject = new GameObject(nameof(RunLaunchAsync));
+            ReplayController.FailedToStart += OnFailed;
+            try
+            {
+                var manager = gameObject.AddComponent<GameSceneManager>();
+                await manager.RunFromLaunchModeAsync(mode, replayPath, null, null, loadGameConfig, (_, _) => { }, null);
+            }
+            finally
+            {
+                ReplayController.FailedToStart -= OnFailed;
+                ElympicsWorld.Current = null!;
+                UnityEngine.Object.DestroyImmediate(gameObject);
+                LogAssert.ignoreFailingMessages = false;
+            }
+            return reasons;
+        }
+
+        [UnityTest]
+        public IEnumerator ReplayLaunchWithoutGameConfigRaisesFailedToStart() => UniTask.ToCoroutine(async () =>
+        {
+            var reasons = await RunLaunchAsync(LaunchDataFromParameters.SnapshotReplay, null, () => null);
+
+            Assert.That(reasons, Is.EqualTo(new[] { "Game config not found." }));
+        });
+
+        [UnityTest]
+        [UnityPlatform(RuntimePlatform.WindowsEditor, RuntimePlatform.OSXEditor, RuntimePlatform.LinuxEditor)]
+        public IEnumerator ReplayLaunchOfAMissingFileRaisesFailedToStart() => UniTask.ToCoroutine(async () =>
+        {
+            var reasons = await RunLaunchAsync(LaunchDataFromParameters.SnapshotReplay, Path.Combine(_directory, "missing"), () => _config);
+
+            Assert.That(reasons, Has.Count.EqualTo(1));
+        });
+
+        [UnityTest]
+        [UnityPlatform(RuntimePlatform.WindowsEditor, RuntimePlatform.OSXEditor, RuntimePlatform.LinuxEditor)]
+        public IEnumerator ReplayLaunchWithAFailedDownloadRaisesFailedToStart() => UniTask.ToCoroutine(async () =>
+        {
+            using var server = new OneShotServer(404, Array.Empty<byte>());
+
+            var reasons = await RunLaunchAsync(LaunchDataFromParameters.SnapshotReplay, server.Url, () => _config);
+
+            Assert.That(reasons, Has.Count.EqualTo(1));
+            Assert.That(reasons[0], Does.Contain("Could not download"));
+        });
+
+        [UnityTest]
+        [UnityPlatform(RuntimePlatform.WindowsEditor, RuntimePlatform.OSXEditor, RuntimePlatform.LinuxEditor)]
+        public IEnumerator ReplayLaunchThatFailsInTheSceneRaisesFailedToStart() => UniTask.ToCoroutine(async () =>
+        {
+            var path = await WriteReplay(GameVersion);
+
+            var reasons = await RunLaunchAsync(LaunchDataFromParameters.SnapshotReplay, path, () => _config);
+
+            Assert.That(reasons, Has.Count.EqualTo(1));
+            Assert.That(reasons[0], Does.Contain("Initializing the gameplay scene failed"));
+        });
+
+        [UnityTest]
+        public IEnumerator FailedLaunchOfAnotherModeDoesNotRaiseFailedToStart() => UniTask.ToCoroutine(async () =>
+        {
+            var reasons = await RunLaunchAsync(LaunchDataFromParameters.SinglePlayer, null, () => null);
+
+            Assert.That(reasons, Is.Empty);
         });
 
         #endregion

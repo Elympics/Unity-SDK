@@ -137,15 +137,109 @@ namespace Elympics.Tests.SnapshotAnalysis
             }
         }
 
-        [Test]
-        public void MoveOutsideTheRangeIsRefusedAndRunsNothing()
+        [UnityTest]
+        public IEnumerator MoveOutsideTheRangeIsRefusedAndRunsNothing()
         {
-            var controller = CreateController(CreateReplay());
+            var controller = CreateController(CreateReplay(), startPaused: true);
+            yield return WaitUntilInstalledAndDrawn(controller);
+            var ticks = _counter.Ticks.Value;
 
             Assert.That(controller.MoveTo(-1), Is.Not.Null);
             Assert.That(controller.MoveTo(LastTick + 1), Is.Not.Null);
-            Assert.That(controller.ConsumeMoved(), Is.False);
+            yield return new WaitForSecondsRealtime(SettleSeconds);
 
+            Assert.That(controller.ConsumeMoved(), Is.False);
+            Assert.That(controller.IsDrawing, Is.True, "no jump was requested");
+            Assert.That(controller.At, Is.EqualTo(GameStartTick));
+            Assert.That(_client.Tick, Is.EqualTo(GameStartTick));
+            Assert.That(_counter.Ticks.Value, Is.EqualTo(ticks));
+        }
+
+        [UnityTest]
+        public IEnumerator MoveToTheEndWhilePausedRaisesEndedOnce()
+        {
+            var controller = CreateController(CreateReplay(), startPaused: true);
+            var ended = new List<(ReplayEndReason Reason, long At)>();
+            controller.Ended += (reason, at) => ended.Add((reason, at));
+            yield return WaitUntilInstalledAndDrawn(controller);
+
+            Assert.That(controller.MoveTo(controller.EndTick), Is.Null);
+            yield return WaitFor(() => controller.HasEnded);
+            yield return new WaitForSecondsRealtime(SettleSeconds);
+
+            Assert.That(ended, Is.EqualTo(new[] { (ReplayEndReason.Cut, (long)LastTick) }));
+            Assert.That(controller.IsPlaying, Is.False);
+            Assert.That(controller.At, Is.EqualTo(LastTick));
+        }
+
+        [UnityTest]
+        public IEnumerator OpeningAtTheMarkRunsOnGameStartedOnce()
+        {
+            var controller = CreateController(CreateReplay());
+            Assert.That(controller.At, Is.EqualTo(GameStartTick));
+
+            yield return PlayUntil(() => _client.Tick >= GameStartTick + 3);
+
+            Assert.That(_counter.StartedTicks, Is.EqualTo(new[] { GameStartTick }));
+        }
+
+        [UnityTest]
+        public IEnumerator ClosedControllerRefusesEveryCommandAndTouchesNothing()
+        {
+            var controller = CreateController(CreateReplay(), startPaused: true);
+            yield return WaitUntilInstalledAndDrawn(controller);
+            var ticks = _counter.Ticks.Value;
+
+            ElympicsMatchTeardown.ReleaseStatics();
+
+            Assert.That(controller.Play(), Is.EqualTo("replay closed"));
+            Assert.That(controller.Stop(), Is.EqualTo("replay closed"));
+            Assert.That(controller.SetSpeed(2), Is.EqualTo("replay closed"));
+            Assert.That(controller.MoveTo(10), Is.EqualTo("replay closed"));
+            Assert.That(controller.MoveToProgress(0.5), Is.EqualTo("replay closed"));
+            Assert.That(controller.ConsumeMoved(), Is.False);
+            yield return new WaitForSecondsRealtime(SettleSeconds);
+
+            Assert.That(controller.Speed, Is.EqualTo(1));
+            Assert.That(controller.IsPlaying, Is.False);
+            Assert.That(_counter.Ticks.Value, Is.EqualTo(ticks));
+        }
+
+        [Test]
+        public void MoveBeforeTheStartChangesOnlyTheOpeningTickAndIsNotReportedAsMoved()
+        {
+            var controller = CreateController(CreateReplay(), startPaused: true);
+            Assert.That(controller.At, Is.EqualTo(GameStartTick));
+
+            Assert.That(controller.MoveTo(10), Is.Null);
+
+            Assert.That(controller.ConsumeMoved(), Is.False);
+            Assert.That(controller.IsDrawing, Is.False);
+        }
+
+        [Test]
+        public void StaticsAreClearedWithTheSubsystemRegistrationReset()
+        {
+            var raised = 0;
+            void OnStarted(ReplayController _) => raised++;
+            void OnFailed(string _) => raised++;
+            ReplayController.Started += OnStarted;
+            ReplayController.FailedToStart += OnFailed;
+            try
+            {
+                var reset = typeof(ReplayController).GetMethod("ResetStatics", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+                _ = reset.Invoke(null, null);
+
+                Assert.That(ReplayController.Current, Is.Null);
+                ReplayController.RaiseFailedToStart("after reset");
+                _ = CreateController(CreateReplay());
+                Assert.That(raised, Is.Zero);
+            }
+            finally
+            {
+                ReplayController.Started -= OnStarted;
+                ReplayController.FailedToStart -= OnFailed;
+            }
         }
 
         [Test]
@@ -271,6 +365,19 @@ namespace Elympics.Tests.SnapshotAnalysis
             seen.Add(controller.At);
 
             Assert.That(seen, Has.All.InRange(controller.FirstTick, controller.EndTick));
+
+            _client.ReplayControl.ReportTick(controller.EndTick + 1);
+            Assert.That(controller.At, Is.EqualTo(controller.EndTick), "an executed tick past the end");
+            _client.ReplayControl.ReportTick(controller.FirstTick - 1);
+            Assert.That(controller.At, Is.EqualTo(controller.FirstTick), "an executed tick before the start");
+            RaiseInstalled(controller.EndTick + 1);
+            Assert.That(controller.At, Is.EqualTo(controller.EndTick), "an installed tick past the end");
+        }
+
+        private void RaiseInstalled(long tick)
+        {
+            var installed = (Action<long>)typeof(ReplayMatchClient).GetField("Installed", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(_matchClient);
+            installed(tick);
         }
 
         [Test]
@@ -347,10 +454,13 @@ namespace Elympics.Tests.SnapshotAnalysis
             var serverObject = new GameObject("Elympics Server", typeof(ElympicsServer));
             typeof(ElympicsBase).GetField("linkedLogic", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(serverObject.GetComponent<ElympicsServer>(), Array.Empty<GameObject>());
             var fixedDeltaTime = Time.fixedDeltaTime;
-            var initializer = new ReplayClientInitializer(data.Preloaded!, data.UserId, data.Player, null, data.StartPaused);
+            GameSceneInitializer initializer = null;
+            var previousHost = ReplayControllerHooks.Host;
+            ReplayControllerHooks.Host = null;
+            var context = new GameSceneLaunchContext(_client, serverObject.GetComponent<ElympicsServer>(), _config, manager, data.Preloaded, adopted => initializer = adopted);
             try
             {
-                initializer.Initialize(_client, serverObject.GetComponent<ElympicsServer>(), _config, manager);
+                _ = data.Launch(context);
                 var controller = ReplayController.Current!;
 
                 Assert.That(controller, Is.Not.Null);
@@ -365,7 +475,8 @@ namespace Elympics.Tests.SnapshotAnalysis
             }
             finally
             {
-                initializer.Dispose();
+                initializer?.Dispose();
+                ReplayControllerHooks.Host = previousHost;
                 Time.fixedDeltaTime = fixedDeltaTime;
             }
         }

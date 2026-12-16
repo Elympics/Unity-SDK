@@ -190,7 +190,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             yield return WaitUntilInstalledAndDrawn(controller);
             var ticks = _counter.Ticks.Value;
 
-            ElympicsMatchTeardown.ReleaseStatics();
+            ReplayController.Release();
 
             Assert.That(controller.Play(), Is.EqualTo("replay closed"));
             Assert.That(controller.Stop(), Is.EqualTo("replay closed"));

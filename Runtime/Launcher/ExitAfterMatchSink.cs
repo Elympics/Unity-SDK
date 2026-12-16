@@ -7,12 +7,13 @@ namespace Elympics
 {
     internal sealed class ExitAfterMatchSink : IElympicsMatchLifecycleSink
     {
-        private readonly Action<string> _exit;
+        private readonly Action<string, bool> _exit;
         private readonly IElympicsMatchLifecycleSink? _notifiedFirst;
         private readonly bool _exitOnMatchEnd;
         private bool _exited;
+        private bool _failed;
 
-        public ExitAfterMatchSink(Action<string> exit, IElympicsMatchLifecycleSink? notifiedFirst = null, bool exitOnMatchEnd = true)
+        public ExitAfterMatchSink(Action<string, bool> exit, IElympicsMatchLifecycleSink? notifiedFirst = null, bool exitOnMatchEnd = true)
         {
             _exit = exit;
             _notifiedFirst = notifiedFirst;
@@ -37,7 +38,13 @@ namespace Elympics
         {
             _notifiedFirst?.MatchEnded(matchId);
             if (_exitOnMatchEnd)
-                Exit($"Match {matchId} ended.", false);
+                Exit($"Match {matchId} ended.", _failed);
+        }
+
+        public void MatchFailed(string message)
+        {
+            _notifiedFirst?.MatchFailed(message);
+            _failed = true;
         }
 
         public void Disconnected(bool byServer)
@@ -56,7 +63,7 @@ namespace Elympics
                 ElympicsLogger.LogError(message);
             else
                 ElympicsLogger.LogInfo(message);
-            _exit(reason);
+            _exit(reason, isError);
         }
     }
 }

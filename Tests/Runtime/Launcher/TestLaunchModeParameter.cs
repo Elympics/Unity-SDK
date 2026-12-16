@@ -152,7 +152,7 @@ namespace Elympics.Tests
             };
             LogAssert.ignoreFailingMessages = true;
             var exits = new List<string>();
-            IElympicsMatchLifecycleSink sink = new ExitAfterMatchSink(exits.Add);
+            IElympicsMatchLifecycleSink sink = new ExitAfterMatchSink((reason, _) => exits.Add(reason));
 
             sink.MatchJoined();
             Assert.That(exits, Is.Empty);
@@ -163,12 +163,48 @@ namespace Elympics.Tests
             Assert.That(exits, Has.Count.EqualTo(1));
         }
 
+        [TestCase("MatchEnded", false)]
+        [TestCase("Disconnected", true)]
+        [TestCase("JoinFailed", true)]
+        [TestCase("SceneInitializationFailed", true)]
+        public void SinkPassesWhetherTheExitIsAnError(string report, bool expectedIsError)
+        {
+            Action<IElympicsMatchLifecycleSink> end = report switch
+            {
+                "MatchEnded" => sink => sink.MatchEnded(Guid.Empty),
+                "Disconnected" => sink => sink.Disconnected(true),
+                "JoinFailed" => sink => sink.JoinFailed("x"),
+                _ => sink => sink.SceneInitializationFailed(ElympicsLaunchErrorCode.InternalError, "x"),
+            };
+            LogAssert.ignoreFailingMessages = true;
+            var errors = new List<bool>();
+            IElympicsMatchLifecycleSink sink = new ExitAfterMatchSink((_, isError) => errors.Add(isError));
+
+            end(sink);
+
+            Assert.That(errors, Is.EqualTo(new[] { expectedIsError }));
+        }
+
+        [Test]
+        public void SinkExitsWithAnErrorWhenTheMatchFailedBeforeItEnded()
+        {
+            LogAssert.ignoreFailingMessages = true;
+            var errors = new List<bool>();
+            IElympicsMatchLifecycleSink sink = new ExitAfterMatchSink((_, isError) => errors.Add(isError));
+
+            sink.MatchFailed("x");
+            Assert.That(errors, Is.Empty);
+
+            sink.MatchEnded(Guid.Empty);
+            Assert.That(errors, Is.EqualTo(new[] { true }));
+        }
+
         [Test]
         public void SinkWithoutExitOnMatchEndKeepsRunningButStillExitsOnFailure()
         {
             LogAssert.ignoreFailingMessages = true;
             var exits = new List<string>();
-            IElympicsMatchLifecycleSink sink = new ExitAfterMatchSink(exits.Add, null, false);
+            IElympicsMatchLifecycleSink sink = new ExitAfterMatchSink((reason, _) => exits.Add(reason), null, false);
 
             sink.MatchEnded(Guid.Empty);
             Assert.That(exits, Is.Empty);
@@ -207,7 +243,7 @@ namespace Elympics.Tests
             launcher.MatchEnded += _ => endEvents++;
             launcher.Disconnected += _ => endEvents++;
             var exits = new List<string>();
-            IElympicsMatchLifecycleSink sink = new ExitAfterMatchSink(exits.Add, launcher.TrackParameterMatch());
+            IElympicsMatchLifecycleSink sink = new ExitAfterMatchSink((reason, _) => exits.Add(reason), launcher.TrackParameterMatch());
 
             Assert.That(launcher.State, Is.EqualTo(MatchLauncherState.Loading));
             sink.MatchJoined();
@@ -228,7 +264,7 @@ namespace Elympics.Tests
         {
             LogAssert.ignoreFailingMessages = true;
             var launcher = CreateParameterLauncher();
-            IElympicsMatchLifecycleSink sink = new ExitAfterMatchSink(_ => { }, launcher.TrackParameterMatch());
+            IElympicsMatchLifecycleSink sink = new ExitAfterMatchSink((_, _) => { }, launcher.TrackParameterMatch());
 
             sink.JoinFailed("x");
 
@@ -241,7 +277,7 @@ namespace Elympics.Tests
             LogAssert.ignoreFailingMessages = true;
             var launcher = CreateParameterLauncher();
             var data = new SnapshotReplayLaunchData("replay.snapshots");
-            IElympicsMatchLifecycleSink sink = new ExitAfterMatchSink(_ => { }, launcher.TrackParameterMatch());
+            IElympicsMatchLifecycleSink sink = new ExitAfterMatchSink((_, _) => { }, launcher.TrackParameterMatch());
 
             launcher.SetParameterMatchData(data);
             Assert.That(launcher.ActiveLaunchData, Is.SameAs(data));
@@ -258,7 +294,7 @@ namespace Elympics.Tests
             LogAssert.ignoreFailingMessages = true;
             var launcher = CreateParameterLauncher();
             var data = new SnapshotReplayLaunchData("replay.snapshots");
-            IElympicsMatchLifecycleSink sink = new ExitAfterMatchSink(_ => { }, launcher.TrackParameterMatch());
+            IElympicsMatchLifecycleSink sink = new ExitAfterMatchSink((_, _) => { }, launcher.TrackParameterMatch());
             launcher.SetParameterMatchData(data);
             sink.MatchJoined();
             sink.MatchEnded(Guid.NewGuid());

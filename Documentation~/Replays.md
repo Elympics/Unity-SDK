@@ -10,8 +10,84 @@ The player to watch is picked by user ID, then by player index, then it is the l
 the server sent to that player, so the game never predicts from state its live client didn't have. Files in format
 0.2.0 don't record that, so they start from the first recorded snapshot.
 
-In the Editor, the Replay Controller drives play, pause and seeking. Its "Server view" toggle plays the recorded
-server state only, without running game code.
+In the Editor, the Replay Controller drives play, pause and seeking.
+
+## Server view: re-simulation and divergence report
+
+A replay can also run in the **server role**. The Replay Controller's "Server view" toggle starts one in the Editor, and
+a server build (`UNITY_SERVER`) always does. The game's server code runs for real (`OnServerInit`, `ElympicsUpdate`)
+on the recorded inputs, the recorded RPCs that were invoked and the recorded `OnPlayerConnected` / `OnPlayerDisconnected`
+callbacks, each at its tick. After every tick the result is compared with the recorded state of that tick, and the recorded
+state is installed before the next tick, so one divergence does not cascade into the following ticks.
+Bot callbacks (`OnBotsOnServerInit`, `OnInputForBot`) don't run: bots act through their recorded inputs. A tick where game code
+throws is skipped: the first exception of each type is logged and reported as an `(exception)` entry, later ones are only counted (`gameExceptions` and the summary line). The rest of that tick is skipped, its state is not compared, and the replay carries on from the recorded state. A replay whose recorded state can't be installed (for example a game state deserialization handler that throws while the state is applied) stops at that tick with an `(install)` entry, writes the report and exits with 1. A re-simulated state that can't be serialized stops it the same way, with a `(snapshot)` entry. After such a stop, seeking does nothing.
+
+Nothing leaves the process: no snapshots or RPCs are sent, no score is submitted, and `EndGame` called by game code is
+only noted in the report. Seeking installs the recorded state of the target tick and continues from the next one. Callbacks
+and RPCs of the skipped ticks do not run. In a batchmode server build the replay runs faster than real time and the process
+exits when it ends: with code 0 when the report is written, also when the game diverged, and with code 1 when the report
+could not be written, the replay could not start (load, validation, scene initialization), or it stopped on an `(install)` or
+`(snapshot)` entry (the report is still written).
+
+Run it headless on a server build:
+
+```
+MyGame.exe -batchmode -nographics --elympics-launch-mode snapshotReplay --elympics-replay-path C:\replays\match.replay --elympics-replay-report C:\replays\out\
+```
+
+(or with the `ELYMPICS_LAUNCH_MODE`, `ELYMPICS_REPLAY_PATH` and `ELYMPICS_REPLAY_REPORT` environment variables). The report is
+a JSON file. `ELYMPICS_REPLAY_REPORT` is a file path, or a directory (ending in a separator) that gets
+`replay-report-<match id>.json`. Without it the report goes next to a local replay file as `<replay file>.report.json`, and
+otherwise under `Application.persistentDataPath`. The path is logged, with a one-line summary.
+
+```json
+{
+    "reportVersion": "1.0.0",
+    "replay": {
+        "path": "C:\\replays\\match.replay",
+        "format": "0.3.0",
+        "game": "MyGame",
+        "gameVersion": "1.2.0",
+        "sdk": "0.32.0",
+        "firstTick": 0,
+        "lastTick": 1800,
+        "hasRpcLogs": true,
+        "complete": true
+    },
+    "ticksSimulated": 1801,
+    "gameExceptions": 0,
+    "firstDivergentTick": 412,
+    "ignoredEndGame": { "tick": -1, "reason": "" },
+    "divergences": [
+        {
+            "tick": 412,
+            "networkId": 7,
+            "behaviour": "Ball",
+            "component": "Rigidbody",
+            "componentIndex": 1,
+            "field": "Velocity",
+            "resimulated": "(1, 0)",
+            "recorded": "(1, 0.2)"
+        }
+    ]
+}
+```
+
+- `reportVersion` is the version of this format. An added field bumps the minor version; a removed, renamed or retyped field
+  bumps the major version.
+- `replay`: where the replay came from (`(in memory)` if it has no path), its format, game, game version and SDK, the first and
+  last recorded tick, whether it has RPC and callback logs (`false` for format 0.2.0, where divergence is expected wherever
+  the game uses RPCs or connection callbacks) and whether it ends with its end record (`complete`).
+- `ticksSimulated` (every simulated tick, including ticks simulated again after an Editor seek), `gameExceptions` (every exception game code threw while simulating a tick, also those without an entry; an exception while comparing state is a `(layout)` divergence instead) and `firstDivergentTick` (`-1` if the game never diverged).
+- `ignoredEndGame`: the tick (`-1` if none) and the match end reason of the first `EndGame` call by game code, which was ignored.
+- `divergences`: the first divergence of each behaviour field. `component` and `componentIndex` (its position among the
+  behaviour's observed components) tell fields with the same name apart. A divergence whose `field` is `factory`, `(layout)` or `(missing)` has no
+  component: `component` is empty and `componentIndex` is `-1`. An entry whose `field` is `(exception)`, `(install)` or `(snapshot)` has `networkId` `-1`, `componentIndex` `-1`,
+  an empty `behaviour`, the exception type name as `component` and its message as `resimulated`; only the first exception of each type
+  gets an `(exception)` entry, and `gameExceptions` counts every such throw.
+
+Each divergence is also logged as a warning. Replay with the scene that recorded the match, or the report
+will name behaviours the scene lacks (a replay from another game version doesn't start, see [Match launcher](MatchLauncher.md#launch-data)).
 
 ## What game code must do
 
@@ -34,5 +110,5 @@ server state only, without running game code.
 - **Server RPCs run in the tick after their snapshot.** An RPC the server sent on tick N is invoked on tick N+1, together
   with the state of tick N, as early as a live client could get it. This holds after a seek too.
 - **Use `IElympics.IsReplay`** to hide controls that make no sense while watching, such as a ready button.
-- **Replay in the scene and game version that recorded the match.** A network id in a snapshot that the scene lacks is
-  logged once, with the behaviour name, and skipped.
+- **Replay in the scene that recorded the match.** A network id in a snapshot that the scene lacks is
+  logged once, with the behaviour name, and skipped. A replay of another game version doesn't start (see above).

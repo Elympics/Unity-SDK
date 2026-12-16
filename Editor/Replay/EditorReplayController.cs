@@ -110,6 +110,7 @@ namespace Elympics.Editor.Replay
         {
             _replayClient = null;
             _currentTick = -1;
+            _tickDataDisplayer.ShowInstalledTick(-1);
         }
 
         public void SetCurrentTick(long tick)
@@ -118,6 +119,7 @@ namespace Elympics.Editor.Replay
                 return;
 
             _currentTick = tick;
+            _tickDataDisplayer.ShowInstalledTick(tick);
 
             if (AutoSelectTick)
                 _tickListDisplayer.SelectTick(tick);

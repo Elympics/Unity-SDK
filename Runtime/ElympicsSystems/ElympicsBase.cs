@@ -114,7 +114,7 @@ namespace Elympics
             LogFixedUpdateThrottle();
 
             var elympicsUpdateCalled = false;
-            while (_timer >= ElympicsUpdateDuration)
+            while (_timer >= ElympicsUpdateDuration && ShouldContinueElympicsUpdates())
             {
                 _timer -= ElympicsUpdateDuration;
 
@@ -190,6 +190,12 @@ namespace Elympics
 
         /// <summary>Keeps the RPC queued, because <see cref="ShouldIgnorePlayerRpc"/> can't decide on it yet.</summary>
         internal virtual bool ShouldHoldPlayerRpc(ElympicsRpcMessage rpcMessage) => false;
+
+        internal void DiscardQueuedRpcMessages()
+        {
+            RpcMessagesToSendReliable.Clear();
+            RpcMessagesToSendUnreliable.Clear();
+        }
 
         internal void SendQueuedRpcMessages()
         {
@@ -324,6 +330,8 @@ namespace Elympics
             ElympicsBehavioursManager.TryGetBehaviour(networkId, out elympicsBehaviour);
 
         protected virtual bool ShouldDoElympicsUpdate() => true;
+        /// <summary>Checked before each tick of a frame.</summary>
+        private protected virtual bool ShouldContinueElympicsUpdates() => true;
         internal abstract void ElympicsFixedUpdate();
 
         internal void QueueRpcMessageToSend(ElympicsRpcMessage rpcMessage, bool reliable) => (reliable ? RpcMessagesToSendReliable : RpcMessagesToSendUnreliable).Add(rpcMessage);

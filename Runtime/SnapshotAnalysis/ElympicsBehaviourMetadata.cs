@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using MessagePack;
 
 namespace Elympics
@@ -13,7 +12,6 @@ namespace Elympics
         [Key(4)] public int PredictableForIndex;
         [Key(5)] public int VisibleForIndex;
         [Key(6)] public int NetUpdateInterval;
-        [IgnoreMember] public List<(string, List<(string, string)>)> StateMetadata;
 
         [IgnoreMember]
         public ElympicsPlayer PredictableFor
@@ -27,20 +25,6 @@ namespace Elympics
         {
             readonly get => ElympicsPlayer.FromIndexExtended(VisibleForIndex);
             set => VisibleForIndex = (int)value;
-        }
-
-        public ElympicsBehaviourMetadata WithStateMetadata(List<(string, List<(string, string)>)> stateMetadata)
-        {
-            return new ElympicsBehaviourMetadata
-            {
-                Name = Name,
-                NetworkId = NetworkId,
-                PredictableForIndex = PredictableForIndex,
-                VisibleForIndex = VisibleForIndex,
-                NetUpdateInterval = NetUpdateInterval,
-                PrefabName = PrefabName,
-                StateMetadata = stateMetadata
-            };
         }
     }
 }

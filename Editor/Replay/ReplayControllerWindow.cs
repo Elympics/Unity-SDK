@@ -24,10 +24,12 @@ namespace Elympics.Editor.Replay
 
         [SerializeField] private bool _serverView;
 
-        static ReplayControllerWindow()
+        static ReplayControllerWindow() => ReplayControllerHooks.Host = new EditorHost();
+
+        private sealed class EditorHost : IReplayEditorHost
         {
-            EditorSnapshotReplayInitializer.GetManipulator = () => GetWindow<ReplayControllerWindow>().ReplayManipulator;
-            EditorSnapshotReplayInitializer.UseServerView = () => HasOpenInstances<ReplayControllerWindow>() && GetWindow<ReplayControllerWindow>()._serverView;
+            public IReplayManipulator GetManipulator() => GetWindow<ReplayControllerWindow>().ReplayManipulator;
+            public bool UseServerView => HasOpenInstances<ReplayControllerWindow>() && GetWindow<ReplayControllerWindow>()._serverView;
         }
 
         [MenuItem(MenuPath)]
@@ -40,7 +42,7 @@ namespace Elympics.Editor.Replay
 
             var serverViewToggle = new Toggle("Server view")
             {
-                tooltip = "Replay the recorded server state without running the game's client code. Applies to the next replay.",
+                tooltip = "Re-simulate the recorded match with the game's server code and report where it diverges. Applies to the next replay.",
                 value = _serverView,
             };
             _ = serverViewToggle.RegisterValueChangedCallback(change => _serverView = change.newValue);

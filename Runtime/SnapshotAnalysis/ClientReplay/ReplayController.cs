@@ -117,10 +117,11 @@ namespace Elympics.SnapshotAnalysis
         }
 
         /// <summary>Opens the replay at <see cref="MarkTick"/> (else <see cref="FirstTick"/>), paused or playing, and makes it the current one.</summary>
-        internal static ReplayController Start(ReplayTickSource tickSource, ReplayMatchClient matchClient, SnapshotReplayData data, Guid shownUserId, bool startPaused)
+        /// <param name="keepOpeningTick">The opening tick and pause were already set (by an Editor manipulator): don't jump to the mark.</param>
+        internal static ReplayController Start(ReplayTickSource tickSource, ReplayMatchClient matchClient, SnapshotReplayData data, Guid shownUserId, bool startPaused, bool keepOpeningTick = false)
         {
             var controller = new ReplayController(tickSource, matchClient, data, shownUserId);
-            controller.Attach(startPaused);
+            controller.Attach(startPaused, keepOpeningTick);
             Current = controller;
             RaiseSafely(() => Started?.Invoke(controller));
             return controller;
@@ -145,7 +146,7 @@ namespace Elympics.SnapshotAnalysis
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics()
+        internal static void ResetStatics()
         {
             Current = null;
             Started = null;
@@ -176,14 +177,10 @@ namespace Elympics.SnapshotAnalysis
         {
             if (_closed)
                 return ClosedMessage;
-            foreach (var allowed in AllowedSpeeds)
-            {
-                if (speed != allowed)
-                    continue;
-                _tickSource.SetSpeed(speed);
-                return null;
-            }
-            return $"speed {speed} is not one of 0.25, 0.5, 1, 2, 4, 8";
+            if (Array.IndexOf(AllowedSpeeds, speed) < 0)
+                return $"speed {speed} is not one of 0.25, 0.5, 1, 2, 4, 8";
+            _tickSource.SetSpeed(speed);
+            return null;
         }
 
         /// <remarks>Doesn't change whether the replay is playing. The replay lands on the snapshot at or before <paramref name="tick"/>.</remarks>
@@ -221,7 +218,7 @@ namespace Elympics.SnapshotAnalysis
             return moved;
         }
 
-        private void Attach(bool startPaused)
+        private void Attach(bool startPaused, bool keepOpeningTick)
         {
             _matchClient.Installed += OnInstalled;
             _matchClient.MatchEnded += OnMatchEnded;
@@ -229,6 +226,12 @@ namespace Elympics.SnapshotAnalysis
             _tickSource.Rendered += OnRendered;
             if (_matchClient.HasStarted)
                 OnInstalled(_matchClient.InstalledTick);
+            if (keepOpeningTick)
+            {
+                if (!_hasInstalled)
+                    At = FirstTick;
+                return;
+            }
             _tickSource.JumpToTick(_start);
             if (startPaused)
                 _tickSource.SetIsPlaying(false);

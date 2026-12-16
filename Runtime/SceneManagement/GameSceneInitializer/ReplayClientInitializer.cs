@@ -43,7 +43,7 @@ namespace Elympics
             client.ReplayControl!.SetManipulator(_manipulator);
             _manipulator?.LoadReplay(client.ReplayControl!, replay);
 
-            _ = ReplayController.Start(client.ReplayControl!, matchClient, replay, chosen.UserId, _startPaused);
+            _ = ReplayController.Start(client.ReplayControl!, matchClient, replay, chosen.UserId, _startPaused, _manipulator != null);
         }
 
         public override void Dispose()

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using Elympics.SnapshotAnalysis;
 using Elympics.SnapshotAnalysis.Retrievers;
 using NUnit.Framework;
@@ -215,6 +216,8 @@ namespace Elympics.Tests.SnapshotAnalysis
 
             Assert.That(controller.ConsumeMoved(), Is.False);
             Assert.That(controller.IsDrawing, Is.False);
+            RaiseInstalled(10);
+            Assert.That(controller.At, Is.EqualTo(10), "the replay opens at the requested tick");
         }
 
         [Test]
@@ -227,8 +230,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             ReplayController.FailedToStart += OnFailed;
             try
             {
-                var reset = typeof(ReplayController).GetMethod("ResetStatics", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
-                _ = reset.Invoke(null, null);
+                ReplayController.ResetStatics();
 
                 Assert.That(ReplayController.Current, Is.Null);
                 ReplayController.RaiseFailedToStart("after reset");
@@ -376,8 +378,7 @@ namespace Elympics.Tests.SnapshotAnalysis
 
         private void RaiseInstalled(long tick)
         {
-            var installed = (Action<long>)typeof(ReplayMatchClient).GetField("Installed", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(_matchClient);
-            installed(tick);
+            _matchClient.RaiseInstalled(tick);
         }
 
         [Test]
@@ -439,6 +440,9 @@ namespace Elympics.Tests.SnapshotAnalysis
             }
         }
 
+        internal static void ClearLinkedLogic(ElympicsBase elympicsBase) =>
+            typeof(ElympicsBase).GetField("linkedLogic", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(elympicsBase, Array.Empty<GameObject>());
+
         private GameSceneLaunchContext CreateLaunchContext(SnapshotReplayLaunchData data, Action<GameSceneInitializer> adopt)
         {
             _clientObject = new GameObject("Elympics Client", typeof(ElympicsClient), typeof(ElympicsBehavioursManager), typeof(ElympicsFactory));
@@ -446,8 +450,26 @@ namespace Elympics.Tests.SnapshotAnalysis
             var manager = _clientObject.GetComponent<ElympicsBehavioursManager>();
             manager.factory = _clientObject.GetComponent<ElympicsFactory>();
             var serverObject = new GameObject("Elympics Server", typeof(ElympicsServer));
-            typeof(ElympicsBase).GetField("linkedLogic", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(serverObject.GetComponent<ElympicsServer>(), Array.Empty<GameObject>());
+            ClearLinkedLogic(serverObject.GetComponent<ElympicsServer>());
             return new GameSceneLaunchContext(_client, serverObject.GetComponent<ElympicsServer>(), _config, manager, data.Preloaded, adopt);
+        }
+
+        private sealed class OpeningManipulatorHost : IReplayEditorHost
+        {
+            public IReplayManipulator GetManipulator() => new OpeningManipulator();
+            public bool UseServerView => false;
+        }
+
+        private sealed class OpeningManipulator : IReplayManipulator
+        {
+            public void LoadReplay(IReplayManipulatorClient replayClient, SnapshotReplayData replay)
+            {
+                replayClient.JumpToTick(replay.Snapshots.Keys.Min());
+                replayClient.SetIsPlaying(false);
+            }
+
+            public void UnloadReplay() { }
+            public void SetCurrentTick(long tick) { }
         }
 
         private sealed class ThrowingManipulatorHost : IReplayEditorHost
@@ -531,6 +553,38 @@ namespace Elympics.Tests.SnapshotAnalysis
             finally
             {
                 ReplayController.FailedToStart -= OnFailed;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator InstalledManipulatorOpensTheReplayAtTheFirstTickPaused()
+        {
+#if UNITY_SERVER
+            Assert.Ignore("A server build launches ReplayServerInitializer, which has no manipulator.");
+#endif
+            var data = new SnapshotReplayLaunchData(new InMemorySnapshotAnalysisRetriever(CreateReplay()), null, null, false);
+            var previousHost = ReplayControllerHooks.Host;
+            var fixedDeltaTime = Time.fixedDeltaTime;
+            GameSceneInitializer initializer = null;
+            var context = CreateLaunchContext(data, adopted => initializer = adopted);
+            ReplayControllerHooks.Host = new OpeningManipulatorHost();
+            try
+            {
+                _ = data.Launch(context);
+                var controller = ReplayController.Current!;
+
+                Assert.That(controller.MarkTick, Is.EqualTo(GameStartTick));
+                yield return WaitUntilInstalledAndDrawn(controller);
+
+                Assert.That(controller.At, Is.EqualTo(controller.FirstTick));
+                Assert.That(controller.IsPlaying, Is.False);
+                Assert.That(_client.Tick, Is.EqualTo(controller.FirstTick));
+            }
+            finally
+            {
+                initializer?.Dispose();
+                ReplayControllerHooks.Host = previousHost;
+                Time.fixedDeltaTime = fixedDeltaTime;
             }
         }
 

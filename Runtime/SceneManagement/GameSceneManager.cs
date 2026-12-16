@@ -20,6 +20,7 @@ namespace Elympics
 
         private GameSceneInitializer? _gameSceneInitializer;
         private bool _disposed;
+        private bool _hasReportedLaunchFailure;
 
         internal const string AwaitingLaunchMessage = "The gameplay scene has been loaded and awaits a launch method call. To start a match, call one of "
             + "ElympicsMatchLauncher.Instance.Launch*Async methods (e.g. LaunchSinglePlayerAsync), or send a launch command from the host "
@@ -155,9 +156,12 @@ namespace Elympics
             }
         }
 
-        /// <summary>A failed replay launch also tells the host through <see cref="ReplayController.FailedToStart"/>.</summary>
-        private static void FailLaunch(IElympicsMatchLifecycleSink? sink, bool isReplayLaunch, ElympicsLaunchErrorCode code, string message)
+        /// <summary>A failed replay launch also tells the host through <see cref="ReplayController.FailedToStart"/>. Reports once per scene, even when the sink throws.</summary>
+        private void FailLaunch(IElympicsMatchLifecycleSink? sink, bool isReplayLaunch, ElympicsLaunchErrorCode code, string message)
         {
+            if (_hasReportedLaunchFailure)
+                return;
+            _hasReportedLaunchFailure = true;
             if (isReplayLaunch)
                 ReplayController.ReportLaunchFailure(message);
             sink?.SceneInitializationFailed(code, message);

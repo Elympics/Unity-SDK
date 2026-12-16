@@ -17,7 +17,7 @@ In the Editor, the Replay Controller drives play, pause and seeking.
 - **Opening tick.** A replay opens at the recorded game start tick (`SnapshotReplayData.GameStartTick`), or at the first
   tick when the file has none. Earlier ticks stay reachable by seeking back. A replay from the launch mode parameter
   plays at once; a launch that asks to start paused (the internal `StartPaused` option) waits for a host to play it.
-  The Editor's Replay Controller still opens at the first recorded snapshot, paused.
+  The Editor's Replay Controller opens at the first tick, paused.
 - **Splash screen.** In players, a launch mode parameter of `snapshotReplay` stops the Unity splash screen at once,
   before the first scene. Live games keep it.
 - **Replay file URLs.** Besides `http(s)` URLs and local paths (not on WebGL), `blob:` URLs are accepted, such as a file

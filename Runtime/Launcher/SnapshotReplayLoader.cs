@@ -57,7 +57,8 @@ namespace Elympics
                 }
                 catch (Exception e) when (e is not OperationCanceledException)
                 {
-                    return Result.Failed(ElympicsLaunchErrorCode.ConnectionFailed, $"Could not download replay {data.Path}: {e.Message}");
+                    var reason = IsBlobOutsideWebGl(data.Path) ? "blob: URLs load only in WebGL builds" : e.Message;
+                    return Result.Failed(ElympicsLaunchErrorCode.ConnectionFailed, $"Could not download replay {data.Path}: {reason}");
                 }
                 if (bytes == null || bytes.Length == 0)
                     return Result.Failed(ElympicsLaunchErrorCode.InvalidPayload, EmptyMessage);
@@ -96,6 +97,15 @@ namespace Elympics
         internal const string GzippedMessage = "The replay file is gzipped; decompress it before loading.";
 
         internal const string EmptyMessage = "The replay file is empty.";
+
+        private static bool IsBlobOutsideWebGl(string url)
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            return false;
+#else
+            return url.StartsWith("blob:", StringComparison.OrdinalIgnoreCase);
+#endif
+        }
 
         private static bool IsGzipped(byte[]? bytes) => bytes is { Length: >= 2 } && bytes[0] == 0x1F && bytes[1] == 0x8B;
 

@@ -158,6 +158,8 @@ namespace Elympics.SnapshotAnalysis
 
         public bool TryMarkMissingIdLogged(int networkId) => _loggedMissingIds.Add(networkId);
 
+        internal void RaiseInstalled(long tick) => Installed?.Invoke(tick);
+
         private void BeginAt(long tick)
         {
             HasStarted = true;
@@ -166,7 +168,7 @@ namespace Elympics.SnapshotAnalysis
             _cursor = Array.BinarySearch(_snapshotTicks, tick);
             _rpcTick = tick - 1;
             SnapshotReceived?.Invoke(FilterVisible(_data.Snapshots[tick]));
-            Installed?.Invoke(tick);
+            RaiseInstalled(tick);
         }
 
         private ElympicsSnapshot FilterVisible(ElympicsSnapshotWithMetadata recorded)

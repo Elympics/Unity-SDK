@@ -19,7 +19,7 @@ server state only, without running game code.
   from `ElympicsVar`s and snap to them when the state jumps. A seek installs the recorded state of the target tick (only
   the objects visible to the watched player), then continues from it; visuals built from earlier ticks do not carry over.
 - **Renderers check `RenderData.Snap`.** It is true for exactly one `Render` call after the state jumped (first snapshot,
-  reconcile that corrected a misprediction or re-anchored the client, reconnect, replay seek that moves more than one tick). Draw the new state at once instead of interpolating from the old one.
+  reconcile that corrected a misprediction or re-anchored the client, reconnect, replay seek other than to the current tick or the next one). Draw the new state at once instead of interpolating from the old one.
 - **One-shot effects come from tick events.** Sounds, particles and popups are triggered by events the simulation raises
   in a tick. A client replay re-runs those ticks, so it raises the same events again. Don't trigger them from state that
   is merely present after a seek.

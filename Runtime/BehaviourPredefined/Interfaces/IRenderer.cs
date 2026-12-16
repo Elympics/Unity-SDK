@@ -26,7 +26,7 @@ namespace Elympics
         public bool FirstFrame { get; init; }
 
         /// <summary>
-        /// True on the first render after the state jumped (first snapshot, a reconcile that corrected a misprediction or re-anchored the client, reconnect, a replay seek of more than one tick): draw the new state without interpolating.
+        /// True on the first render after the state jumped (first snapshot, a reconcile that corrected a misprediction or re-anchored the client, reconnect, a replay seek other than to the current tick or the next one): draw the new state without interpolating.
         /// </summary>
         public bool Snap { get; init; }
     }

@@ -432,6 +432,12 @@ namespace Elympics
         public virtual bool IsClient => false;
 
         public virtual bool IsReplay => false;
+        public virtual double ReplaySpeed => 1;
+        public virtual event Action<double> ReplaySpeedChanged
+        {
+            add { }
+            remove { }
+        }
         public bool IsClientOrBot => IsClient || IsBot;
         internal bool IsLocalMode => IsServer && IsClient; // assuming there is only one client (and Unlimited Bots Work)
         internal bool IsBotOnServer => IsServer && IsBot;

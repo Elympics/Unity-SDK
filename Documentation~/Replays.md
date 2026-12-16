@@ -28,6 +28,20 @@ In the Editor, the Replay Controller drives play, pause and seeking.
 - **How a host controls a replay.** Play, stop, speed (0.25 to 8), moving to a tick and the playback state are internal to
   the package and reached by the PlayPad package, which reports them to its web host. They are not public API.
 
+### Replay speed
+
+- **`Time.timeScale` follows the speed.** A client-role replay stores the current `Time.timeScale` when it starts and sets it to the
+  replay speed (1 at first), on every speed change, from any caller. Frame-driven visuals (Animator, DOTween, particles, `Update`) then keep pace
+  with the simulation. The stored value comes back when the replay is torn down. Server-role replays never touch it.
+- **Pause keeps the speed.** Pausing leaves `Time.timeScale` at the speed instead of setting it to 0, and a seek doesn't change it.
+- **Opt out** with "Scale Unity time in replays" in the game config (Game loop settings, on by default). When it is off, the SDK never writes `Time.timeScale`.
+- **Read the speed** with `IElympics.ReplaySpeed` (1 outside replays and in server-role replays) and `IElympics.ReplaySpeedChanged`,
+  raised on the main thread after each actual change, with the new value. Both work whether or not the game opted out of `Time.timeScale`.
+- **A page-side clock warp is invisible to the SDK.** A web page that speeds up the player's clock (today's JoyFlick URL launches) makes
+  `ReplaySpeed` read 1, while Unity's frame time is warped too.
+- **Game logic in `ElympicsUpdate` must not use `Time.deltaTime` anyway.** Use the tick duration; `Time.timeScale` only matters for
+  presentation code.
+
 ## Server view: re-simulation and divergence report
 
 A replay can also run in the **server role**. The Replay Controller's "Server view" toggle starts one in the Editor, and

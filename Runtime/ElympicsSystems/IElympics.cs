@@ -32,6 +32,12 @@ namespace Elympics
         /// <value>Is the match a recording played back? A replay never sends anything, so game code must not rely on input or RPCs reaching a server.</value>
         bool IsReplay { get; }
 
+        /// <value>The current speed of a client-role replay, 1 being the recorded speed. 1 outside replays and in server-role replays.</value>
+        double ReplaySpeed { get; }
+
+        /// <summary>Raised on the main thread with the new <see cref="ReplaySpeed"/> after each actual change of it.</summary>
+        event Action<double> ReplaySpeedChanged;
+
         /// <value>The interval in seconds at which network synchronization occurs. It is equal to <see cref="UnityEngine.Time.fixedDeltaTime"/> and calculated as 1/<see cref="TicksPerSecond"/>.</value>
         float TickDuration { get; }
 

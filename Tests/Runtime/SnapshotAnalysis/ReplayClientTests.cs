@@ -61,6 +61,95 @@ namespace Elympics.Tests.SnapshotAnalysis
             Object.DestroyImmediate(_config);
             ReplayPlayback.IsActive = false;
             ReplayController.Release();
+            Time.timeScale = 1;
+        }
+
+        [Test]
+        public void SpeedChangeSetsTimeScaleAndRaisesTheEventOnce()
+        {
+            StartClient(CreateReplay());
+            var raised = new List<double>();
+            _client.ReplaySpeedChanged += raised.Add;
+
+            _client.ReplayControl.SetSpeed(2);
+
+            Assert.That(Time.timeScale, Is.EqualTo(2f));
+            Assert.That(raised, Is.EqualTo(new[] { 2.0 }));
+            Assert.That(_client.ReplaySpeed, Is.EqualTo(2.0));
+        }
+
+        [Test]
+        public void SettingTheSameSpeedAgainRaisesNoEvent()
+        {
+            StartClient(CreateReplay());
+            var raised = new List<double>();
+            _client.ReplaySpeedChanged += raised.Add;
+
+            _client.ReplayControl.SetSpeed(2);
+            _client.ReplayControl.SetSpeed(2);
+
+            Assert.That(raised, Is.EqualTo(new[] { 2.0 }));
+        }
+
+        [Test]
+        public void PauseKeepsTimeScaleAtTheSpeed()
+        {
+            StartClient(CreateReplay());
+            _client.ReplayControl.SetSpeed(2);
+
+            _client.ReplayControl.SetIsPlaying(false);
+
+            Assert.That(Time.timeScale, Is.EqualTo(2f));
+            Assert.That(_client.ReplaySpeed, Is.EqualTo(2.0));
+        }
+
+        [Test]
+        public void StartingTheReplaySetsTimeScaleToOne()
+        {
+            Time.timeScale = 0.7f;
+
+            StartClient(CreateReplay());
+
+            Assert.That(Time.timeScale, Is.EqualTo(1f));
+        }
+
+        [Test]
+        public void TeardownRestoresTheTimeScaleFromBeforeTheReplay()
+        {
+            Time.timeScale = 0.7f;
+            StartClient(CreateReplay());
+            _client.ReplayControl.SetSpeed(3);
+
+            Object.DestroyImmediate(_clientObject);
+
+            Assert.That(Time.timeScale, Is.EqualTo(0.7f));
+        }
+
+        [Test]
+        public void OptingOutLeavesTimeScaleAloneButTheSpeedStillWorks()
+        {
+            _config.scaleUnityTimeInReplays = false;
+            Time.timeScale = 0.7f;
+            StartClient(CreateReplay());
+            var raised = new List<double>();
+            _client.ReplaySpeedChanged += raised.Add;
+
+            _client.ReplayControl.SetSpeed(3);
+            Object.DestroyImmediate(_clientObject);
+
+            Assert.That(Time.timeScale, Is.EqualTo(0.7f));
+            Assert.That(raised, Is.EqualTo(new[] { 3.0 }));
+            Assert.That(_client.ReplaySpeed, Is.EqualTo(3.0));
+        }
+
+        [Test]
+        public void ReplaySpeedIsOneOutsideReplays()
+        {
+            _clientObject = new GameObject("Elympics Client", typeof(ElympicsClient));
+            var client = _clientObject.GetComponent<ElympicsClient>();
+
+            Assert.That(client.IsReplay, Is.False);
+            Assert.That(client.ReplaySpeed, Is.EqualTo(1.0));
         }
 
         [Test]

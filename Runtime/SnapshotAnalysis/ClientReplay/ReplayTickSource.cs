@@ -14,6 +14,7 @@ namespace Elympics.SnapshotAnalysis
 
         private readonly ReplayMatchClient _replay;
         private readonly double _ticksPerSecond;
+        private readonly bool _scaleUnityTime;
         private Action<long>? _seek;
         private IReplayManipulator? _manipulator;
 
@@ -21,6 +22,9 @@ namespace Elympics.SnapshotAnalysis
         {
             _replay = replay;
             _ticksPerSecond = config.TicksPerSecond;
+            _scaleUnityTime = config.ScaleUnityTimeInReplays;
+            if (_scaleUnityTime)
+                ReplayPlayback.ApplyTimeScale(Speed);
             Results = new ClientTickCalculatorNetworkDetails(config);
         }
 
@@ -29,6 +33,7 @@ namespace Elympics.SnapshotAnalysis
         internal void SetManipulator(IReplayManipulator? manipulator) => _manipulator = manipulator;
 
         internal event Action<long>? TickExecuted;
+        internal event Action<double>? SpeedChanged;
         internal event Action? Rendered;
 
         internal void ReportTick(long tick)
@@ -46,7 +51,16 @@ namespace Elympics.SnapshotAnalysis
         public double Speed { get; private set; } = 1;
 
         /// <summary>Plays <paramref name="speed"/> times faster; 1 is the recorded speed.</summary>
-        public void SetSpeed(double speed) => Speed = Math.Max(speed, 0.01);
+        public void SetSpeed(double speed)
+        {
+            speed = Math.Max(speed, 0.01);
+            if (speed == Speed)
+                return;
+            Speed = speed;
+            if (_scaleUnityTime)
+                ReplayPlayback.ApplyTimeScale(speed);
+            SpeedChanged?.Invoke(speed);
+        }
 
         public void JumpToTick(long tick) => _seek?.Invoke(tick);
 

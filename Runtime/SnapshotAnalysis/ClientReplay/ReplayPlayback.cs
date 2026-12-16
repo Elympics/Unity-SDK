@@ -1,5 +1,6 @@
 #nullable enable
 
+using System;
 using UnityEngine;
 
 namespace Elympics.SnapshotAnalysis
@@ -10,9 +11,30 @@ namespace Elympics.SnapshotAnalysis
     /// </summary>
     internal static class ReplayPlayback
     {
+        private const float MaxTimeScale = 100;
+        private static float? timeScaleBeforeReplay;
+
         internal static bool IsActive { get; set; }
 
+        internal static void ApplyTimeScale(double speed)
+        {
+            timeScaleBeforeReplay ??= Time.timeScale;
+            Time.timeScale = (float)Math.Min(speed, MaxTimeScale);
+        }
+
+        internal static void RestoreTimeScale()
+        {
+            if (timeScaleBeforeReplay is not { } previous)
+                return;
+            timeScaleBeforeReplay = null;
+            Time.timeScale = previous;
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() => IsActive = false;
+        private static void ResetStatics()
+        {
+            IsActive = false;
+            timeScaleBeforeReplay = null;
+        }
     }
 }

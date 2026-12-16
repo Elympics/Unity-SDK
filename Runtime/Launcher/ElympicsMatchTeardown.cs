@@ -60,6 +60,7 @@ namespace Elympics
             });
             Try("reset behaviours manager statics", ElympicsBehavioursManager.ResetStatics);
             ReplayPlayback.IsActive = false;
+            ReplayPlayback.RestoreTimeScale();
             ReplayController.Release();
             Try("clear logger match state", () =>
             {

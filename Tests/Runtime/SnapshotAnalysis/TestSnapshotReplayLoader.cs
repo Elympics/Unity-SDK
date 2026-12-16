@@ -205,16 +205,19 @@ namespace Elympics.Tests.SnapshotAnalysis
 
         #region FailedToStart through GameSceneManager
 
-        private async UniTask<List<string>> RunLaunchAsync(string mode, string? replayPath, Func<ElympicsGameConfig?> loadGameConfig)
+        private async UniTask<List<string>> RunLaunchAsync(string mode, string? replayPath, Func<ElympicsGameConfig?> loadGameConfig, bool wireScene = false)
         {
             var reasons = new List<string>();
             void OnFailed(string reason) => reasons.Add(reason);
             LogAssert.ignoreFailingMessages = true;
             var gameObject = new GameObject(nameof(RunLaunchAsync));
+            GameObject? serverObject = null;
             ReplayController.FailedToStart += OnFailed;
             try
             {
                 var manager = gameObject.AddComponent<GameSceneManager>();
+                if (wireScene)
+                    serverObject = WireScene(manager, gameObject);
                 await manager.RunFromLaunchModeAsync(mode, replayPath, null, null, loadGameConfig, (_, _) => { }, null);
             }
             finally
@@ -222,9 +225,26 @@ namespace Elympics.Tests.SnapshotAnalysis
                 ReplayController.FailedToStart -= OnFailed;
                 ElympicsWorld.Current = null!;
                 UnityEngine.Object.DestroyImmediate(gameObject);
+                if (serverObject != null)
+                    UnityEngine.Object.DestroyImmediate(serverObject);
                 LogAssert.ignoreFailingMessages = false;
             }
             return reasons;
+        }
+
+        private static GameObject WireScene(GameSceneManager manager, GameObject gameObject)
+        {
+            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var behavioursManager = gameObject.AddComponent<ElympicsBehavioursManager>();
+            behavioursManager.factory = gameObject.AddComponent<ElympicsFactory>();
+            var client = gameObject.AddComponent<ElympicsClient>();
+            var serverObject = new GameObject(nameof(WireScene) + "Server", typeof(ElympicsServer));
+            var server = serverObject.GetComponent<ElympicsServer>();
+            typeof(ElympicsBase).GetField("linkedLogic", flags)!.SetValue(server, Array.Empty<GameObject>());
+            typeof(GameSceneManager).GetField("elympicsBehavioursManager", flags)!.SetValue(manager, behavioursManager);
+            typeof(GameSceneManager).GetField("elympicsClient", flags)!.SetValue(manager, client);
+            typeof(GameSceneManager).GetField("elympicsServer", flags)!.SetValue(manager, server);
+            return serverObject;
         }
 
         [UnityTest]
@@ -258,14 +278,28 @@ namespace Elympics.Tests.SnapshotAnalysis
 
         [UnityTest]
         [UnityPlatform(RuntimePlatform.WindowsEditor, RuntimePlatform.OSXEditor, RuntimePlatform.LinuxEditor)]
-        public IEnumerator ReplayLaunchThatFailsInTheSceneRaisesFailedToStart() => UniTask.ToCoroutine(async () =>
+        public IEnumerator ReplayLaunchOfAReplayWithoutPlayersRaisesFailedToStart() => UniTask.ToCoroutine(async () =>
         {
+#if UNITY_SERVER
+            Assert.Ignore("A server build launches ReplayServerInitializer, which does not pick a player.");
+#endif
             var path = await WriteReplay(GameVersion);
 
-            var reasons = await RunLaunchAsync(LaunchDataFromParameters.SnapshotReplay, path, () => _config);
+            var reasons = await RunLaunchAsync(LaunchDataFromParameters.SnapshotReplay, path, () => _config, wireScene: true);
 
             Assert.That(reasons, Has.Count.EqualTo(1));
             Assert.That(reasons[0], Does.Contain("Initializing the gameplay scene failed"));
+            Assert.That(reasons[0], Does.Contain("no players"));
+        });
+
+        [UnityTest]
+        public IEnumerator ReplayLaunchWhereLoadingTheGameConfigThrowsRaisesFailedToStart() => UniTask.ToCoroutine(async () =>
+        {
+            var reasons = await RunLaunchAsync(LaunchDataFromParameters.SnapshotReplay, null, () => throw new InvalidOperationException("config"));
+
+            Assert.That(reasons, Has.Count.EqualTo(1));
+            Assert.That(reasons[0], Does.Contain(nameof(InvalidOperationException)));
+            Assert.That(reasons[0], Does.Contain("config"));
         });
 
         [UnityTest]

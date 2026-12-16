@@ -39,11 +39,11 @@ namespace Elympics
 
             client.InitializeInternal(gameConfig, connectClient, matchClient, chosen, ElympicsBehavioursManager, gameConfig.MaxPlayers);
 
-            _ = ReplayController.Start(client.ReplayControl!, matchClient, replay, chosen.UserId, _startPaused);
-
             _manipulator = _getManipulator?.Invoke();
             client.ReplayControl!.SetManipulator(_manipulator);
             _manipulator?.LoadReplay(client.ReplayControl!, replay);
+
+            _ = ReplayController.Start(client.ReplayControl!, matchClient, replay, chosen.UserId, _startPaused);
         }
 
         public override void Dispose()

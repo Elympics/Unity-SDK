@@ -159,7 +159,7 @@ namespace Elympics
         private static void FailLaunch(IElympicsMatchLifecycleSink? sink, bool isReplayLaunch, ElympicsLaunchErrorCode code, string message)
         {
             if (isReplayLaunch)
-                ReplayController.RaiseFailedToStart(message);
+                ReplayController.ReportLaunchFailure(message);
             sink?.SceneInitializationFailed(code, message);
         }
 

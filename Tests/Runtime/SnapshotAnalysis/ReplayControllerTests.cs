@@ -439,25 +439,117 @@ namespace Elympics.Tests.SnapshotAnalysis
             }
         }
 
-        [UnityTest]
-        public IEnumerator PreloadedLaunchOpensPausedAtTheGameStartAsTheChosenUser()
+        private GameSceneLaunchContext CreateLaunchContext(SnapshotReplayLaunchData data, Action<GameSceneInitializer> adopt)
         {
-            var replay = CreateReplay();
-            var shown = replay.InitData.PlayerData[1].UserId;
-            var data = new SnapshotReplayLaunchData(new InMemorySnapshotAnalysisRetriever(replay), shown, null, true);
-            Assert.That(data.TryValidate(_config, ElympicsLaunchPlatform.Current, out _), Is.True);
-
             _clientObject = new GameObject("Elympics Client", typeof(ElympicsClient), typeof(ElympicsBehavioursManager), typeof(ElympicsFactory));
             _client = _clientObject.GetComponent<ElympicsClient>();
             var manager = _clientObject.GetComponent<ElympicsBehavioursManager>();
             manager.factory = _clientObject.GetComponent<ElympicsFactory>();
             var serverObject = new GameObject("Elympics Server", typeof(ElympicsServer));
             typeof(ElympicsBase).GetField("linkedLogic", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(serverObject.GetComponent<ElympicsServer>(), Array.Empty<GameObject>());
+            return new GameSceneLaunchContext(_client, serverObject.GetComponent<ElympicsServer>(), _config, manager, data.Preloaded, adopt);
+        }
+
+        private sealed class ThrowingManipulatorHost : IReplayEditorHost
+        {
+            public IReplayManipulator GetManipulator() => new ThrowingManipulator();
+            public bool UseServerView => false;
+        }
+
+        private sealed class ThrowingManipulator : IReplayManipulator
+        {
+            public void LoadReplay(IReplayManipulatorClient replayClient, SnapshotReplayData replay) => throw new InvalidOperationException("load");
+            public void UnloadReplay() { }
+            public void SetCurrentTick(long tick) { }
+        }
+
+        [UnityTest]
+        public IEnumerator ManipulatorLoadFailureRaisesNoStartedAndLeavesNoController()
+        {
+#if UNITY_SERVER
+            Assert.Ignore("A server build launches ReplayServerInitializer, which has no manipulator.");
+#endif
+            var data = new SnapshotReplayLaunchData(new InMemorySnapshotAnalysisRetriever(CreateReplay()), null, null, true);
+            var started = 0;
+            void OnStarted(ReplayController _) => started++;
+            var previousHost = ReplayControllerHooks.Host;
+            var fixedDeltaTime = Time.fixedDeltaTime;
+            GameSceneInitializer initializer = null;
+            var context = CreateLaunchContext(data, adopted => initializer = adopted);
+            ReplayControllerHooks.Host = new ThrowingManipulatorHost();
+            ReplayController.Started += OnStarted;
+            try
+            {
+                _ = Assert.Throws<InvalidOperationException>(() => data.Launch(context));
+
+                Assert.That(started, Is.EqualTo(0));
+                Assert.That(ReplayController.Current, Is.Null);
+            }
+            finally
+            {
+                ReplayController.Started -= OnStarted;
+                initializer?.Dispose();
+                ReplayControllerHooks.Host = previousHost;
+                Time.fixedDeltaTime = fixedDeltaTime;
+            }
+            yield break;
+        }
+
+        [Test]
+        public void AFailureAfterStartedReleasesTheControllerInsteadOfRaisingFailedToStart()
+        {
+            var failures = new List<string>();
+            void OnFailed(string reason) => failures.Add(reason);
+            var controller = CreateController(CreateReplay());
+            ReplayController.FailedToStart += OnFailed;
+            try
+            {
+                ReplayController.ReportLaunchFailure("late");
+
+                Assert.That(failures, Is.Empty);
+                Assert.That(ReplayController.Current, Is.Null);
+                Assert.That(controller.Play(), Is.EqualTo("replay closed"));
+            }
+            finally
+            {
+                ReplayController.FailedToStart -= OnFailed;
+            }
+        }
+
+        [Test]
+        public void AFailureBeforeStartedRaisesFailedToStartOnce()
+        {
+            var failures = new List<string>();
+            void OnFailed(string reason) => failures.Add(reason);
+            ReplayController.FailedToStart += OnFailed;
+            try
+            {
+                ReplayController.ReportLaunchFailure("early");
+
+                Assert.That(failures, Is.EqualTo(new[] { "early" }));
+            }
+            finally
+            {
+                ReplayController.FailedToStart -= OnFailed;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PreloadedLaunchOpensPausedAtTheGameStartAsTheChosenUser()
+        {
+#if UNITY_SERVER
+            Assert.Ignore("A server build launches ReplayServerInitializer instead of the client initializer.");
+#endif
+            var replay = CreateReplay();
+            var shown = replay.InitData.PlayerData[1].UserId;
+            var data = new SnapshotReplayLaunchData(new InMemorySnapshotAnalysisRetriever(replay), shown, null, true);
+            Assert.That(data.TryValidate(_config, ElympicsLaunchPlatform.Current, out _), Is.True);
+
             var fixedDeltaTime = Time.fixedDeltaTime;
             GameSceneInitializer initializer = null;
             var previousHost = ReplayControllerHooks.Host;
             ReplayControllerHooks.Host = null;
-            var context = new GameSceneLaunchContext(_client, serverObject.GetComponent<ElympicsServer>(), _config, manager, data.Preloaded, adopted => initializer = adopted);
+            var context = CreateLaunchContext(data, adopted => initializer = adopted);
             try
             {
                 _ = data.Launch(context);

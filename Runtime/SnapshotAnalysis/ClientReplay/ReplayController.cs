@@ -50,9 +50,11 @@ namespace Elympics.SnapshotAnalysis
         internal static ReplayController? Current { get; private set; }
 
         /// <summary>Raised once the controller exists and the opening tick is requested.</summary>
+        /// <remarks>A launch raises at most one of <see cref="Started"/> and <see cref="FailedToStart"/>. A failure after this event releases the controller instead, so <see cref="Current"/> becomes null.</remarks>
         internal static event Action<ReplayController>? Started;
 
         /// <summary>Raised with the reason when a replay from the launch mode parameter can't be loaded.</summary>
+        /// <remarks>Never raised for a launch that already raised <see cref="Started"/>.</remarks>
         internal static event Action<string>? FailedToStart;
 
         private readonly ReplayTickSource _tickSource;
@@ -125,6 +127,15 @@ namespace Elympics.SnapshotAnalysis
         }
 
         internal static void RaiseFailedToStart(string reason) => RaiseSafely(() => FailedToStart?.Invoke(reason));
+
+        /// <summary>A launch failed: raises <see cref="FailedToStart"/>, or releases the controller when <see cref="Started"/> was already raised.</summary>
+        internal static void ReportLaunchFailure(string reason)
+        {
+            if (Current != null)
+                Release();
+            else
+                RaiseFailedToStart(reason);
+        }
 
         /// <summary>Drops the current controller. Called when the match is torn down.</summary>
         internal static void Release()

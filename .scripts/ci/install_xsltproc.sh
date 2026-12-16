@@ -22,7 +22,7 @@ download_packages() {
   for entry in "${PACKAGES[@]}"; do
     read -r name sha256 <<< "$entry"
     file="${name}_${VERSION}_amd64.deb"
-    wget -q --tries=2 --timeout=30 -O "$DEB_DIR/$file" "$source/$file" || return 1
+    wget -nv --tries=2 --timeout=30 -O "$DEB_DIR/$file" "$source/$file" || return 1
     echo "$sha256  $DEB_DIR/$file" | sha256sum -c --quiet - || return 1
   done
 }

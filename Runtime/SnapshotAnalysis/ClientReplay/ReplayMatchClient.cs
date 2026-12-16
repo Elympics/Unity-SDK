@@ -81,8 +81,13 @@ namespace Elympics.SnapshotAnalysis
             BeginAt(_startTick);
         }
 
-        /// <summary>Delivers the whole snapshot recorded at <paramref name="tick"/> or before it, once the client was reset.</summary>
-        public void SeekTo(long tick) => BeginAt(FloorSnapshotTick(tick));
+        /// <summary>Delivers the whole snapshot recorded at <paramref name="tick"/> or before it, once the client was reset. Returns the tick of that snapshot.</summary>
+        public long SeekTo(long tick)
+        {
+            var delivered = FloorSnapshotTick(tick);
+            BeginAt(delivered);
+            return delivered;
+        }
 
         /// <summary>Delivers what the server would have sent while the client predicted up to <paramref name="previousTick"/>.</summary>
         public void Advance(long previousTick)

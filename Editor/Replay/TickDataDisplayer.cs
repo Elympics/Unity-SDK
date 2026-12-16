@@ -79,14 +79,17 @@ namespace Elympics.Editor.Replay
                 _ = _stringBuilder.Clear();
 
                 var stateMetadata = state.StateMetadata;
-                foreach (var (componentName, vars) in stateMetadata)
-                {
-                    if (stateMetadata.Count > 1)
-                        _ = _stringBuilder.AppendLine($" {componentName}:");
+                if (stateMetadata == null)
+                    _ = _stringBuilder.Append("Variable values are shown only in the server view.");
+                else
+                    foreach (var (componentName, vars) in stateMetadata)
+                    {
+                        if (stateMetadata.Count > 1)
+                            _ = _stringBuilder.AppendLine($" {componentName}:");
 
-                    foreach (var (elympicsVar, value) in vars)
-                        _ = _stringBuilder.AppendLine($"    - {elympicsVar} = {value}");
-                }
+                        foreach (var (elympicsVar, value) in vars)
+                            _ = _stringBuilder.AppendLine($"    - {elympicsVar} = {value}");
+                    }
 
                 var variables = new Label();
                 variables.style.whiteSpace = WhiteSpace.Normal;

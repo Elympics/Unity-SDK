@@ -357,12 +357,15 @@ namespace Elympics
                 _replay.RequestStartTick(tick);
                 return;
             }
+            var tickBeforeSeek = Tick;
+            var snapWasPending = IsRenderSnapPending;
             ResetForReconnect();
-            if (GameStartTick is { } startTick && tick < startTick)
+            var delivered = _replay.SeekTo(tick);
+            if (GameStartTick is { } startTick && Math.Min(tick, delivered) < startTick)
                 ResetGameStartReached();
-            _previousTick = tick;
-            _replay.SeekTo(tick);
             _ = MergeAndReconcile(_lastReceivedSnapshot);
+            if (!snapWasPending && delivered - tickBeforeSeek is 0 or 1)
+                ClearRenderSnap();
             _started = true;
         }
 
@@ -771,7 +774,8 @@ namespace Elympics
             if (_replay != null)
                 _tick = Math.Max(receivedSnapshot.Tick, endResimulation);
             ElympicsBehavioursManager.OnPostReconcile();
-            RequestRenderSnap();
+            if (clientWasBehind || mismatch.Cause != ReconciliationCause.None)
+                RequestRenderSnap();
             var result = clientWasBehind
                 ? ReconciliationResult.Reanchored(receivedSnapshot.Tick)
                 : ReconciliationResult.Replayed();

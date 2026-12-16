@@ -216,7 +216,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             client.SnapshotReceived += received.Add;
 
             client.DeliverInitial();
-            client.SeekTo(10);
+            _ = client.SeekTo(10);
 
             Assert.That(received.Select(x => x.Data.Keys.ToArray()), Is.All.EqualTo(new[] { NetworkId }));
             Assert.That(received.Select(x => x.Tick), Is.EqualTo(new long[] { 0, 10 }));
@@ -285,6 +285,59 @@ namespace Elympics.Tests.SnapshotAnalysis
             yield return new WaitForSecondsRealtime(SettleSeconds);
 
             Assert.That(_counter.SnapRenders - before, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator SeekingToTheSameTickOrTheNextOneDoesNotSnapButFartherDoes()
+        {
+            StartClient(CreateReplay());
+            yield return PlayUntil(() => _client.Tick >= 30);
+            _client.ReplayControl.SetIsPlaying(false);
+            _client.ReplayControl.JumpToTick(10);
+            yield return WaitFor(() => _client.Tick == 10);
+            yield return new WaitForSecondsRealtime(SettleSeconds);
+            var before = _counter.SnapRenders;
+
+            _client.ReplayControl.JumpToTick(10);
+            yield return new WaitForSecondsRealtime(SettleSeconds);
+            _client.ReplayControl.JumpToTick(11);
+            yield return WaitFor(() => _client.Tick == 11);
+            yield return new WaitForSecondsRealtime(SettleSeconds);
+
+            Assert.That(_counter.SnapRenders, Is.EqualTo(before));
+
+            _client.ReplayControl.JumpToTick(20);
+            yield return WaitFor(() => _counter.SnapRenders > before);
+        }
+
+        [UnityTest]
+        public IEnumerator ReconcilingWithoutAMispredictionDoesNotSnap()
+        {
+            StartClient(CreateReplay());
+            _client.ReplayControl.SetSpeed(1);
+            yield return WaitFor(() => _client.Tick >= 12);
+            yield return new WaitForSecondsRealtime(SettleSeconds);
+            var before = _counter.SnapRenders;
+
+            yield return WaitFor(() => _client.Tick >= 30);
+
+            Assert.That(_counter.SnapRenders, Is.EqualTo(before));
+        }
+
+        [UnityTest]
+        public IEnumerator ReconcilingAMispredictionSnaps()
+        {
+            var replay = CreateReplay();
+            replay.Snapshots[20].Data[NetworkId] = _states[35];
+            StartClient(replay);
+            _client.ReplayControl.SetSpeed(1);
+            yield return WaitFor(() => _client.Tick >= 12);
+            yield return new WaitForSecondsRealtime(SettleSeconds);
+            var before = _counter.SnapRenders;
+
+            yield return WaitFor(() => _client.Tick >= 30);
+
+            Assert.That(_counter.SnapRenders, Is.GreaterThan(before));
         }
 
         [UnityTest]
@@ -400,6 +453,22 @@ namespace Elympics.Tests.SnapshotAnalysis
             yield return PlayUntil(() => _client.Tick >= 12);
 
             Assert.That(_counter.StartedTicks, Has.Count.EqualTo(2));
+        }
+
+        [UnityTest]
+        public IEnumerator SeekingPastTheGameStartToATickWithoutASnapshotThereRunsTheStartAgain()
+        {
+            var replay = CreateReplay();
+            _ = replay.Snapshots.Remove(GameStartTick);
+            _ = replay.Snapshots.Remove(GameStartTick + 1);
+            StartClient(replay);
+            yield return PlayUntil(() => _client.Tick >= 10);
+            Assert.That(_counter.StartedTicks, Is.EqualTo(new[] { GameStartTick }));
+
+            _client.ReplayControl.JumpToTick(GameStartTick + 1);
+            yield return PlayUntil(() => _client.Tick >= 10);
+
+            Assert.That(_counter.StartedTicks, Is.EqualTo(new[] { GameStartTick, GameStartTick }));
         }
 
         [Test]

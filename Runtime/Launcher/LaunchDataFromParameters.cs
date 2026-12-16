@@ -29,7 +29,7 @@ namespace Elympics
                 HalfRemoteClient => new HalfRemoteClientLaunchData(),
                 HalfRemoteServer => new HalfRemoteServerLaunchData(),
                 SinglePlayer => new SinglePlayerLaunchData(),
-                SnapshotReplay => new SnapshotReplayLaunchData(string.IsNullOrEmpty(replayPath) ? gameConfig.SnapshotFilePath : replayPath!, replayUserId, replayPlayer),
+                SnapshotReplay => new SnapshotReplayLaunchData(string.IsNullOrEmpty(replayPath) ? gameConfig.SnapshotFilePath : replayPath!, replayUserId, replayPlayer is < 0 ? null : replayPlayer),
                 _ => null,
             };
             if (data != null)

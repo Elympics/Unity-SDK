@@ -1,8 +1,10 @@
 #nullable enable
 
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Threading;
+using Elympics.Cysharp.Threading.Tasks;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -73,6 +75,14 @@ namespace Elympics.Tests
             var replay = (SnapshotReplayLaunchData)data!;
             Assert.That(replay.UserId, Is.EqualTo(userId));
             Assert.That(replay.Player, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void NegativeReplayPlayerParameterMeansNoPlayer()
+        {
+            Assert.That(LaunchDataFromParameters.TryCreate("snapshotReplay", null, _config, out var data, out var error, null, -1), Is.True, error);
+
+            Assert.That(((SnapshotReplayLaunchData)data!).Player, Is.Null);
         }
 
         [Test]
@@ -242,6 +252,26 @@ namespace Elympics.Tests
             Assert.That(launcher.ActiveLaunchData, Is.Null);
         }
 
+        [UnityTest]
+        public IEnumerator ParameterMatchForgetsItsLaunchDataOnceItReturnedToBoot() => UniTask.ToCoroutine(async () =>
+        {
+            LogAssert.ignoreFailingMessages = true;
+            var launcher = CreateParameterLauncher();
+            var data = new SnapshotReplayLaunchData("replay.snapshots");
+            IElympicsMatchLifecycleSink sink = new ExitAfterMatchSink(_ => { }, launcher.TrackParameterMatch());
+            launcher.SetParameterMatchData(data);
+            sink.MatchJoined();
+            sink.MatchEnded(Guid.NewGuid());
+            Assert.That(launcher.State, Is.EqualTo(MatchLauncherState.Ended));
+            Assert.That(launcher.ActiveLaunchData, Is.SameAs(data));
+
+            var result = await launcher.ReturnToBootAsync("return", CancellationToken.None);
+
+            Assert.That(result.Success, Is.True);
+            Assert.That(launcher.State, Is.EqualTo(MatchLauncherState.Idle));
+            Assert.That(launcher.ActiveLaunchData, Is.Null);
+        });
+
         [Test]
         public void OnlyALauncherLimitedToTheParameterMatchTracksIt()
         {
@@ -256,11 +286,11 @@ namespace Elympics.Tests
 
         private sealed class NullSceneLoader : IElympicsSceneLoader
         {
-            public Cysharp.Threading.Tasks.UniTask<bool> LoadSingleAsync(string scenePath) => Cysharp.Threading.Tasks.UniTask.FromResult(false);
+            public UniTask<bool> LoadSingleAsync(string scenePath) => UniTask.FromResult(false);
             public bool IsInBuild(string scenePath) => false;
             public string ActiveScenePath => "";
-            public Cysharp.Threading.Tasks.UniTask ReturnToEmptySceneAsync() => Cysharp.Threading.Tasks.UniTask.CompletedTask;
-            public Cysharp.Threading.Tasks.UniTask ReleaseMemoryAsync(bool forceCollect) => Cysharp.Threading.Tasks.UniTask.CompletedTask;
+            public UniTask ReturnToEmptySceneAsync() => UniTask.CompletedTask;
+            public UniTask ReleaseMemoryAsync(bool forceCollect) => UniTask.CompletedTask;
         }
 
         // Enums by name: the test method is public, the enums internal.

@@ -271,7 +271,7 @@ The `ELYMPICS_LAUNCH_MODE` parameter (`--elympics-launch-mode=…`, an environme
 `halfRemoteServer`, `singlePlayer` and `snapshotReplay`.
 
 Its data comes from the half-remote parameters (`--half-remote-url` (client only), `--half-remote-ip`, `--half-remote-port`,
-`--half-remote-player-index`), from `ELYMPICS_CUSTOM_MATCHMAKING_DATA` (see below) from `ELYMPICS_REPLAY_PATH`
+`--half-remote-player-index`), from `ELYMPICS_CUSTOM_MATCHMAKING_DATA` (see below), from `ELYMPICS_REPLAY_PATH`
 (`--elympics-replay-path`, a path or URL), and from `ELYMPICS_REPLAY_USER_ID` and `ELYMPICS_REPLAY_PLAYER`
 (`--elympics-replay-user-id`, `--elympics-replay-player`). Everything else comes from `ElympicsGameConfig`.
 

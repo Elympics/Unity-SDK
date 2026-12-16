@@ -359,6 +359,7 @@ namespace Elympics
             // Per-scene steps first, then process-wide state.
             session?.Detach();
             _session = null;
+            _parameterMatchData = null;
             ElympicsMatchTeardown.ReleaseStatics();
             ElympicsMatchTeardown.Try("restore process globals", () => _processGlobals?.Restore());
             _processGlobals = null;

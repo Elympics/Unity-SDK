@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Elympics.Core.Logger;
 
 namespace Elympics.SnapshotAnalysis
@@ -19,7 +20,7 @@ namespace Elympics.SnapshotAnalysis
                 foreach (var candidate in players)
                     if (candidate.UserId == id)
                         return candidate;
-                ElympicsLogger.LogWarning($"The replay has no player with user ID {id}. Falling back to the requested player index or the first player.");
+                ElympicsLogger.LogWarning($"The replay has no player with user ID {id}. Falling back to the requested player index or the lowest-numbered human player.");
             }
 
             if (player is { } index)
@@ -27,19 +28,11 @@ namespace Elympics.SnapshotAnalysis
                 foreach (var candidate in players)
                     if ((int)candidate.Player == index)
                         return candidate;
-                ElympicsLogger.LogWarning($"The replay has no player with index {index}. Falling back to the first player.");
+                ElympicsLogger.LogWarning($"The replay has no player with index {index}. Falling back to the lowest-numbered human player.");
             }
 
-            InitialMatchPlayerDataGuid? lowest = null;
-            InitialMatchPlayerDataGuid? lowestHuman = null;
-            foreach (var candidate in players)
-            {
-                if (lowest == null || (int)candidate.Player < (int)lowest.Player)
-                    lowest = candidate;
-                if (!candidate.IsBot && (lowestHuman == null || (int)candidate.Player < (int)lowestHuman.Player))
-                    lowestHuman = candidate;
-            }
-            return lowestHuman ?? lowest!;
+            return players.Where(candidate => !candidate.IsBot).OrderBy(candidate => (int)candidate.Player).FirstOrDefault()
+                ?? players.OrderBy(candidate => (int)candidate.Player).First();
         }
     }
 }

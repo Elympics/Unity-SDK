@@ -29,7 +29,7 @@ namespace Elympics.Tests.SnapshotAnalysis
         {
             var path = ReplayDivergenceReport.ResolvePath(Path.Combine(_directory, "missing") + separator, null, MatchId);
 
-            Assert.That(path, Is.EqualTo(Path.Combine(_directory, "missing") + separator + $"replay-report-{MatchId}.txt"));
+            Assert.That(path, Is.EqualTo(Path.Combine(Path.Combine(_directory, "missing") + separator, $"replay-report-{MatchId}.txt")));
         }
 
         [Test]

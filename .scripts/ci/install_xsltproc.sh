@@ -3,6 +3,7 @@
 # The Unity images (Ubuntu 22.04) already have libxml2 and jq. Launchpad keeps every published version, so the fallback URLs don't expire.
 set -eu
 
+# A new version also needs both files in the package registry, see download_package.sh.
 VERSION="1.1.34-4ubuntu0.22.04.5"
 DEB_DIR=$(mktemp -d)
 trap 'rm -rf "$DEB_DIR"' EXIT

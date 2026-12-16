@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Elympics.Core.Logger;
 using Elympics.SnapshotAnalysis;
@@ -137,6 +138,7 @@ namespace Elympics.ElympicsSystems
                 Install(seek);
             }
 
+            var hasThrown = false;
             try
             {
                 SetBoundaryConditions();
@@ -146,13 +148,15 @@ namespace Elympics.ElympicsSystems
             }
             catch (Exception e)
             {
-                ElympicsLogger.LogException(e);
-                _ = Report.RecordDivergence(Tick, -1, string.Empty, e.GetType().Name, -1, ReplayDivergenceReport.ExceptionField, e.Message, string.Empty);
+                hasThrown = true;
+                if (Report.RecordException(Tick, e))
+                    ElympicsLogger.LogException(e);
             }
 
             var snapshot = _behavioursManager.GetLocalSnapshot();
             snapshot.Tick = Tick;
-            CompareWithRecording(snapshot);
+            if (!hasThrown)
+                CompareWithRecording(snapshot);
             Report.NoteTickSimulated();
             return snapshot;
         }
@@ -303,10 +307,14 @@ namespace Elympics.ElympicsSystems
                 if (behaviour.CollectStateDifferences(resimulated, recorded, _differences))
                     return;
             }
-            catch (Exception)
+            catch (Exception e)
             {
                 if (!Report.IsReported(networkId, -1, ReplayDivergenceReport.LayoutField))
+                {
+                    if (e is not (EndOfStreamException or ReadNotEnoughException))
+                        ElympicsLogger.LogException(e);
                     _ = Report.RecordDivergence(Tick, networkId, behaviour.gameObject.name, string.Empty, -1, ReplayDivergenceReport.LayoutField, $"{resimulated.Length} bytes", $"{recorded.Length} bytes");
+                }
                 return;
             }
             foreach (var difference in _differences)

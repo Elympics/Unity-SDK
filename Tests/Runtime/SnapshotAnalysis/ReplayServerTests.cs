@@ -138,8 +138,8 @@ namespace Elympics.Tests.SnapshotAnalysis
         {
             _counter.ThrowAtTick = TamperedTick;
             StartServer(CreateReplay());
-            LogAssert.Expect(LogType.Exception, new Regex("game broke"));
             LogAssert.Expect(LogType.Warning, new Regex($"tick {TamperedTick}: network id -1 .*exception"));
+            LogAssert.Expect(LogType.Exception, new Regex("game broke"));
 
             yield return PlayUntilFinished();
 
@@ -154,6 +154,25 @@ namespace Elympics.Tests.SnapshotAnalysis
             Assert.That(report.divergences[0].component, Is.EqualTo(nameof(InvalidOperationException)));
             Assert.That(report.divergences[0].resimulated, Is.EqualTo("game broke"));
             Assert.That(_counter.Sum.Value, Is.EqualTo(CalculateExpectedSum(LastTick)));
+        }
+
+        [UnityTest]
+        public IEnumerator AnExceptionTypeIsReportedOnceAndEveryThrowIsCounted()
+        {
+            _counter.ThrowAtTick = TamperedTick;
+            _counter.ThrowAgainAtTick = TamperedTick + 1;
+            StartServer(CreateReplay());
+            LogAssert.Expect(LogType.Warning, new Regex($"tick {TamperedTick}: network id -1 .*exception"));
+            LogAssert.Expect(LogType.Exception, new Regex("game broke"));
+
+            yield return PlayUntilFinished();
+
+            Assert.That(_loop.Report.ExceptionCount, Is.EqualTo(2));
+            Assert.That(_loop.Report.FormatSummary(), Does.Contain("2 game exceptions"));
+            var report = ReadReport();
+            Assert.That(report.divergences, Has.Count.EqualTo(1));
+            Assert.That(report.divergences[0].tick, Is.EqualTo(TamperedTick));
+            Assert.That(_loop.Report.BehavioursDiverged, Is.EqualTo(0));
         }
 
         [UnityTest]
@@ -552,11 +571,14 @@ namespace Elympics.Tests.SnapshotAnalysis
             public long EndGameAtTick = -1;
             public long AnnounceAtTick = -1;
             public long ThrowAtTick = -1;
+            public long ThrowAgainAtTick = -1;
             public List<(long Tick, int Player)> Connected { get; } = new();
             public List<(long Tick, int Value)> Pings { get; } = new();
 
             public void ElympicsUpdate()
             {
+                if (Elympics.Tick == ThrowAtTick || Elympics.Tick == ThrowAgainAtTick)
+                    throw new InvalidOperationException("game broke");
                 Ticks.Value++;
                 if (ElympicsBehaviour.TryGetInput(ElympicsPlayer.FromIndex(0), out var reader))
                     Sum.Value += reader.ReadInt32();
@@ -564,8 +586,6 @@ namespace Elympics.Tests.SnapshotAnalysis
                     Announce();
                 if (Elympics.Tick == EndGameAtTick)
                     Elympics.EndGame();
-                if (Elympics.Tick == ThrowAtTick)
-                    throw new InvalidOperationException("game broke");
             }
 
             public void OnInputForClient(IInputWriter inputSerializer) { }

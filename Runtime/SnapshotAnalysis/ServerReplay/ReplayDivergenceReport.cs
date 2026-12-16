@@ -23,11 +23,13 @@ namespace Elympics.SnapshotAnalysis
 
         private readonly HashSet<(int NetworkId, int ComponentIndex, string Field)> _reported = new();
         private readonly HashSet<int> _divergedBehaviours = new();
+        private readonly HashSet<string> _exceptionTypes = new();
         private readonly List<DivergenceEntry> _entries = new();
 
         public int TicksSimulated { get; private set; }
         public int DivergenceCount { get; private set; }
         public int BehavioursDiverged => _divergedBehaviours.Count;
+        public int ExceptionCount { get; private set; }
         public long? FirstDivergentTick { get; private set; }
         public long? GameCodeEndGameTick { get; private set; }
         public MatchEndReason? GameCodeEndGameReason { get; private set; }
@@ -48,9 +50,27 @@ namespace Elympics.SnapshotAnalysis
         /// <returns>Whether this is the first divergence of the field; later ones are dropped.</returns>
         public bool RecordDivergence(long tick, int networkId, string behaviourName, string component, int componentIndex, string field, string? resimulated, string? recorded)
         {
-            if (!_reported.Add((networkId, componentIndex, field)) && field != ExceptionField)
+            if (!_reported.Add((networkId, componentIndex, field)))
                 return false;
             _ = _divergedBehaviours.Add(networkId);
+            AddEntry(tick, networkId, behaviourName, component, componentIndex, field, resimulated, recorded);
+            return true;
+        }
+
+        /// <summary>Counts a game exception, and records an <see cref="ExceptionField"/> entry for the first one of its type.</summary>
+        /// <returns>Whether this is the first exception of its type.</returns>
+        public bool RecordException(long tick, Exception exception)
+        {
+            ExceptionCount++;
+            var typeName = exception.GetType().Name;
+            if (!_exceptionTypes.Add(typeName))
+                return false;
+            AddEntry(tick, -1, string.Empty, typeName, -1, ExceptionField, exception.Message, string.Empty);
+            return true;
+        }
+
+        private void AddEntry(long tick, int networkId, string behaviourName, string component, int componentIndex, string field, string? resimulated, string? recorded)
+        {
             DivergenceCount++;
             FirstDivergentTick ??= tick;
 
@@ -67,12 +87,12 @@ namespace Elympics.SnapshotAnalysis
             });
             var location = string.IsNullOrEmpty(component) ? field : $"{component}.{field}";
             ElympicsLogger.LogWarning($"Replay diverged at tick {tick}: network id {networkId} ({behaviourName}) field {location}: re-simulated '{resimulated}', recorded '{recorded}'.");
-            return true;
         }
 
         public string FormatSummary() =>
             $"Replay re-simulation finished: {TicksSimulated} ticks simulated, {BehavioursDiverged} behaviours diverged, "
-            + $"first divergent tick: {(FirstDivergentTick is { } tick ? tick.ToString() : "none")}.";
+            + $"first divergent tick: {(FirstDivergentTick is { } tick ? tick.ToString() : "none")}"
+            + (ExceptionCount > 0 ? $", {ExceptionCount} game exceptions." : ".");
 
         public string FormatReport(SnapshotReplayData replay, string? sourcePath, long firstTick, long lastTick)
         {

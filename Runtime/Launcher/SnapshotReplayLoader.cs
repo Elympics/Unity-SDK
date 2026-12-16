@@ -103,7 +103,7 @@ namespace Elympics
 #if UNITY_WEBGL && !UNITY_EDITOR
             return false;
 #else
-            return url.StartsWith("blob:", StringComparison.OrdinalIgnoreCase);
+            return url.StartsWith(SnapshotReplayLaunchData.BlobScheme, StringComparison.OrdinalIgnoreCase);
 #endif
         }
 

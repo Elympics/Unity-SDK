@@ -277,9 +277,11 @@ namespace Elympics.Tests.SnapshotAnalysis
         [UnityPlatform(RuntimePlatform.WindowsEditor, RuntimePlatform.OSXEditor, RuntimePlatform.LinuxEditor)]
         public IEnumerator ReplayLaunchOfAMissingFileRaisesFailedToStart() => UniTask.ToCoroutine(async () =>
         {
-            var reasons = await RunLaunchAsync(LaunchDataFromParameters.SnapshotReplay, Path.Combine(_directory, "missing"), () => _config);
+            var missing = Path.Combine(_directory, "missing");
+            var reasons = await RunLaunchAsync(LaunchDataFromParameters.SnapshotReplay, missing, () => _config);
 
             Assert.That(reasons, Has.Count.EqualTo(1));
+            Assert.That(reasons[0], Does.Contain(missing));
         });
 
         [UnityTest]

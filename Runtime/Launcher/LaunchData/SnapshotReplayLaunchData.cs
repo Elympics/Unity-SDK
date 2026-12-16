@@ -50,7 +50,7 @@ namespace Elympics
         internal bool IsUrl => Path.StartsWith(BlobScheme, StringComparison.OrdinalIgnoreCase)
             || (Uri.TryCreate(Path, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps));
 
-        private const string BlobScheme = "blob:";
+        internal const string BlobScheme = "blob:";
 
         internal override bool TryValidate(ElympicsGameConfig gameConfig, ElympicsLaunchPlatform platform, out ElympicsLaunchFailure? failure)
         {

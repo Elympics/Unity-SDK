@@ -264,7 +264,7 @@ namespace Elympics
 
         private void RaiseReceivedStatsUpdated() => CrossAssemblyEventBroadcaster.RaiseEvent(_rxSnapshotTicksTracker.CurrentState);
 
-        private void RaiseReplaySpeedChanged(double speed) => _replaySpeedChanged?.Invoke(speed);
+        private void RaiseReplaySpeedChanged(double speed) => ReplayController.RaiseSafely(() => _replaySpeedChanged?.Invoke(speed));
 
         private void OnDestroy()
         {

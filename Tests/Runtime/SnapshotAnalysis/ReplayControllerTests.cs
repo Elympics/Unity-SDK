@@ -21,6 +21,12 @@ namespace Elympics.Tests.SnapshotAnalysis
             return ReplayController.Start(_client.ReplayControl, _matchClient, replay, chosen.UserId, startPaused);
         }
 
+        private ReplayController StartAnotherController(SnapshotReplayData replay)
+        {
+            var chosen = ReplayClientInitializer.SelectPlayer(replay.InitData.PlayerData, null, null);
+            return ReplayController.Start(_client.ReplayControl, _matchClient, replay, chosen.UserId, false);
+        }
+
         private SnapshotReplayData CreateCompleteReplay() => CreateReplay().WithEnd(new ReplayEndRecord { EndTick = RecordedEndTick, PackageCount = 1 });
 
         private IEnumerator WaitUntilInstalledAndDrawn(ReplayController controller)
@@ -224,6 +230,7 @@ namespace Elympics.Tests.SnapshotAnalysis
         public void StaticsAreClearedWithTheSubsystemRegistrationReset()
         {
             var raised = 0;
+            _ = CreateController(CreateReplay());
             void OnStarted(ReplayController _) => raised++;
             void OnFailed(string _) => raised++;
             ReplayController.Started += OnStarted;
@@ -234,7 +241,7 @@ namespace Elympics.Tests.SnapshotAnalysis
 
                 Assert.That(ReplayController.Current, Is.Null);
                 ReplayController.RaiseFailedToStart("after reset");
-                _ = CreateController(CreateReplay());
+                _ = StartAnotherController(CreateReplay());
                 Assert.That(raised, Is.Zero);
             }
             finally
@@ -328,6 +335,8 @@ namespace Elympics.Tests.SnapshotAnalysis
             Assert.That(controller.Play(), Is.Not.Null);
 
             Assert.That(controller.MoveTo(10), Is.Null);
+            yield return PlayUntil(() => controller.IsDrawing);
+            Assert.That(controller.HasEnded, Is.False);
             Assert.That(controller.Play(), Is.Null);
             yield return PlayUntil(() => _counter.EndedCount == 2);
             for (var i = 0; i < 5; i++)
@@ -384,6 +393,7 @@ namespace Elympics.Tests.SnapshotAnalysis
         [Test]
         public void CurrentAndStartedAreSetAtStartAndClearedAtTeardown()
         {
+            Time.timeScale = 0.7f;
             ReplayController announced = null;
             void OnStarted(ReplayController started) => announced = started;
             ReplayController.Started += OnStarted;
@@ -396,14 +406,31 @@ namespace Elympics.Tests.SnapshotAnalysis
                 Assert.That(ReplayController.Current, Is.SameAs(controller));
                 Assert.That(announced, Is.SameAs(controller));
 
+                Assert.That(controller.SetSpeed(2), Is.Null);
+                Assert.That(Time.timeScale, Is.EqualTo(2f));
+
                 ElympicsMatchTeardown.ReleaseStatics();
 
                 Assert.That(ReplayController.Current, Is.Null);
+                Assert.That(Time.timeScale, Is.EqualTo(0.7f));
             }
             finally
             {
                 ReplayController.Started -= OnStarted;
             }
+        }
+
+        [Test]
+        public void SecondStartWithoutTeardownDetachesTheFirstController()
+        {
+            var first = CreateController(CreateReplay());
+
+            var second = StartAnotherController(CreateReplay());
+
+            Assert.That(ReplayController.Current, Is.SameAs(second));
+            Assert.That(first.SetSpeed(2), Is.Not.Null);
+            Assert.That(first.Play(), Is.Not.Null);
+            Assert.That(second.SetSpeed(2), Is.Null);
         }
 
         [Test]

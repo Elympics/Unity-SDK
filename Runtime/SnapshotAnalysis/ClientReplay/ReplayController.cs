@@ -120,6 +120,7 @@ namespace Elympics.SnapshotAnalysis
         /// <param name="keepOpeningTick">The opening tick and pause were already set (by an Editor manipulator): don't jump to the mark.</param>
         internal static ReplayController Start(ReplayTickSource tickSource, ReplayMatchClient matchClient, SnapshotReplayData data, Guid shownUserId, bool startPaused, bool keepOpeningTick = false)
         {
+            Release();
             var controller = new ReplayController(tickSource, matchClient, data, shownUserId);
             controller.Attach(startPaused, keepOpeningTick);
             Current = controller;
@@ -138,7 +139,7 @@ namespace Elympics.SnapshotAnalysis
                 RaiseFailedToStart(reason);
         }
 
-        /// <summary>Drops the current controller. Called when the match is torn down.</summary>
+        /// <summary>Drops the current controller. Called when the match is torn down, when a launch fails after <see cref="Started"/>, and before a new replay starts.</summary>
         internal static void Release()
         {
             Current?.Detach();
@@ -278,7 +279,7 @@ namespace Elympics.SnapshotAnalysis
             return end == _start ? 0 : (double)(tick - _start) / (end - _start);
         }
 
-        private static void RaiseSafely(Action raise)
+        internal static void RaiseSafely(Action raise)
         {
             try
             {

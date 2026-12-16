@@ -135,11 +135,37 @@ namespace Elympics.Tests.SnapshotAnalysis
             _client.ReplaySpeedChanged += raised.Add;
 
             _client.ReplayControl.SetSpeed(3);
+
+            Assert.That(Time.timeScale, Is.EqualTo(0.7f));
             Object.DestroyImmediate(_clientObject);
 
             Assert.That(Time.timeScale, Is.EqualTo(0.7f));
             Assert.That(raised, Is.EqualTo(new[] { 3.0 }));
             Assert.That(_client.ReplaySpeed, Is.EqualTo(3.0));
+        }
+
+        [Test]
+        public void TimeScaleIsCappedAtOneHundred()
+        {
+            StartClient(CreateReplay());
+
+            _client.ReplayControl.SetSpeed(500);
+
+            Assert.That(Time.timeScale, Is.EqualTo(100f));
+            Assert.That(_client.ReplaySpeed, Is.EqualTo(500.0));
+        }
+
+        [Test]
+        public void ThrowingSpeedHandlerIsLoggedAndTheSpeedStillChanges()
+        {
+            StartClient(CreateReplay());
+            _client.ReplaySpeedChanged += _ => throw new InvalidOperationException("speed handler broke");
+            LogAssert.Expect(LogType.Exception, new Regex("speed handler broke"));
+
+            Assert.DoesNotThrow(() => _client.ReplayControl.SetSpeed(2));
+
+            Assert.That(_client.ReplaySpeed, Is.EqualTo(2.0));
+            Assert.That(Time.timeScale, Is.EqualTo(2f));
         }
 
         [Test]

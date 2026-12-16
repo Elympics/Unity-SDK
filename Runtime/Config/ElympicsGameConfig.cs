@@ -61,7 +61,7 @@ namespace Elympics
 
         [SerializeField] private bool detailedNetworkLog;
 
-        [Tooltip("Client-role replays set Time.timeScale to the replay speed, so frame-driven visuals follow it, and restore it when the replay ends.")]
+        [Tooltip("Client-role replays set Time.timeScale to the replay speed, so frame-driven visuals follow it, and restore it when the replay is torn down (match teardown or client destroyed); after the replay ends the last speed stays.")]
         [SerializeField] internal bool scaleUnityTimeInReplays = true;
 
         // Launch defaults: used by the Match Launcher window, ELYMPICS_LAUNCH_MODE and launch data that leaves them unset.

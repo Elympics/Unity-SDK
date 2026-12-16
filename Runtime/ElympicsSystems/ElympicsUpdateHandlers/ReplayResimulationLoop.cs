@@ -316,9 +316,8 @@ namespace Elympics.ElympicsSystems
             {
                 if (!Report.IsReported(networkId, -1, ReplayDivergenceReport.LayoutField))
                 {
-                    if (e is not (EndOfStreamException or ReadNotEnoughException))
-                        ElympicsLogger.LogException(e);
-                    _ = Report.RecordDivergence(Tick, networkId, behaviour.gameObject.name, string.Empty, -1, ReplayDivergenceReport.LayoutField, $"{resimulated.Length} bytes", $"{recorded.Length} bytes");
+                    var detail = e is EndOfStreamException or ReadNotEnoughException ? null : e.ToString();
+                    _ = Report.RecordDivergence(Tick, networkId, behaviour.gameObject.name, string.Empty, -1, ReplayDivergenceReport.LayoutField, $"{resimulated.Length} bytes", $"{recorded.Length} bytes", detail);
                 }
                 return;
             }

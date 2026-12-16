@@ -20,7 +20,7 @@ on the recorded inputs, the recorded RPCs that were invoked and the recorded `On
 callbacks, each at its tick. After every tick the result is compared with the recorded state of that tick, and the recorded
 state is installed before the next tick, so one divergence does not cascade into the following ticks.
 Bot callbacks (`OnBotsOnServerInit`, `OnInputForBot`) don't run: bots act through their recorded inputs. A tick where game code
-throws is logged and reported as an `(exception)` entry. The rest of that tick is skipped, its state is not compared, and the replay carries on from the recorded state.
+throws is skipped: the first exception of each type is logged and reported as an `(exception)` entry, later ones are only counted (`gameExceptions` and the summary line). The rest of that tick is skipped, its state is not compared, and the replay carries on from the recorded state.
 
 Nothing leaves the process: no snapshots or RPCs are sent, no score is submitted, and `EndGame` called by game code is
 only noted in the report. Seeking installs the recorded state of the target tick and continues from the next one. Callbacks
@@ -54,6 +54,7 @@ otherwise under `Application.persistentDataPath`. The path is logged, with a one
         "complete": true
     },
     "ticksSimulated": 1801,
+    "gameExceptions": 0,
     "firstDivergentTick": 412,
     "ignoredEndGame": { "tick": -1, "reason": "" },
     "divergences": [
@@ -76,12 +77,12 @@ otherwise under `Application.persistentDataPath`. The path is logged, with a one
 - `replay`: where the replay came from (`(in memory)` if it has no path), its format, game, game version and SDK, the first and
   last recorded tick, whether it has RPC and callback logs (`false` for format 0.2.0, where divergence is expected wherever
   the game uses RPCs or connection callbacks) and whether it ends with its end record (`complete`).
-- `ticksSimulated` (every simulated tick, including ticks simulated again after an Editor seek), and `firstDivergentTick` (`-1` if the game never diverged).
+- `ticksSimulated` (every simulated tick, including ticks simulated again after an Editor seek), `gameExceptions` (every exception game code threw, also those without an entry) and `firstDivergentTick` (`-1` if the game never diverged).
 - `ignoredEndGame`: the tick (`-1` if none) and the match end reason of the first `EndGame` call by game code, which was ignored.
 - `divergences`: the first divergence of each behaviour field. `component` and `componentIndex` (its position among the
   behaviour's observed components) tell fields with the same name apart; both are empty and `-1` for a divergence outside a
   component, which has `factory`, `(layout)`, `(missing)` or `(exception)` as its `field`. An `(exception)` entry has the exception
-  type name as its `component` and the message as `resimulated`; only the first exception of each type gets one, and the summary line counts every throw.
+  type name as its `component` and the message as `resimulated`; only the first exception of each type gets one, and `gameExceptions` counts every throw.
 
 Each divergence is also logged as a warning. Replay with the scene and game version that recorded the match, or the report
 will name behaviours the scene lacks.

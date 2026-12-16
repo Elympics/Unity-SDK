@@ -48,12 +48,12 @@ namespace Elympics.SnapshotAnalysis
 
         /// <param name="componentIndex">The component's position in the behaviour's observed components, or -1 if the divergence is not in a component.</param>
         /// <returns>Whether this is the first divergence of the field; later ones are dropped.</returns>
-        public bool RecordDivergence(long tick, int networkId, string behaviourName, string component, int componentIndex, string field, string? resimulated, string? recorded)
+        public bool RecordDivergence(long tick, int networkId, string behaviourName, string component, int componentIndex, string field, string? resimulated, string? recorded, string? detail = null)
         {
             if (!_reported.Add((networkId, componentIndex, field)))
                 return false;
             _ = _divergedBehaviours.Add(networkId);
-            AddEntry(tick, networkId, behaviourName, component, componentIndex, field, resimulated, recorded);
+            AddEntry(tick, networkId, behaviourName, component, componentIndex, field, resimulated, recorded, detail);
             return true;
         }
 
@@ -69,7 +69,7 @@ namespace Elympics.SnapshotAnalysis
             return true;
         }
 
-        private void AddEntry(long tick, int networkId, string behaviourName, string component, int componentIndex, string field, string? resimulated, string? recorded)
+        private void AddEntry(long tick, int networkId, string behaviourName, string component, int componentIndex, string field, string? resimulated, string? recorded, string? detail = null)
         {
             DivergenceCount++;
             FirstDivergentTick ??= tick;
@@ -86,13 +86,13 @@ namespace Elympics.SnapshotAnalysis
                 recorded = recorded ?? string.Empty,
             });
             var location = string.IsNullOrEmpty(component) ? field : $"{component}.{field}";
-            ElympicsLogger.LogWarning($"Replay diverged at tick {tick}: network id {networkId} ({behaviourName}) field {location}: re-simulated '{resimulated}', recorded '{recorded}'.");
+            ElympicsLogger.LogWarning($"Replay diverged at tick {tick}: network id {networkId} ({behaviourName}) field {location}: re-simulated '{resimulated}', recorded '{recorded}'.{(detail == null ? string.Empty : $"\n{detail}")}");
         }
 
         public string FormatSummary() =>
             $"Replay re-simulation finished: {TicksSimulated} ticks simulated, {BehavioursDiverged} behaviours diverged, "
             + $"first divergent tick: {(FirstDivergentTick is { } tick ? tick.ToString() : "none")}"
-            + (ExceptionCount > 0 ? $", {ExceptionCount} game exceptions." : ".");
+            + (ExceptionCount > 0 ? $", game exceptions: {ExceptionCount}." : ".");
 
         public string FormatReport(SnapshotReplayData replay, string? sourcePath, long firstTick, long lastTick)
         {
@@ -112,6 +112,7 @@ namespace Elympics.SnapshotAnalysis
                     complete = !replay.IsTruncated,
                 },
                 ticksSimulated = TicksSimulated,
+                gameExceptions = ExceptionCount,
                 firstDivergentTick = FirstDivergentTick ?? -1,
                 ignoredEndGame = new IgnoredEndGameInfo
                 {
@@ -161,6 +162,7 @@ namespace Elympics.SnapshotAnalysis
             public string reportVersion = string.Empty;
             public ReplayInfo replay = new();
             public int ticksSimulated;
+            public int gameExceptions;
             public long firstDivergentTick = -1;
             public IgnoredEndGameInfo ignoredEndGame = new();
             public List<DivergenceEntry> divergences = new();

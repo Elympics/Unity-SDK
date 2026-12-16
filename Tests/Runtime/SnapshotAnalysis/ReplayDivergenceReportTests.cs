@@ -2,9 +2,11 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using Elympics.SnapshotAnalysis;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace Elympics.Tests.SnapshotAnalysis
 {
@@ -31,7 +33,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             var fields = typeof(ReplayDivergenceReport.ReportData).GetFields(BindingFlags.Public | BindingFlags.Instance).Select(x => x.Name);
 
             Assert.That(ReplayDivergenceReport.ReportVersion, Is.EqualTo("1.0.0"));
-            Assert.That(fields, Is.EquivalentTo(new[] { "reportVersion", "replay", "ticksSimulated", "firstDivergentTick", "ignoredEndGame", "divergences" }));
+            Assert.That(fields, Is.EquivalentTo(new[] { "reportVersion", "replay", "ticksSimulated", "gameExceptions", "firstDivergentTick", "ignoredEndGame", "divergences" }));
         }
 
         [Test]
@@ -89,6 +91,15 @@ namespace Elympics.Tests.SnapshotAnalysis
             Assert.That(report.DivergenceCount, Is.EqualTo(2));
             Assert.That(report.IsReported(7, 0, "Count"), Is.True);
             Assert.That(report.IsReported(7, 1, "Count"), Is.True);
+        }
+
+        [Test]
+        public void ADivergenceDetailIsPartOfItsOwnWarning()
+        {
+            var report = new ReplayDivergenceReport();
+            LogAssert.Expect(LogType.Warning, new Regex(@"field \(layout\).*\n.*ArgumentOutOfRangeException"));
+
+            _ = report.RecordDivergence(3, 7, "Ball", string.Empty, -1, ReplayDivergenceReport.LayoutField, "4 bytes", "8 bytes", new ArgumentOutOfRangeException("x").ToString());
         }
 
         private static SnapshotReplayData CreateReplay()

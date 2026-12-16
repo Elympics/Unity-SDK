@@ -168,8 +168,9 @@ namespace Elympics.Tests.SnapshotAnalysis
             yield return PlayUntilFinished();
 
             Assert.That(_loop.Report.ExceptionCount, Is.EqualTo(2));
-            Assert.That(_loop.Report.FormatSummary(), Does.Contain("2 game exceptions"));
+            Assert.That(_loop.Report.FormatSummary(), Does.Contain(", game exceptions: 2."));
             var report = ReadReport();
+            Assert.That(report.gameExceptions, Is.EqualTo(2));
             Assert.That(report.divergences, Has.Count.EqualTo(1));
             Assert.That(report.divergences[0].tick, Is.EqualTo(TamperedTick));
             Assert.That(_loop.Report.BehavioursDiverged, Is.EqualTo(0));

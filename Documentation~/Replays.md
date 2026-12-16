@@ -77,12 +77,12 @@ otherwise under `Application.persistentDataPath`. The path is logged, with a one
 - `replay`: where the replay came from (`(in memory)` if it has no path), its format, game, game version and SDK, the first and
   last recorded tick, whether it has RPC and callback logs (`false` for format 0.2.0, where divergence is expected wherever
   the game uses RPCs or connection callbacks) and whether it ends with its end record (`complete`).
-- `ticksSimulated` (every simulated tick, including ticks simulated again after an Editor seek), `gameExceptions` (every exception game code threw, also those without an entry) and `firstDivergentTick` (`-1` if the game never diverged).
+- `ticksSimulated` (every simulated tick, including ticks simulated again after an Editor seek), `gameExceptions` (every exception game code threw while simulating a tick, also those without an entry; an exception while comparing state is a `(layout)` divergence instead) and `firstDivergentTick` (`-1` if the game never diverged).
 - `ignoredEndGame`: the tick (`-1` if none) and the match end reason of the first `EndGame` call by game code, which was ignored.
 - `divergences`: the first divergence of each behaviour field. `component` and `componentIndex` (its position among the
   behaviour's observed components) tell fields with the same name apart; both are empty and `-1` for a divergence outside a
   component, which has `factory`, `(layout)`, `(missing)` or `(exception)` as its `field`. An `(exception)` entry has the exception
-  type name as its `component` and the message as `resimulated`; only the first exception of each type gets one, and `gameExceptions` counts every throw.
+  type name as its `component` and the message as `resimulated`; only the first exception of each type gets one, and `gameExceptions` counts every such throw.
 
 Each divergence is also logged as a warning. Replay with the scene and game version that recorded the match, or the report
 will name behaviours the scene lacks.

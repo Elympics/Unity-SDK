@@ -32,6 +32,8 @@ namespace Elympics.GameEngine.Libraries.WebRtc
         }
 
         // The same guard without a capturing lambda, for the per-tick send paths.
+        // The channel can also close between the state check and Send, which then throws InvalidOperationException
+        // (the base class of ObjectDisposedException).
         internal static void TrySend(RTCDataChannel channel, byte[] data)
         {
             try
@@ -39,7 +41,7 @@ namespace Elympics.GameEngine.Libraries.WebRtc
                 if (channel.ReadyState is RTCDataChannelState.Open)
                     channel.Send(data);
             }
-            catch (ObjectDisposedException)
+            catch (InvalidOperationException)
             { }
         }
     }

@@ -81,5 +81,15 @@ namespace Elympics.Editor.Tests
                 _ = EditorSceneManager.ClosePreviewScene(scene);
             }
         }
+
+        [Test]
+        public void ReplayTimeScaleIsDisabledByTheDefine()
+        {
+#if ELYMPICS_DISABLE_REPLAY_TIME_SCALE
+            Assert.That(ScriptingSymbols.ReplayTimeScaleDisabled, Is.True);
+#else
+            Assert.That(ScriptingSymbols.ReplayTimeScaleDisabled, Is.False);
+#endif
+        }
     }
 }

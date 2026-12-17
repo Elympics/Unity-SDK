@@ -38,6 +38,6 @@ namespace Elympics
 
         public const string CannotListenMessage = "platform cannot open a listening socket";
         public const string NoHalfRemoteClientMessage = "WebGL players leave out the half-remote client. Define ELYMPICS_WEBGL_HALF_REMOTE to include it";
-        public const string NoLocalFilesMessage = "must be an http(s) URL on WebGL, which has no local file system";
+        public const string NoLocalFilesMessage = "must be an http(s) or blob: URL on WebGL, which has no local file system";
     }
 }

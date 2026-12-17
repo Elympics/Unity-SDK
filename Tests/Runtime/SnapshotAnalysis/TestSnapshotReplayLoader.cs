@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
+using System.Text.RegularExpressions;
 using System.Threading;
 using Elympics.Cysharp.Threading.Tasks;
 using Elympics.Replication;
@@ -223,14 +224,15 @@ namespace Elympics.Tests.SnapshotAnalysis
 
         #region FailedToStart through GameSceneManager
 
+        private static void ExpectLog(LogType type, string pattern) => LogAssert.Expect(type, new Regex(pattern));
+
         private async UniTask<List<string>> RunLaunchAsync(string mode, string? replayPath, Func<ElympicsGameConfig?> loadGameConfig, bool wireScene = false, IElympicsMatchLifecycleSink? launcherTracker = null)
         {
             var reasons = new List<string>();
-            void OnFailed(string reason) => reasons.Add(reason);
-            LogAssert.ignoreFailingMessages = true;
+            void RecordFailure(string reason) => reasons.Add(reason);
             var gameObject = new GameObject(nameof(RunLaunchAsync));
             GameObject? serverObject = null;
-            ReplayController.FailedToStart += OnFailed;
+            ReplayController.FailedToStart += RecordFailure;
             try
             {
                 var manager = gameObject.AddComponent<GameSceneManager>();
@@ -240,12 +242,11 @@ namespace Elympics.Tests.SnapshotAnalysis
             }
             finally
             {
-                ReplayController.FailedToStart -= OnFailed;
+                ReplayController.FailedToStart -= RecordFailure;
                 ElympicsWorld.Current = null!;
                 UnityEngine.Object.DestroyImmediate(gameObject);
                 if (serverObject != null)
                     UnityEngine.Object.DestroyImmediate(serverObject);
-                LogAssert.ignoreFailingMessages = false;
             }
             return reasons;
         }
@@ -268,6 +269,7 @@ namespace Elympics.Tests.SnapshotAnalysis
         [UnityTest]
         public IEnumerator ReplayLaunchWithoutGameConfigRaisesFailedToStart() => UniTask.ToCoroutine(async () =>
         {
+            ExpectLog(LogType.Error, "The match could not start: UnknownGame");
             var reasons = await RunLaunchAsync(LaunchDataFromParameters.SnapshotReplay, null, () => null);
 
             Assert.That(reasons, Is.EqualTo(new[] { "Game config not found." }));
@@ -278,6 +280,7 @@ namespace Elympics.Tests.SnapshotAnalysis
         public IEnumerator ReplayLaunchOfAMissingFileRaisesFailedToStart() => UniTask.ToCoroutine(async () =>
         {
             var missing = Path.Combine(_directory, "missing");
+            ExpectLog(LogType.Error, "The match could not start: InvalidPayload");
             var reasons = await RunLaunchAsync(LaunchDataFromParameters.SnapshotReplay, missing, () => _config);
 
             Assert.That(reasons, Has.Count.EqualTo(1));
@@ -290,6 +293,7 @@ namespace Elympics.Tests.SnapshotAnalysis
         {
             using var server = new OneShotServer(404, Array.Empty<byte>());
 
+            ExpectLog(LogType.Error, "The match could not start: ConnectionFailed");
             var reasons = await RunLaunchAsync(LaunchDataFromParameters.SnapshotReplay, server.Url, () => _config);
 
             Assert.That(reasons, Has.Count.EqualTo(1));
@@ -305,6 +309,8 @@ namespace Elympics.Tests.SnapshotAnalysis
 #endif
             var path = await WriteReplay(GameVersion);
 
+            ExpectLog(LogType.Exception, "The replay has no players");
+            ExpectLog(LogType.Error, "The match could not start: SceneLoadFailed");
             var reasons = await RunLaunchAsync(LaunchDataFromParameters.SnapshotReplay, path, () => _config, wireScene: true);
 
             Assert.That(reasons, Has.Count.EqualTo(1));
@@ -315,6 +321,8 @@ namespace Elympics.Tests.SnapshotAnalysis
         [UnityTest]
         public IEnumerator ReplayLaunchWhereLoadingTheGameConfigThrowsRaisesFailedToStart() => UniTask.ToCoroutine(async () =>
         {
+            ExpectLog(LogType.Exception, "InvalidOperationException: config");
+            ExpectLog(LogType.Error, "The match could not start: InternalError");
             var reasons = await RunLaunchAsync(LaunchDataFromParameters.SnapshotReplay, null, () => throw new InvalidOperationException("config"));
 
             Assert.That(reasons, Has.Count.EqualTo(1));
@@ -325,6 +333,7 @@ namespace Elympics.Tests.SnapshotAnalysis
         [UnityTest]
         public IEnumerator ThrowingSinkOnAFailedLaunchRaisesFailedToStartOnce() => UniTask.ToCoroutine(async () =>
         {
+            ExpectLog(LogType.Exception, "InvalidOperationException: sink");
             var reasons = await RunLaunchAsync(LaunchDataFromParameters.SnapshotReplay, null, () => null, launcherTracker: new ThrowingSink());
 
             Assert.That(reasons, Is.EqualTo(new[] { "Game config not found." }));
@@ -339,6 +348,8 @@ namespace Elympics.Tests.SnapshotAnalysis
 #endif
             var path = await WriteReplay(GameVersion);
 
+            ExpectLog(LogType.Exception, "The replay has no players");
+            ExpectLog(LogType.Exception, "InvalidOperationException: sink");
             var reasons = await RunLaunchAsync(LaunchDataFromParameters.SnapshotReplay, path, () => _config, wireScene: true, launcherTracker: new ThrowingSink());
 
             Assert.That(reasons, Has.Count.EqualTo(1));
@@ -358,6 +369,7 @@ namespace Elympics.Tests.SnapshotAnalysis
         [UnityTest]
         public IEnumerator FailedLaunchOfAnotherModeDoesNotRaiseFailedToStart() => UniTask.ToCoroutine(async () =>
         {
+            ExpectLog(LogType.Error, "The match could not start: UnknownGame");
             var reasons = await RunLaunchAsync(LaunchDataFromParameters.SinglePlayer, null, () => null);
 
             Assert.That(reasons, Is.Empty);

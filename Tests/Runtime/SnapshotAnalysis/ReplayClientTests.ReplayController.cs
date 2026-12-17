@@ -27,7 +27,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             return ReplayController.Start(_client.ReplayControl, _matchClient, replay, chosen.UserId, false);
         }
 
-        private SnapshotReplayData CreateCompleteReplay() => CreateReplay().WithEnd(new ReplayEndRecord { EndTick = RecordedEndTick, PackageCount = 1 });
+        private SnapshotReplayData CreateCompleteReplay() => CreateReplay().CopyWithEnd(new ReplayEndRecord { EndTick = RecordedEndTick, PackageCount = 1 });
 
         private IEnumerator WaitUntilInstalledAndDrawn(ReplayController controller)
         {
@@ -62,14 +62,26 @@ namespace Elympics.Tests.SnapshotAnalysis
             Assert.That(controller.MarkTick, Is.EqualTo(GameStartTick));
         }
 
-        [Test]
-        public void MarkAfterTheLastTickIsClampedToIt() =>
-            Assert.That(CreateController(CreateReplay().WithGameStartTick(LastTick + 10)).MarkTick, Is.EqualTo(LastTick));
+        [UnityTest]
+        public IEnumerator MarkAtOrAfterTheEndMeansTheGameNeverStartedAndTheReplayOpensAtTheFirstTick([Values(0, 10)] int pastEnd)
+        {
+            var controller = CreateController(CreateReplay().CopyWithGameStartTick(LastTick + pastEnd));
+
+            Assert.That(controller.MarkTick, Is.Null);
+            Assert.That(controller.At, Is.EqualTo(controller.FirstTick));
+            Assert.That(controller.Play(), Is.Null);
+            yield return WaitUntilInstalledAndDrawn(controller);
+
+            Assert.That(controller.MoveToProgress(0.5), Is.Null);
+
+            var middle = (controller.FirstTick + controller.EndTick) / 2;
+            yield return WaitFor(() => controller.At <= middle && controller.At >= middle - 2);
+        }
 
         [Test]
         public void MissingMarkIsNullAndProgressStartsAtZero()
         {
-            var controller = CreateController(CreateReplay().WithGameStartTick(null));
+            var controller = CreateController(CreateReplay().CopyWithGameStartTick(null));
 
             Assert.That(controller.MarkTick, Is.Null);
             Assert.That(controller.FirstProgress, Is.EqualTo(0));
@@ -231,10 +243,10 @@ namespace Elympics.Tests.SnapshotAnalysis
         {
             var raised = 0;
             _ = CreateController(CreateReplay());
-            void OnStarted(ReplayController _) => raised++;
-            void OnFailed(string _) => raised++;
-            ReplayController.Started += OnStarted;
-            ReplayController.FailedToStart += OnFailed;
+            void RecordStarted(ReplayController _) => raised++;
+            void RecordFailure(string _) => raised++;
+            ReplayController.Started += RecordStarted;
+            ReplayController.FailedToStart += RecordFailure;
             try
             {
                 ReplayController.ResetStatics();
@@ -246,8 +258,8 @@ namespace Elympics.Tests.SnapshotAnalysis
             }
             finally
             {
-                ReplayController.Started -= OnStarted;
-                ReplayController.FailedToStart -= OnFailed;
+                ReplayController.Started -= RecordStarted;
+                ReplayController.FailedToStart -= RecordFailure;
             }
         }
 
@@ -395,8 +407,8 @@ namespace Elympics.Tests.SnapshotAnalysis
         {
             Time.timeScale = 0.7f;
             ReplayController announced = null;
-            void OnStarted(ReplayController started) => announced = started;
-            ReplayController.Started += OnStarted;
+            void RecordStarted(ReplayController started) => announced = started;
+            ReplayController.Started += RecordStarted;
             try
             {
                 Assert.That(ReplayController.Current, Is.Null);
@@ -416,7 +428,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             }
             finally
             {
-                ReplayController.Started -= OnStarted;
+                ReplayController.Started -= RecordStarted;
             }
         }
 
@@ -437,15 +449,15 @@ namespace Elympics.Tests.SnapshotAnalysis
         public void FailedToStartReachesItsSubscribers()
         {
             string reason = null;
-            void OnFailed(string failure) => reason = failure;
-            ReplayController.FailedToStart += OnFailed;
+            void RecordFailure(string failure) => reason = failure;
+            ReplayController.FailedToStart += RecordFailure;
             try
             {
                 ReplayController.RaiseFailedToStart("could not download");
             }
             finally
             {
-                ReplayController.FailedToStart -= OnFailed;
+                ReplayController.FailedToStart -= RecordFailure;
             }
 
             Assert.That(reason, Is.EqualTo("could not download"));
@@ -454,8 +466,8 @@ namespace Elympics.Tests.SnapshotAnalysis
         [Test]
         public void ASubscriberThatThrowsDoesNotBreakTheStart()
         {
-            static void OnStarted(ReplayController _) => throw new InvalidOperationException("subscriber");
-            ReplayController.Started += OnStarted;
+            static void RecordStarted(ReplayController _) => throw new InvalidOperationException("subscriber");
+            ReplayController.Started += RecordStarted;
             try
             {
                 LogAssert.Expect(LogType.Exception, new System.Text.RegularExpressions.Regex("subscriber"));
@@ -463,7 +475,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             }
             finally
             {
-                ReplayController.Started -= OnStarted;
+                ReplayController.Started -= RecordStarted;
             }
         }
 
@@ -520,13 +532,13 @@ namespace Elympics.Tests.SnapshotAnalysis
 #endif
             var data = new SnapshotReplayLaunchData(new InMemorySnapshotAnalysisRetriever(CreateReplay()), null, null, true);
             var started = 0;
-            void OnStarted(ReplayController _) => started++;
+            void RecordStarted(ReplayController _) => started++;
             var previousHost = ReplayControllerHooks.Host;
             var fixedDeltaTime = Time.fixedDeltaTime;
             GameSceneInitializer initializer = null;
             var context = CreateLaunchContext(data, adopted => initializer = adopted);
             ReplayControllerHooks.Host = new ThrowingManipulatorHost();
-            ReplayController.Started += OnStarted;
+            ReplayController.Started += RecordStarted;
             try
             {
                 _ = Assert.Throws<InvalidOperationException>(() => data.Launch(context));
@@ -536,7 +548,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             }
             finally
             {
-                ReplayController.Started -= OnStarted;
+                ReplayController.Started -= RecordStarted;
                 initializer?.Dispose();
                 ReplayControllerHooks.Host = previousHost;
                 Time.fixedDeltaTime = fixedDeltaTime;
@@ -548,9 +560,9 @@ namespace Elympics.Tests.SnapshotAnalysis
         public void AFailureAfterStartedReleasesTheControllerInsteadOfRaisingFailedToStart()
         {
             var failures = new List<string>();
-            void OnFailed(string reason) => failures.Add(reason);
+            void RecordFailure(string reason) => failures.Add(reason);
             var controller = CreateController(CreateReplay());
-            ReplayController.FailedToStart += OnFailed;
+            ReplayController.FailedToStart += RecordFailure;
             try
             {
                 ReplayController.ReportLaunchFailure("late");
@@ -561,7 +573,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             }
             finally
             {
-                ReplayController.FailedToStart -= OnFailed;
+                ReplayController.FailedToStart -= RecordFailure;
             }
         }
 
@@ -569,8 +581,8 @@ namespace Elympics.Tests.SnapshotAnalysis
         public void AFailureBeforeStartedRaisesFailedToStartOnce()
         {
             var failures = new List<string>();
-            void OnFailed(string reason) => failures.Add(reason);
-            ReplayController.FailedToStart += OnFailed;
+            void RecordFailure(string reason) => failures.Add(reason);
+            ReplayController.FailedToStart += RecordFailure;
             try
             {
                 ReplayController.ReportLaunchFailure("early");
@@ -579,7 +591,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             }
             finally
             {
-                ReplayController.FailedToStart -= OnFailed;
+                ReplayController.FailedToStart -= RecordFailure;
             }
         }
 
@@ -657,11 +669,11 @@ namespace Elympics.Tests.SnapshotAnalysis
 
     internal static class ReplayControllerTestExtensions
     {
-        public static SnapshotReplayData WithEnd(this SnapshotReplayData data, ReplayEndRecord end) => data.With(data.GameStartTick, end);
+        public static SnapshotReplayData CopyWithEnd(this SnapshotReplayData data, ReplayEndRecord end) => data.CopyWith(data.GameStartTick, end);
 
-        public static SnapshotReplayData WithGameStartTick(this SnapshotReplayData data, long? gameStartTick) => data.With(gameStartTick, data.End);
+        public static SnapshotReplayData CopyWithGameStartTick(this SnapshotReplayData data, long? gameStartTick) => data.CopyWith(gameStartTick, data.End);
 
-        private static SnapshotReplayData With(this SnapshotReplayData data, long? gameStartTick, ReplayEndRecord end) => new()
+        private static SnapshotReplayData CopyWith(this SnapshotReplayData data, long? gameStartTick, ReplayEndRecord end) => new()
         {
             InitData = data.InitData,
             Snapshots = data.Snapshots,

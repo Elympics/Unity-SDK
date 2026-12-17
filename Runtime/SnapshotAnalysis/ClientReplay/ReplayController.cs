@@ -53,7 +53,7 @@ namespace Elympics.SnapshotAnalysis
         /// <remarks>A launch raises at most one of <see cref="Started"/> and <see cref="FailedToStart"/>. A failure after this event releases the controller instead, so <see cref="Current"/> becomes null.</remarks>
         internal static event Action<ReplayController>? Started;
 
-        /// <summary>Raised with the reason when a replay from the launch mode parameter can't be loaded.</summary>
+        /// <summary>Raised with the reason when a replay from the launch mode parameter can't be started.</summary>
         /// <remarks>Never raised for a launch that already raised <see cref="Started"/>.</remarks>
         internal static event Action<string>? FailedToStart;
 
@@ -71,7 +71,7 @@ namespace Elympics.SnapshotAnalysis
         internal long LastTick { get; }
         /// <summary>Set to <see cref="LastTick"/> when the file has no end record, else null.</summary>
         internal long? CutTick { get; }
-        /// <summary>The recorded game start tick within [first, end], null when the file has none.</summary>
+        /// <summary>The recorded game start tick before the end, null when the file has none or the game never started in the recording.</summary>
         internal long? MarkTick { get; }
         /// <summary>Duration of a tick in the recording, in milliseconds.</summary>
         internal double TickMs { get; }
@@ -100,7 +100,7 @@ namespace Elympics.SnapshotAnalysis
             FirstTick = matchClient.FirstTick;
             LastTick = Math.Max(matchClient.LastTick, FirstTick);
             CutTick = data.End == null ? LastTick : null;
-            MarkTick = data.GameStartTick is { } mark ? Math.Clamp(mark, FirstTick, EndTick) : null;
+            MarkTick = data.GameStartTick is { } mark && Math.Clamp(mark, FirstTick, EndTick) is var clamped && clamped < EndTick ? clamped : null;
             TickMs = data.InitData.TickDuration * 1000d;
 
             _start = MarkTick ?? FirstTick;
@@ -144,6 +144,13 @@ namespace Elympics.SnapshotAnalysis
         {
             Current?.Detach();
             Current = null;
+        }
+
+        /// <summary>Releases the current controller only when it was started for <paramref name="tickSource"/>, so a newer replay's controller survives.</summary>
+        internal static void ReleaseIfOwnedBy(ReplayTickSource tickSource)
+        {
+            if (Current != null && Current._tickSource == tickSource)
+                Release();
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

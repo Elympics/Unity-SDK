@@ -156,6 +156,11 @@ namespace Elympics
             _matchConnectClient = matchConnectClient;
             _matchClient = matchClient;
             _replay = matchClient as ReplayMatchClient;
+            if (_replay != null)
+            {
+                ReplayPlayback.IsActive = true;
+                _replayParams = new ReplayParams();
+            }
             _prefabRegistryHash = PrefabRegistry.Hash.ToString();
             _isClientHelloPending = (int)_player >= 0;
             elympicsBehavioursManager.InitializeInternal(this, maxPlayerCount);
@@ -163,13 +168,11 @@ namespace Elympics
             _logToFile = new ClientTickCalculatorNetworkDetailsToFile();
             if (_replay != null)
             {
-                ReplayPlayback.IsActive = true;
                 _tick = -1;
                 _serverWorldState.ResetToEmpty();
                 _latestReconciliationBaseSnapshotTick = -1;
                 ReplayControl = new ReplayTickSource(_replay, elympicsGameConfig);
                 ReplayControl.Connect(JumpToReplayTick);
-                _replayParams = new ReplayParams();
                 ReplayControl.SpeedChanged += _replayParams.SetSpeed;
                 _tickSource = ReplayControl;
             }
@@ -262,6 +265,8 @@ namespace Elympics
         private void OnDestroy()
         {
             ReplayPlayback.RestoreTimeScale();
+            if (ReplayControl != null)
+                ReplayController.ReleaseIfOwnedBy(ReplayControl);
 
             if (_matchConnectClient != null)
             {

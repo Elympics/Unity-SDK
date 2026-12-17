@@ -173,7 +173,7 @@ namespace Elympics
                 _latestReconciliationBaseSnapshotTick = -1;
                 ReplayControl = new ReplayTickSource(_replay, elympicsGameConfig);
                 ReplayControl.Connect(JumpToReplayTick);
-                ReplayControl.SpeedChanged += _replayParams.SetSpeed;
+                ReplayControl.SpeedChanged += _replayParams!.SetSpeed;
                 _tickSource = ReplayControl;
             }
             else

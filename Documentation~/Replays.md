@@ -6,9 +6,10 @@ so a deterministic game replays with no corrections. Nothing is sent anywhere, `
 `MatchInitialData.IsReplay` is `true` in `OnMatchJoined`.
 
 The player to watch is picked by user ID, then by player index, then it is the lowest-numbered human player
-(`SnapshotReplayLaunchData.UserId` and `.Player`). Playback starts, and seeks go no earlier than, the first snapshot
-the server sent to that player, so the game never predicts from state its live client didn't have. Files in format
-0.2.0 don't record that, so they start from the first recorded snapshot.
+(`SnapshotReplayLaunchData.UserId` and `.Player`). The replay's first tick, and the earliest a seek goes, is the first
+snapshot the server sent to that player, so the game never predicts from state its live client didn't have. Files in
+format 0.2.0 don't record that, so they start from the first recorded snapshot. Where the replay opens: see
+"Opening tick" below.
 
 In the Editor, the Replay Controller drives play, pause and seeking.
 
@@ -20,11 +21,12 @@ In the Editor, the Replay Controller drives play, pause and seeking.
   The Editor's Replay Controller opens at the first tick, paused.
 - **Splash screen.** In players, a launch mode parameter of `snapshotReplay` stops the Unity splash screen at once,
   before the first scene. Live games keep it.
-- **Replay file URLs.** Besides `http(s)` URLs and local paths (not on WebGL), `blob:` URLs are accepted, such as a file
-  a web page picked.
+- **Replay file URLs.** `blob:` URLs, such as a file a web page picked, load in WebGL builds only. For the other path
+  forms, see [Launch data](MatchLauncher.md#launch-data).
 - **Gzipped files.** The SDK doesn't decompress: `GZipStream` has failed on Unity WebGL with native-library errors. A
   file that starts with the gzip magic (`1F 8B`) fails to load with "The replay file is gzipped; decompress it before
-  loading." A host that has gzipped files decompresses them itself and passes the bytes through the in-memory launch.
+  loading." Every launch needs an uncompressed file. The only exception is a replay the web host starts through the PlayPad
+  handshake: in WebGL builds, the PlayPad package decompresses the file it fetches.
 - **How a host controls a replay.** Play, stop, speed (0.25 to 8), moving to a tick and the playback state are internal to
   the package and reached by the PlayPad package, which reports them to its web host. They are not public API.
 

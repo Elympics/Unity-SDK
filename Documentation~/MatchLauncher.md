@@ -124,6 +124,7 @@ The custom matchmaking data sources are never merged: the first one that is set 
 **`SnapshotReplayLaunchData`**: `Path` is one of:
 
 - an http(s) URL, downloaded while the launch is loading. This works on every platform.
+- a `blob:` URL, such as a file a web page picked. It loads in WebGL builds only; elsewhere the launch fails with `ConnectionFailed`.
 - a local replay file, with or without its extension. On WebGL, a local path is `UnsupportedMode`.
 - a directory ending with a separator, in which case its newest replay is used.
 

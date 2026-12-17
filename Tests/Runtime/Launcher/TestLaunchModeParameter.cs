@@ -140,7 +140,9 @@ namespace Elympics.Tests
         [TestCase(null)]
         [TestCase("")]
         [TestCase("  ")]
-        public void MissingOrBlankReplayPlayerIsNoPlayerWithoutWarning(string? raw)
+        [TestCase("-1")]
+        [TestCase("-2")]
+        public void MissingBlankOrNegativeReplayPlayerIsNoPlayerWithoutWarning(string? raw)
         {
             var warnings = CaptureWarnings(() => Assert.That(LaunchDataFromParameters.ParseReplayPlayer(raw), Is.Null));
 
@@ -158,7 +160,6 @@ namespace Elympics.Tests
         }
 
         [TestCase("x")]
-        [TestCase("-2")]
         [TestCase("1.5")]
         public void InvalidReplayPlayerWarnsAndIsNoPlayer(string raw)
         {

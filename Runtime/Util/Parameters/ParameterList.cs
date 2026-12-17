@@ -64,7 +64,7 @@ namespace Elympics
 
         /// <summary>
         /// The raw, optional index of the player to replay as in <see cref="LaunchMode"/> snapshotReplay, used when <see cref="ReplayUserId"/> is unset or not in the replay.
-        /// Read it with <see cref="LaunchDataFromParameters.ParseReplayPlayer"/>: a missing or blank value counts as unset, and a value that is not a non-negative integer
+        /// Read it with <see cref="LaunchDataFromParameters.ParseReplayPlayer"/>: a missing, blank or negative value counts as unset, and a value that is not an integer
         /// counts as unset with a warning. Without a player, the lowest-numbered human player is used.
         /// </summary>
         public readonly Parameter<string> ReplayPlayer = new("ELYMPICS_REPLAY_PLAYER", "elympicsReplayPlayer", "elympics-replay-player");

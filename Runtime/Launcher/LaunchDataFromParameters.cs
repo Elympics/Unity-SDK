@@ -32,16 +32,16 @@ namespace Elympics
         }
 
         /// <summary>
-        /// Reads an optional replay player index. Missing or blank gives null; anything but a non-negative integer gives null and a warning.
-        /// The host's launch data DTO maps a negative <c>player</c> to null silently instead, since -1 is its "none" value.
+        /// Reads an optional replay player index. Missing, blank or negative gives null (a negative index means none, like <c>player</c> -1
+        /// in the host's launch data); anything but an integer gives null and a warning.
         /// </summary>
         public static int? ParseReplayPlayer(string? value)
         {
             if (string.IsNullOrWhiteSpace(value))
                 return null;
-            if (int.TryParse(value!.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var player) && player >= 0)
-                return player;
-            ElympicsLogger.LogWarning($"The replay player \"{value}\" is not a player index (a non-negative integer), so it is ignored. The lowest-numbered human player is used.");
+            if (int.TryParse(value!.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var player))
+                return player >= 0 ? player : null;
+            ElympicsLogger.LogWarning($"The replay player \"{value}\" is not a player index (an integer), so it is ignored.");
             return null;
         }
 

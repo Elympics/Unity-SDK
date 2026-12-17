@@ -134,8 +134,8 @@ A replay plays in the client role. `UserId` (a GUID) or `Player` (an index) pick
 user ID, else the one with that index, else the lowest-numbered human player. The launch parameters are
 `ELYMPICS_REPLAY_USER_ID` and `ELYMPICS_REPLAY_PLAYER`. The user ID is optional and means only a user ID: a missing or blank
 value is no user ID, and a value that isn't a GUID (such as `0` or `1`) logs a warning and is ignored, never read as a player
-index and never a launch failure. The same goes for `UserId` in the host's snapshot replay launch data. The player index works alike: a missing or blank value
-is no player, and a value that isn't a non-negative integer logs a warning and is ignored. Both are read only in the `snapshotReplay` mode. (In the host's launch data, `player` -1 means none, without a warning.) A server build (`UNITY_SERVER`) re-simulates the match in the server role instead
+index and never a launch failure. The same goes for `UserId` in the host's snapshot replay launch data. The player index works alike: a missing, blank or negative value
+is no player (like `player` -1 in the host's launch data), and a value that isn't an integer logs a warning and is ignored. Both are read only in the `snapshotReplay` mode. A server build (`UNITY_SERVER`) re-simulates the match in the server role instead
 and writes a versioned JSON divergence report to the path in `ELYMPICS_REPLAY_REPORT`. See [Replays](Replays.md) for what game code must do to look right.
 
 ### Launch options

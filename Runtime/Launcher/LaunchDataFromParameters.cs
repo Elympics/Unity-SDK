@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Elympics.Core.Logger;
 
@@ -27,6 +28,20 @@ namespace Elympics
             if (Guid.TryParse(value!.Trim(), out var userId))
                 return userId;
             ElympicsLogger.LogWarning($"The replay user ID \"{value}\" is not a user ID (a GUID), so it is ignored. Use the player index to pick a player by number.");
+            return null;
+        }
+
+        /// <summary>
+        /// Reads an optional replay player index. Missing or blank gives null; anything but a non-negative integer gives null and a warning.
+        /// The host's launch data DTO maps a negative <c>player</c> to null silently instead, since -1 is its "none" value.
+        /// </summary>
+        public static int? ParseReplayPlayer(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return null;
+            if (int.TryParse(value!.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var player) && player >= 0)
+                return player;
+            ElympicsLogger.LogWarning($"The replay player \"{value}\" is not a player index (a non-negative integer), so it is ignored. The lowest-numbered human player is used.");
             return null;
         }
 

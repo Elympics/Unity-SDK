@@ -132,7 +132,71 @@ namespace Elympics.Tests
         [TestCase("  ")]
         public void MissingOrBlankReplayUserIdIsNoUserIdWithoutWarning(string? raw)
         {
-            Assert.That(LaunchDataFromParameters.ParseReplayUserId(raw), Is.Null);
+            var warnings = CaptureWarnings(() => Assert.That(LaunchDataFromParameters.ParseReplayUserId(raw), Is.Null));
+
+            Assert.That(warnings, Is.Empty);
+        }
+
+        [TestCase(null)]
+        [TestCase("")]
+        [TestCase("  ")]
+        public void MissingOrBlankReplayPlayerIsNoPlayerWithoutWarning(string? raw)
+        {
+            var warnings = CaptureWarnings(() => Assert.That(LaunchDataFromParameters.ParseReplayPlayer(raw), Is.Null));
+
+            Assert.That(warnings, Is.Empty);
+        }
+
+        [TestCase("0", 0)]
+        [TestCase("1", 1)]
+        [TestCase(" 2 ", 2)]
+        public void ReplayPlayerIndexIsPassedOn(string raw, int expected)
+        {
+            var warnings = CaptureWarnings(() => Assert.That(LaunchDataFromParameters.ParseReplayPlayer(raw), Is.EqualTo(expected)));
+
+            Assert.That(warnings, Is.Empty);
+        }
+
+        [TestCase("x")]
+        [TestCase("-2")]
+        [TestCase("1.5")]
+        public void InvalidReplayPlayerWarnsAndIsNoPlayer(string raw)
+        {
+            LogAssert.Expect(LogType.Warning, new Regex($"replay player \"{raw}\" is not a player index"));
+
+            Assert.That(LaunchDataFromParameters.ParseReplayPlayer(raw), Is.Null);
+        }
+
+        [Test]
+        public void BlankReplayParametersParseSuccessfully()
+        {
+            var parameters = new ParameterList();
+            parameters.ReplayUserId.SetRawValue("0");
+            parameters.ReplayPlayer.SetRawValue("");
+            var replayParameters = new Parameter[] { parameters.ReplayUserId, parameters.ReplayPlayer };
+            var names = new Dictionary<Parameter, string> { [parameters.ReplayUserId] = "userId", [parameters.ReplayPlayer] = "player" };
+
+            Assert.That(ParameterList.TryParseAllParameters(replayParameters, names), Is.True);
+        }
+
+        private static List<string> CaptureWarnings(Action action)
+        {
+            var warnings = new List<string>();
+            void Record(string message, string _, LogType type)
+            {
+                if (type == LogType.Warning)
+                    warnings.Add(message);
+            }
+            Application.logMessageReceived += Record;
+            try
+            {
+                action();
+            }
+            finally
+            {
+                Application.logMessageReceived -= Record;
+            }
+            return warnings;
         }
 
         [Test]

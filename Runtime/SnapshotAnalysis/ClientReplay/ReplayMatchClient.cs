@@ -22,6 +22,8 @@ namespace Elympics.SnapshotAnalysis
         public event Action<ElympicsRpcMessageList>? RpcMessageListReceived;
         public event Action<ElympicsGameStartMessage>? GameStartReceived;
         public event Action<Guid>? MatchEnded;
+        /// <summary>Raised with the tick of the whole snapshot just installed, at the start and after every seek.</summary>
+        public event Action<long>? Installed;
 
         private readonly SnapshotReplayData _data;
         private readonly long[] _snapshotTicks;
@@ -30,7 +32,6 @@ namespace Elympics.SnapshotAnalysis
         private readonly HashSet<int> _loggedMissingIds = new();
 
         private long _startTick;
-        private long _beganAtTick;
         private int _cursor = -1;
         private long _rpcTick;
         private bool _hasEnded;
@@ -42,6 +43,8 @@ namespace Elympics.SnapshotAnalysis
         public long FirstTick { get; }
         public long LastTick { get; }
         public bool HasStarted { get; private set; }
+        /// <summary>The tick of the whole snapshot installed last. Meaningful once <see cref="HasStarted"/>.</summary>
+        public long InstalledTick { get; private set; }
         public Guid MatchId => _data.InitData.CollectorMatchData.MatchId ?? Guid.Empty;
 
         /// <summary>Inputs and RPCs the client tried to send. They are dropped.</summary>
@@ -94,7 +97,7 @@ namespace Elympics.SnapshotAnalysis
             if (!HasStarted)
                 return;
 
-            previousTick = Math.Max(previousTick, _beganAtTick);
+            previousTick = Math.Max(previousTick, InstalledTick);
 
             if (_cursor + 1 < _snapshotTicks.Length && _snapshotTicks[_cursor + 1] <= previousTick)
                 DeliverRecordedSnapshot(_snapshotTicks[++_cursor]);
@@ -155,14 +158,17 @@ namespace Elympics.SnapshotAnalysis
 
         public bool TryMarkMissingIdLogged(int networkId) => _loggedMissingIds.Add(networkId);
 
+        internal void RaiseInstalled(long tick) => Installed?.Invoke(tick);
+
         private void BeginAt(long tick)
         {
             HasStarted = true;
             _hasEnded = false;
-            _beganAtTick = tick;
+            InstalledTick = tick;
             _cursor = Array.BinarySearch(_snapshotTicks, tick);
             _rpcTick = tick - 1;
             SnapshotReceived?.Invoke(FilterVisible(_data.Snapshots[tick]));
+            RaiseInstalled(tick);
         }
 
         private ElympicsSnapshot FilterVisible(ElympicsSnapshotWithMetadata recorded)

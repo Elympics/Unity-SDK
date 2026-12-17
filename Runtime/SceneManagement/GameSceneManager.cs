@@ -5,6 +5,7 @@ using System.Threading;
 using Elympics.Core.Logger;
 using Elympics.Cysharp.Threading.Tasks;
 using Elympics.Replication;
+using Elympics.SnapshotAnalysis;
 using Elympics.SnapshotAnalysis.Retrievers;
 using UnityEngine;
 
@@ -19,6 +20,7 @@ namespace Elympics
 
         private GameSceneInitializer? _gameSceneInitializer;
         private bool _disposed;
+        private bool _hasReportedLaunchFailure;
 
         internal const string AwaitingLaunchMessage = "The gameplay scene has been loaded and awaits a launch method call. To start a match, call one of "
             + "ElympicsMatchLauncher.Instance.Launch*Async methods (e.g. LaunchSinglePlayerAsync), or send a launch command from the host "
@@ -92,30 +94,35 @@ namespace Elympics
 
         private static Action<string, bool> CreateExitAction(bool isReplay) => (_, isError) => ExitUtility.ExitGame(isReplay && isError ? 1 : 0);
 
-        private async UniTask RunFromLaunchModeParameterAsync()
+        private UniTask RunFromLaunchModeParameterAsync()
         {
-            var launcherTracker = ElympicsMatchLauncher.Current?.TrackParameterMatch();
-            var isReplay = LaunchDataFromParameters.Normalize(ApplicationParameters.Parameters.LaunchMode.GetValue()) == LaunchDataFromParameters.SnapshotReplay;
-            var sink = new ExitAfterMatchSink(CreateExitAction(isReplay), launcherTracker, !isReplay || Application.isBatchMode);
+            var parameters = ApplicationParameters.Parameters;
+            return RunFromLaunchModeAsync(parameters.LaunchMode.GetValue(), parameters.ReplayPath.GetValue(), parameters.ReplayUserId.GetValue(), parameters.ReplayPlayer.GetValue(),
+                LoadGameConfig, null, ElympicsMatchLauncher.Current?.TrackParameterMatch());
+        }
+
+        /// <param name="exit">Called when the process should quit; null for the default exit.</param>
+        internal async UniTask RunFromLaunchModeAsync(string? mode, string? replayPath, Guid? replayUserId, int? replayPlayer, Func<ElympicsGameConfig?> loadGameConfig,
+            Action<string, bool>? exit, IElympicsMatchLifecycleSink? launcherTracker)
+        {
+            var isReplay = LaunchDataFromParameters.Normalize(mode) == LaunchDataFromParameters.SnapshotReplay;
+            var sink = new ExitAfterMatchSink(exit ?? CreateExitAction(isReplay), launcherTracker, !isReplay || Application.isBatchMode);
             try
             {
-                var parameters = ApplicationParameters.Parameters;
-                var mode = parameters.LaunchMode.GetValue();
-                var gameConfig = LoadGameConfig();
+                var gameConfig = loadGameConfig();
                 if (gameConfig == null)
                 {
-                    sink.SceneInitializationFailed(ElympicsLaunchErrorCode.UnknownGame, "Game config not found.");
+                    FailLaunch(sink, isReplay, ElympicsLaunchErrorCode.UnknownGame, "Game config not found.");
                     return;
                 }
-                if (!LaunchDataFromParameters.TryCreate(mode, parameters.ReplayPath.GetValue(), gameConfig, out var data, out var error,
-                        parameters.ReplayUserId.GetValue(), parameters.ReplayPlayer.GetValue()))
+                if (!LaunchDataFromParameters.TryCreate(mode, replayPath, gameConfig, out var data, out var error, replayUserId, replayPlayer))
                 {
-                    sink.SceneInitializationFailed(ElympicsLaunchErrorCode.UnsupportedMode, error);
+                    FailLaunch(sink, isReplay, ElympicsLaunchErrorCode.UnsupportedMode, error);
                     return;
                 }
                 if (!data!.TryValidate(gameConfig, ElympicsLaunchPlatform.Current, out var failure))
                 {
-                    sink.SceneInitializationFailed(failure!.Code, failure.message);
+                    FailLaunch(sink, isReplay, failure!.Code, failure.message);
                     return;
                 }
                 if (launcherTracker != null)
@@ -131,12 +138,12 @@ namespace Elympics
                         return;
                     if (result.Failure != null)
                     {
-                        sink.SceneInitializationFailed(result.Failure.Code, result.Failure.message);
+                        FailLaunch(sink, isReplay, result.Failure.Code, result.Failure.message);
                         return;
                     }
                     retriever = result.Retriever;
                 }
-                Run(gameConfig, null, sink, retriever, data.Launch);
+                Run(gameConfig, null, sink, retriever, data.Launch, isReplay);
             }
             catch (OperationCanceledException)
             {
@@ -145,8 +152,19 @@ namespace Elympics
             catch (Exception e)
             {
                 ElympicsLogger.LogException(e);
-                sink.SceneInitializationFailed(ElympicsLaunchErrorCode.InternalError, $"{e.GetType().Name}: {e.Message}");
+                FailLaunch(sink, isReplay, ElympicsLaunchErrorCode.InternalError, $"{e.GetType().Name}: {e.Message}");
             }
+        }
+
+        /// <summary>A failed replay launch also tells the host through <see cref="ReplayController.FailedToStart"/>. Reports once per scene, even when the sink throws.</summary>
+        private void FailLaunch(IElympicsMatchLifecycleSink? sink, bool isReplayLaunch, ElympicsLaunchErrorCode code, string message)
+        {
+            if (_hasReportedLaunchFailure)
+                return;
+            _hasReportedLaunchFailure = true;
+            if (isReplayLaunch)
+                ReplayController.ReportLaunchFailure(message);
+            sink?.SceneInitializationFailed(code, message);
         }
 
         /// <summary>After an await: false if the scene was destroyed (or disabled, so its initializer is already disposed) meanwhile.</summary>
@@ -161,7 +179,7 @@ namespace Elympics
         }
 
         private void Run(ElympicsGameConfig gameConfig, ElympicsMatchSession? session, IElympicsMatchLifecycleSink? sink, SnapshotAnalysisRetriever? snapshotRetriever,
-            Func<GameSceneLaunchContext, GameSceneInitializer> launch)
+            Func<GameSceneLaunchContext, GameSceneInitializer> launch, bool isReplayParameterLaunch = false)
         {
             try
             {
@@ -198,7 +216,7 @@ namespace Elympics
             catch (Exception e)
             {
                 ElympicsLogger.LogException(e);
-                sink?.SceneInitializationFailed(e is ElympicsException ? ElympicsLaunchErrorCode.SceneLoadFailed : ElympicsLaunchErrorCode.InternalError,
+                FailLaunch(sink, isReplayParameterLaunch, e is ElympicsException ? ElympicsLaunchErrorCode.SceneLoadFailed : ElympicsLaunchErrorCode.InternalError,
                     $"Initializing the gameplay scene failed: {e.GetType().Name}: {e.Message}");
             }
         }

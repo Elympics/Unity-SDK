@@ -19,8 +19,11 @@ namespace Elympics
         private readonly Func<IReplayManipulator?>? _getManipulator;
         private IReplayManipulator? _manipulator;
 
-        public ReplayClientInitializer(SnapshotAnalysisRetriever retriever, Guid? userId, int? player, Func<IReplayManipulator?>? getManipulator)
+        private readonly bool _startPaused;
+
+        public ReplayClientInitializer(SnapshotAnalysisRetriever retriever, Guid? userId, int? player, Func<IReplayManipulator?>? getManipulator, bool startPaused = false)
         {
+            _startPaused = startPaused;
             _retriever = retriever;
             _userId = userId;
             _player = player;
@@ -39,6 +42,8 @@ namespace Elympics
             _manipulator = _getManipulator?.Invoke();
             client.ReplayControl!.SetManipulator(_manipulator);
             _manipulator?.LoadReplay(client.ReplayControl!, replay);
+
+            _ = ReplayController.Start(client.ReplayControl!, matchClient, replay, chosen.UserId, _startPaused, _manipulator != null);
         }
 
         public override void Dispose()

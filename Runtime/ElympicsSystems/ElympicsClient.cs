@@ -25,7 +25,8 @@ namespace Elympics
         private ElympicsPlayer _player;
         public override ElympicsPlayer Player => _player;
         public override bool IsClient => true;
-        public override bool IsReplay => _replay != null;
+        private ReplayParams? _replayParams;
+        public override ReplayParams? Replay => _replayParams;
 
         private long _tick;
         public override long Tick => _tick;
@@ -155,6 +156,11 @@ namespace Elympics
             _matchConnectClient = matchConnectClient;
             _matchClient = matchClient;
             _replay = matchClient as ReplayMatchClient;
+            if (_replay != null)
+            {
+                ReplayPlayback.IsActive = true;
+                _replayParams = new ReplayParams();
+            }
             _prefabRegistryHash = PrefabRegistry.Hash.ToString();
             _isClientHelloPending = (int)_player >= 0;
             elympicsBehavioursManager.InitializeInternal(this, maxPlayerCount);
@@ -162,12 +168,12 @@ namespace Elympics
             _logToFile = new ClientTickCalculatorNetworkDetailsToFile();
             if (_replay != null)
             {
-                ReplayPlayback.IsActive = true;
                 _tick = -1;
                 _serverWorldState.ResetToEmpty();
                 _latestReconciliationBaseSnapshotTick = -1;
                 ReplayControl = new ReplayTickSource(_replay, elympicsGameConfig);
                 ReplayControl.Connect(JumpToReplayTick);
+                ReplayControl.SpeedChanged += _replayParams!.SetSpeed;
                 _tickSource = ReplayControl;
             }
             else
@@ -258,6 +264,10 @@ namespace Elympics
 
         private void OnDestroy()
         {
+            ReplayPlayback.RestoreTimeScale();
+            if (ReplayControl != null)
+                ReplayController.ReleaseIfOwnedBy(ReplayControl);
+
             if (_matchConnectClient != null)
             {
                 _matchConnectClient.DisconnectedByServer -= OnDisconnectedByServerHandler;
@@ -539,7 +549,11 @@ namespace Elympics
                 _logToFile?.LogNetworkDetailsToFile(_tickSource.Results);
         }
 
-        protected override void ElympicsRenderUpdate(in RenderData renderData) => ElympicsBehavioursManager.Render(renderData);
+        protected override void ElympicsRenderUpdate(in RenderData renderData)
+        {
+            ElympicsBehavioursManager.Render(renderData);
+            ReplayControl?.ReportRender();
+        }
 
         private void CheckIfPredictionIsBlocked()
         {

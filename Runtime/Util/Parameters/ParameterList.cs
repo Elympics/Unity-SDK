@@ -49,7 +49,7 @@ namespace Elympics
         /// </summary>
         public readonly Parameter<string> LaunchMode = new("ELYMPICS_LAUNCH_MODE", "elympicsLaunchMode", "elympics-launch-mode");
 
-        /// <summary>The replay of <see cref="LaunchMode"/> snapshotReplay: a path or an http(s) URL. Defaults to the game config's snapshot file path.</summary>
+        /// <summary>The replay of <see cref="LaunchMode"/> snapshotReplay: a path, or an http(s) or blob: URL. Defaults to the game config's snapshot file path.</summary>
         public readonly Parameter<string> ReplayPath = new("ELYMPICS_REPLAY_PATH", "elympicsReplayPath", "elympics-replay-path");
 
         /// <summary>Where a server-role replay writes its divergence report: a file path or a directory (an existing one, or a path ending with a separator). Defaults to next to the replay file, else the persistent data path.</summary>
@@ -171,6 +171,18 @@ namespace Elympics
             LogResults(parameters, names);
             Initialized = true;
             return true;
+        }
+
+        /// <summary>Reads only the launch mode, without parsing the other parameters, from environment variables, both URL queries and named arguments.</summary>
+        internal static string ReadLaunchMode(IDictionary envVariables, IList<string> args, NameValueCollection urlQuery, NameValueCollection elympicsUrlQuery)
+        {
+            var launchMode = new ParameterList().LaunchMode;
+            var parameters = new Parameter[] { launchMode };
+            CollectFromEnvironmentVariables(parameters, envVariables);
+            CollectFromUrlQuery(parameters, urlQuery);
+            CollectFromUrlQuery(parameters, elympicsUrlQuery);
+            CollectFromNamedArguments(parameters, args);
+            return launchMode.GetRawValue();
         }
 
         private struct ParametersAndNames

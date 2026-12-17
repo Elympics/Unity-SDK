@@ -11,7 +11,7 @@ namespace Elympics
     public sealed class SnapshotReplayLaunchData : LaunchData
     {
         /// <summary>
-        /// An http(s) URL of a replay file, downloaded before the gameplay scene loads. Otherwise a local replay file,
+        /// An http(s) or blob: URL of a replay file, downloaded before the gameplay scene loads. Otherwise a local replay file,
         /// or a directory ending with a separator, in which case its newest replay file is used. Only URLs work on WebGL.
         /// </summary>
         public string Path { get; }
@@ -31,17 +31,26 @@ namespace Elympics
         }
 
         /// <summary>A replay the caller has already loaded. No path is read; only its game version is checked.</summary>
-        internal SnapshotReplayLaunchData(SnapshotAnalysisRetriever preloaded)
+        internal SnapshotReplayLaunchData(SnapshotAnalysisRetriever preloaded, Guid? userId = null, int? player = null, bool startPaused = false)
         {
             Path = string.Empty;
             Preloaded = preloaded;
+            UserId = userId;
+            Player = player;
+            StartPaused = startPaused;
         }
 
         internal SnapshotAnalysisRetriever? Preloaded { get; }
 
+        /// <summary>Opens the replay paused at its start instead of playing it at once.</summary>
+        internal bool StartPaused { get; }
+
         internal override string ModeName => "SnapshotReplay";
 
-        internal bool IsUrl => Uri.TryCreate(Path, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+        internal bool IsUrl => Path.StartsWith(BlobScheme, StringComparison.OrdinalIgnoreCase)
+            || (Uri.TryCreate(Path, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps));
+
+        internal const string BlobScheme = "blob:";
 
         internal override bool TryValidate(ElympicsGameConfig gameConfig, ElympicsLaunchPlatform platform, out ElympicsLaunchFailure? failure)
         {
@@ -67,9 +76,9 @@ namespace Elympics
 #elif UNITY_EDITOR
             if (ReplayControllerHooks.Host?.UseServerView == true)
                 return new ReplayServerInitializer(retriever, ReadReportPathParameter());
-            return new ReplayClientInitializer(retriever, UserId, Player, () => ReplayControllerHooks.Host?.GetManipulator());
+            return new ReplayClientInitializer(retriever, UserId, Player, () => ReplayControllerHooks.Host?.GetManipulator(), StartPaused);
 #else
-            return new ReplayClientInitializer(retriever, UserId, Player, null);
+            return new ReplayClientInitializer(retriever, UserId, Player, null, StartPaused);
 #endif
         }
 

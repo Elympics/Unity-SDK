@@ -6,11 +6,45 @@ so a deterministic game replays with no corrections. Nothing is sent anywhere, `
 `MatchInitialData.IsReplay` is `true` in `OnMatchJoined`.
 
 The player to watch is picked by user ID, then by player index, then it is the lowest-numbered human player
-(`SnapshotReplayLaunchData.UserId` and `.Player`). Playback starts, and seeks go no earlier than, the first snapshot
-the server sent to that player, so the game never predicts from state its live client didn't have. Files in format
-0.2.0 don't record that, so they start from the first recorded snapshot.
+(`SnapshotReplayLaunchData.UserId` and `.Player`). The replay's first tick, and the earliest a seek goes, is the first
+snapshot the server sent to that player, so the game never predicts from state its live client didn't have. Files in
+format 0.2.0 don't record that, so they start from the first recorded snapshot. Where the replay opens: see
+"Opening tick" below.
 
 In the Editor, the Replay Controller drives play, pause and seeking.
+
+### Opening, input files and hosts
+
+- **Opening tick.** A replay opens at the recorded game start tick (`SnapshotReplayData.GameStartTick`), or at the first
+  tick when the file has none or the game never started in the recording (a start tick at or past the end). When it opens
+  at the game start, earlier ticks stay reachable by seeking back. A replay from the launch mode parameter plays at once; a launch that asks to start paused (the internal `StartPaused` option) waits for a host to play it.
+  The Editor's Replay Controller opens at the first tick, paused.
+- **Splash screen.** In players, a launch mode parameter of `snapshotReplay` stops the Unity splash screen at once,
+  before the first scene. Live games keep it.
+- **Replay file URLs.** `blob:` URLs, such as a file a web page picked, load in WebGL builds only. For the other path
+  forms, see [Launch data](MatchLauncher.md#launch-data).
+- **Gzipped files.** The SDK doesn't decompress: `GZipStream` has failed on Unity WebGL with native-library errors. A
+  file that starts with the gzip magic (`1F 8B`) fails to load with "The replay file is gzipped; decompress it before
+  loading." Every launch needs an uncompressed file. The only exception is a replay the web host starts through the PlayPad
+  handshake: in WebGL builds, the PlayPad package decompresses the file it fetches.
+- **How a host controls a replay.** Play, stop, speed (0.25 to 8), moving to a tick and the playback state are internal to
+  the package and reached by the PlayPad package, which reports them to its web host. They are not public API.
+
+### Replay speed
+
+- **`Time.timeScale` follows the speed.** A client-role replay stores the current `Time.timeScale` when it starts and sets it to the
+  replay speed (1 at first), on every speed change, from any caller. Frame-driven visuals (Animator, DOTween, particles, `Update`) then keep pace
+  with the simulation. The stored value comes back when the replay is torn down. Server-role replays never touch it.
+- **Pause keeps the speed.** Pausing leaves `Time.timeScale` at the speed instead of setting it to 0, and a seek doesn't change it.
+- **Opt out** with the `ELYMPICS_DISABLE_REPLAY_TIME_SCALE` scripting define (Project Settings > Elympics scripting defines). With it, client-role replays never
+  write `Time.timeScale`, so frame-driven visuals no longer follow the replay speed.
+- **Read the speed** with `IElympics.Replay` (null outside replays): `Replay.Speed`, and `Replay.SpeedChanged`, raised on the main thread after each
+  actual change, with the new value. In a server-role replay the speed stays 1 and the event never fires. Both work whether or not the game defined
+  `ELYMPICS_DISABLE_REPLAY_TIME_SCALE`. In C# 9, subscribe with `if (Elympics.Replay is { } replay) replay.SpeedChanged += ...;`.
+- **A page-side clock warp is invisible to the SDK.** A web page that speeds up the player's clock (today's JoyFlick URL launches) makes
+  `Replay.Speed` read 1, while Unity's frame time is warped too.
+- **Game logic in `ElympicsUpdate` must not use `Time.deltaTime` anyway.** Use the tick duration; `Time.timeScale` only matters for
+  presentation code.
 
 ## Server view: re-simulation and divergence report
 

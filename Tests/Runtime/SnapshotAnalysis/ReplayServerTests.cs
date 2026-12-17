@@ -102,6 +102,8 @@ namespace Elympics.Tests.SnapshotAnalysis
             Assert.That(_loop.Report.TicksSimulated, Is.EqualTo(LastTick + 1));
             Assert.That(_counter.Sum.Value, Is.EqualTo(CalculateExpectedSum(LastTick)));
             Assert.That(_server.IsReplay, Is.True);
+            Assert.That(_server.Replay, Is.Not.Null);
+            Assert.That(_server.Replay.Speed, Is.EqualTo(1.0));
             Assert.That(_sink.MatchEndedCount, Is.EqualTo(1));
             var report = ReadReport();
             Assert.That(report.divergences, Is.Empty);

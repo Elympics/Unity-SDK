@@ -18,7 +18,7 @@ namespace Elympics.Tests.SnapshotAnalysis
 {
     [TestFixture]
     [Category("Core")]
-    public class ReplayClientTests
+    public partial class ReplayClientTests
     {
         private const int MaxPlayers = 2;
         private const int LastTick = 40;
@@ -50,6 +50,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             RecordStates();
             ElympicsWorld.Current = new ElympicsWorld(MaxPlayers);
             _counterObject = CreateCounterObject(out _counter);
+            ReplayPlayback.ScaleUnityTimeOverride = true;
         }
 
         [TearDown]
@@ -60,6 +61,145 @@ namespace Elympics.Tests.SnapshotAnalysis
             Object.DestroyImmediate(_counterObject);
             Object.DestroyImmediate(_config);
             ReplayPlayback.IsActive = false;
+            ReplayPlayback.ScaleUnityTimeOverride = null;
+            ReplayController.Release();
+            Time.timeScale = 1;
+        }
+
+        [Test]
+        public void SpeedChangeSetsTimeScaleAndRaisesTheEventOnce()
+        {
+            StartClient(CreateReplay());
+            var raised = new List<double>();
+            _client.Replay.SpeedChanged += raised.Add;
+
+            _client.ReplayControl.SetSpeed(2);
+
+            Assert.That(Time.timeScale, Is.EqualTo(2f));
+            Assert.That(raised, Is.EqualTo(new[] { 2.0 }));
+            Assert.That(_client.Replay.Speed, Is.EqualTo(2.0));
+        }
+
+        [Test]
+        public void SettingTheSameSpeedAgainRaisesNoEvent()
+        {
+            StartClient(CreateReplay());
+            var raised = new List<double>();
+            _client.Replay.SpeedChanged += raised.Add;
+
+            _client.ReplayControl.SetSpeed(2);
+            _client.ReplayControl.SetSpeed(2);
+
+            Assert.That(raised, Is.EqualTo(new[] { 2.0 }));
+        }
+
+        [Test]
+        public void PauseKeepsTimeScaleAtTheSpeed()
+        {
+            StartClient(CreateReplay());
+            _client.ReplayControl.SetSpeed(2);
+
+            _client.ReplayControl.SetIsPlaying(false);
+
+            Assert.That(Time.timeScale, Is.EqualTo(2f));
+            Assert.That(_client.Replay.Speed, Is.EqualTo(2.0));
+        }
+
+        [Test]
+        public void StartingTheReplaySetsTimeScaleToOne()
+        {
+            Time.timeScale = 0.7f;
+
+            StartClient(CreateReplay());
+
+            Assert.That(Time.timeScale, Is.EqualTo(1f));
+        }
+
+        [Test]
+        public void TeardownRestoresTheTimeScaleFromBeforeTheReplay()
+        {
+            Time.timeScale = 0.7f;
+            StartClient(CreateReplay());
+            _client.ReplayControl.SetSpeed(3);
+
+            Object.DestroyImmediate(_clientObject);
+
+            Assert.That(Time.timeScale, Is.EqualTo(0.7f));
+        }
+
+        [Test]
+        public void OptingOutLeavesTimeScaleAloneButTheSpeedStillWorks()
+        {
+            ReplayPlayback.ScaleUnityTimeOverride = false;
+            Time.timeScale = 0.7f;
+            StartClient(CreateReplay());
+            var raised = new List<double>();
+            _client.Replay.SpeedChanged += raised.Add;
+
+            _client.ReplayControl.SetSpeed(3);
+
+            Assert.That(Time.timeScale, Is.EqualTo(0.7f));
+            Object.DestroyImmediate(_clientObject);
+
+            Assert.That(Time.timeScale, Is.EqualTo(0.7f));
+            Assert.That(raised, Is.EqualTo(new[] { 3.0 }));
+            Assert.That(_client.Replay.Speed, Is.EqualTo(3.0));
+        }
+
+        [Test]
+        public void TimeScaleIsCappedAtOneHundred()
+        {
+            StartClient(CreateReplay());
+
+            _client.ReplayControl.SetSpeed(500);
+
+            Assert.That(Time.timeScale, Is.EqualTo(100f));
+            Assert.That(_client.Replay.Speed, Is.EqualTo(500.0));
+        }
+
+        [Test]
+        public void ThrowingSpeedHandlerIsLoggedAndTheSpeedStillChanges()
+        {
+            StartClient(CreateReplay());
+            _client.Replay.SpeedChanged += _ => throw new InvalidOperationException("speed handler broke");
+            LogAssert.Expect(LogType.Exception, new Regex("speed handler broke"));
+
+            Assert.DoesNotThrow(() => _client.ReplayControl.SetSpeed(2));
+
+            Assert.That(_client.Replay.Speed, Is.EqualTo(2.0));
+            Assert.That(Time.timeScale, Is.EqualTo(2f));
+        }
+
+        [Test]
+        public void ReplayIsAvailableToTheGamesInitialize()
+        {
+            StartClient(CreateReplay());
+
+            Assert.That(_counter.InitializedAsReplay, Is.True);
+        }
+
+        [Test]
+        public void DestroyingTheClientReleasesItsControllerAndLeavesTimeScaleAlone()
+        {
+            var controller = CreateController(CreateReplay());
+            Time.timeScale = 1f;
+
+            Object.DestroyImmediate(_clientObject);
+            var refusal = controller.SetSpeed(3);
+
+            Assert.That(ReplayController.Current, Is.Null);
+            Assert.That(refusal, Is.Not.Null);
+            Assert.That(Time.timeScale, Is.EqualTo(1f));
+        }
+
+        [Test]
+        public void ReplayIsNullOutsideReplays()
+        {
+            _clientObject = new GameObject("Elympics Client", typeof(ElympicsClient));
+            var client = _clientObject.GetComponent<ElympicsClient>();
+
+            Assert.That(client.IsReplay, Is.False);
+            Assert.That(client.Replay, Is.Null);
         }
 
         [Test]
@@ -566,7 +706,7 @@ namespace Elympics.Tests.SnapshotAnalysis
                 SentOnTick = pingTick,
                 ExecuteNotBeforeTick = pingTick,
             };
-            return CreateReplay(firstSentTick).WithSentRpcs(new[]
+            return CreateReplay(firstSentTick).CopyWithSentRpcs(new[]
             {
                 new SentRpcRecord { Tick = pingTick, Channel = ReplayChannel.Reliable, Messages = new[] { rpc } },
             });
@@ -723,7 +863,9 @@ namespace Elympics.Tests.SnapshotAnalysis
             public List<long> StartedTicks { get; } = new();
             public List<(long Tick, int Value, long Ticks)> Pings { get; } = new();
 
-            public void Initialize() { }
+            public bool? InitializedAsReplay { get; private set; }
+
+            public void Initialize() => InitializedAsReplay = Elympics.IsReplay && Elympics.Replay != null;
 
             public void ElympicsUpdate()
             {
@@ -759,7 +901,7 @@ namespace Elympics.Tests.SnapshotAnalysis
 
     internal static class ReplayClientTestExtensions
     {
-        public static SnapshotReplayData WithSentRpcs(this SnapshotReplayData data, IReadOnlyList<SentRpcRecord> sentRpcs) => new()
+        public static SnapshotReplayData CopyWithSentRpcs(this SnapshotReplayData data, IReadOnlyList<SentRpcRecord> sentRpcs) => new()
         {
             InitData = data.InitData,
             Snapshots = data.Snapshots,

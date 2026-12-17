@@ -57,6 +57,7 @@ namespace Elympics.Editor.Replay
             });
 
             _autoSelectTickToggle = root.Q<Toggle>("auto-select-control");
+            root.Q<Button>("scroll-to-selected-button").clicked += _tickListDisplayer.ScrollToSelectedTick;
 
             // referring to play mode state
             EditorApplication.playModeStateChanged += AdjustControlsToPlayMode;

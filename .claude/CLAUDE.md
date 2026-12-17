@@ -69,6 +69,7 @@ Mode selection, tick loop, serialization and weaving, transport, Editor and test
 - `ELYMPICS_DEBUG`: debug logging (`[Conditional]` on the logger).
 - `ELYMPICS_DISABLE_MPPM_AUTO_LAUNCH`: Multiplayer Play Mode virtual players don't launch a match by default.
 - `ELYMPICS_DISABLE_LAUNCH_MODE_SCENE_LOAD`: the bootstrap doesn't load the gameplay scene for `ELYMPICS_LAUNCH_MODE`.
+- `ELYMPICS_DISABLE_REPLAY_TIME_SCALE`: client-role replays never write `Time.timeScale` (`ReplayPlayback.ScaleUnityTime`).
 - `UNITY_SERVER`.
 
 Used directly with `#if` or `[Conditional]` (not wrapped):

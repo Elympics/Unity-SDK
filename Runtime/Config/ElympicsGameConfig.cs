@@ -61,9 +61,6 @@ namespace Elympics
 
         [SerializeField] private bool detailedNetworkLog;
 
-        [Tooltip("Client-role replays set Time.timeScale to the replay speed, so frame-driven visuals follow it, and restore it when the replay is torn down (match teardown or client destroyed); after the replay ends the last speed stays.")]
-        [SerializeField] internal bool scaleUnityTimeInReplays = true;
-
         // Launch defaults: used by the Match Launcher window, ELYMPICS_LAUNCH_MODE and launch data that leaves them unset.
         [SerializeField] private string ipForHalfRemoteMode = "127.0.0.1";
         [SerializeField] private ushort webPortForHalfRemoteMode = 9102;
@@ -101,7 +98,6 @@ namespace Elympics
         public int InputLagTicks => inputLagTicks;
 
         public bool DetailedNetworkLog => detailedNetworkLog;
-        public bool ScaleUnityTimeInReplays => scaleUnityTimeInReplays;
         public string IpForHalfRemoteMode => ApplicationParameters.Parameters.HalfRemoteIp.GetValue()?.ToString() ?? ipForHalfRemoteMode;
         public ushort PortForHalfRemoteMode => ApplicationParameters.Parameters.HalfRemotePort.GetValue(WebPortForHalfRemoteMode);
         public ushort WebPortForHalfRemoteMode => webPortForHalfRemoteMode;

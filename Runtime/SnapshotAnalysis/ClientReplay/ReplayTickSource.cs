@@ -22,7 +22,7 @@ namespace Elympics.SnapshotAnalysis
         {
             _replay = replay;
             _ticksPerSecond = config.TicksPerSecond;
-            _scaleUnityTime = config.ScaleUnityTimeInReplays;
+            _scaleUnityTime = ReplayPlayback.ScaleUnityTime;
             if (_scaleUnityTime)
                 ReplayPlayback.ApplyTimeScale(Speed);
             Results = new ClientTickCalculatorNetworkDetails(config);

@@ -36,11 +36,13 @@ In the Editor, the Replay Controller drives play, pause and seeking.
   replay speed (1 at first), on every speed change, from any caller. Frame-driven visuals (Animator, DOTween, particles, `Update`) then keep pace
   with the simulation. The stored value comes back when the replay is torn down. Server-role replays never touch it.
 - **Pause keeps the speed.** Pausing leaves `Time.timeScale` at the speed instead of setting it to 0, and a seek doesn't change it.
-- **Opt out** with "Scale Unity time in replays" in the game config (Game loop settings, on by default). When it is off, the SDK never writes `Time.timeScale`.
-- **Read the speed** with `IElympics.ReplaySpeed` (1 outside replays and in server-role replays) and `IElympics.ReplaySpeedChanged`,
-  raised on the main thread after each actual change, with the new value. Both work whether or not the game opted out of `Time.timeScale`.
+- **Opt out** with the `ELYMPICS_DISABLE_REPLAY_TIME_SCALE` scripting define (Project Settings > Elympics scripting defines). With it, client-role replays never
+  write `Time.timeScale`, so frame-driven visuals no longer follow the replay speed.
+- **Read the speed** with `IElympics.Replay` (null outside replays): `Replay.Speed`, and `Replay.SpeedChanged`, raised on the main thread after each
+  actual change, with the new value. In a server-role replay the speed stays 1 and the event never fires. Both work whether or not the game defined
+  `ELYMPICS_DISABLE_REPLAY_TIME_SCALE`. In C# 9, subscribe with `if (Elympics.Replay is { } replay) replay.SpeedChanged += ...;`.
 - **A page-side clock warp is invisible to the SDK.** A web page that speeds up the player's clock (today's JoyFlick URL launches) makes
-  `ReplaySpeed` read 1, while Unity's frame time is warped too.
+  `Replay.Speed` read 1, while Unity's frame time is warped too.
 - **Game logic in `ElympicsUpdate` must not use `Time.deltaTime` anyway.** Use the tick duration; `Time.timeScale` only matters for
   presentation code.
 

@@ -26,7 +26,8 @@ namespace Elympics
         public override bool IsClient => HandlingClientsInServer;
         public override long Tick => _serverElympicsUpdate.Tick;
 
-        public override bool IsReplay => _replayLoop != null;
+        public override ReplayParams? Replay => _replayParams;
+        private ReplayParams? _replayParams;
 
         private bool HandlingClientsInServer { get; set; }
 
@@ -83,7 +84,10 @@ namespace Elympics
             _serverElympicsUpdate = serverElympicsUpdate;
             _replayLoop = _serverElympicsUpdate as ReplayResimulationLoop;
             if (_replayLoop != null)
+            {
+                _replayParams = new ReplayParams();
                 _gameStartTick = _replayLoop.GameStartTick;
+            }
             InitializeInternal(elympicsGameConfig, elympicsBehavioursManager);
             SwitchBehaviourToServer();
             HandlingClientsInServer = handlingClientsOverride;

@@ -25,14 +25,8 @@ namespace Elympics
         private ElympicsPlayer _player;
         public override ElympicsPlayer Player => _player;
         public override bool IsClient => true;
-        public override bool IsReplay => _replay != null;
-        public override double ReplaySpeed => ReplayControl?.Speed ?? 1;
-        private Action<double>? _replaySpeedChanged;
-        public override event Action<double> ReplaySpeedChanged
-        {
-            add => _replaySpeedChanged += value;
-            remove => _replaySpeedChanged -= value;
-        }
+        private ReplayParams? _replayParams;
+        public override ReplayParams? Replay => _replayParams;
 
         private long _tick;
         public override long Tick => _tick;
@@ -175,7 +169,8 @@ namespace Elympics
                 _latestReconciliationBaseSnapshotTick = -1;
                 ReplayControl = new ReplayTickSource(_replay, elympicsGameConfig);
                 ReplayControl.Connect(JumpToReplayTick);
-                ReplayControl.SpeedChanged += RaiseReplaySpeedChanged;
+                _replayParams = new ReplayParams();
+                ReplayControl.SpeedChanged += _replayParams.SetSpeed;
                 _tickSource = ReplayControl;
             }
             else
@@ -263,8 +258,6 @@ namespace Elympics
         });
 
         private void RaiseReceivedStatsUpdated() => CrossAssemblyEventBroadcaster.RaiseEvent(_rxSnapshotTicksTracker.CurrentState);
-
-        private void RaiseReplaySpeedChanged(double speed) => ReplayController.RaiseSafely(() => _replaySpeedChanged?.Invoke(speed));
 
         private void OnDestroy()
         {

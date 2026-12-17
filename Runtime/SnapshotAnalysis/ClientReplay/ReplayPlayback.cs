@@ -16,6 +16,10 @@ namespace Elympics.SnapshotAnalysis
 
         internal static bool IsActive { get; set; }
 
+        internal static bool? ScaleUnityTimeOverride { get; set; }
+
+        internal static bool ScaleUnityTime => ScaleUnityTimeOverride ?? !ScriptingSymbols.ReplayTimeScaleDisabled;
+
         internal static void ApplyTimeScale(double speed)
         {
             timeScaleBeforeReplay ??= Time.timeScale;
@@ -34,6 +38,7 @@ namespace Elympics.SnapshotAnalysis
         private static void ResetStatics()
         {
             IsActive = false;
+            ScaleUnityTimeOverride = null;
             timeScaleBeforeReplay = null;
         }
     }

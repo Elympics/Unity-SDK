@@ -60,6 +60,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             Object.DestroyImmediate(_counterObject);
             Object.DestroyImmediate(_config);
             ReplayPlayback.IsActive = false;
+            ReplayPlayback.ScaleUnityTimeOverride = null;
             ReplayController.Release();
             Time.timeScale = 1;
         }
@@ -69,13 +70,13 @@ namespace Elympics.Tests.SnapshotAnalysis
         {
             StartClient(CreateReplay());
             var raised = new List<double>();
-            _client.ReplaySpeedChanged += raised.Add;
+            _client.Replay.SpeedChanged += raised.Add;
 
             _client.ReplayControl.SetSpeed(2);
 
             Assert.That(Time.timeScale, Is.EqualTo(2f));
             Assert.That(raised, Is.EqualTo(new[] { 2.0 }));
-            Assert.That(_client.ReplaySpeed, Is.EqualTo(2.0));
+            Assert.That(_client.Replay.Speed, Is.EqualTo(2.0));
         }
 
         [Test]
@@ -83,7 +84,7 @@ namespace Elympics.Tests.SnapshotAnalysis
         {
             StartClient(CreateReplay());
             var raised = new List<double>();
-            _client.ReplaySpeedChanged += raised.Add;
+            _client.Replay.SpeedChanged += raised.Add;
 
             _client.ReplayControl.SetSpeed(2);
             _client.ReplayControl.SetSpeed(2);
@@ -100,7 +101,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             _client.ReplayControl.SetIsPlaying(false);
 
             Assert.That(Time.timeScale, Is.EqualTo(2f));
-            Assert.That(_client.ReplaySpeed, Is.EqualTo(2.0));
+            Assert.That(_client.Replay.Speed, Is.EqualTo(2.0));
         }
 
         [Test]
@@ -128,11 +129,11 @@ namespace Elympics.Tests.SnapshotAnalysis
         [Test]
         public void OptingOutLeavesTimeScaleAloneButTheSpeedStillWorks()
         {
-            _config.scaleUnityTimeInReplays = false;
+            ReplayPlayback.ScaleUnityTimeOverride = false;
             Time.timeScale = 0.7f;
             StartClient(CreateReplay());
             var raised = new List<double>();
-            _client.ReplaySpeedChanged += raised.Add;
+            _client.Replay.SpeedChanged += raised.Add;
 
             _client.ReplayControl.SetSpeed(3);
 
@@ -141,7 +142,7 @@ namespace Elympics.Tests.SnapshotAnalysis
 
             Assert.That(Time.timeScale, Is.EqualTo(0.7f));
             Assert.That(raised, Is.EqualTo(new[] { 3.0 }));
-            Assert.That(_client.ReplaySpeed, Is.EqualTo(3.0));
+            Assert.That(_client.Replay.Speed, Is.EqualTo(3.0));
         }
 
         [Test]
@@ -152,30 +153,30 @@ namespace Elympics.Tests.SnapshotAnalysis
             _client.ReplayControl.SetSpeed(500);
 
             Assert.That(Time.timeScale, Is.EqualTo(100f));
-            Assert.That(_client.ReplaySpeed, Is.EqualTo(500.0));
+            Assert.That(_client.Replay.Speed, Is.EqualTo(500.0));
         }
 
         [Test]
         public void ThrowingSpeedHandlerIsLoggedAndTheSpeedStillChanges()
         {
             StartClient(CreateReplay());
-            _client.ReplaySpeedChanged += _ => throw new InvalidOperationException("speed handler broke");
+            _client.Replay.SpeedChanged += _ => throw new InvalidOperationException("speed handler broke");
             LogAssert.Expect(LogType.Exception, new Regex("speed handler broke"));
 
             Assert.DoesNotThrow(() => _client.ReplayControl.SetSpeed(2));
 
-            Assert.That(_client.ReplaySpeed, Is.EqualTo(2.0));
+            Assert.That(_client.Replay.Speed, Is.EqualTo(2.0));
             Assert.That(Time.timeScale, Is.EqualTo(2f));
         }
 
         [Test]
-        public void ReplaySpeedIsOneOutsideReplays()
+        public void ReplayIsNullOutsideReplays()
         {
             _clientObject = new GameObject("Elympics Client", typeof(ElympicsClient));
             var client = _clientObject.GetComponent<ElympicsClient>();
 
             Assert.That(client.IsReplay, Is.False);
-            Assert.That(client.ReplaySpeed, Is.EqualTo(1.0));
+            Assert.That(client.Replay, Is.Null);
         }
 
         [Test]

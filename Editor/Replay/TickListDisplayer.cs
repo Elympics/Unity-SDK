@@ -66,7 +66,8 @@ namespace Elympics.Editor.Replay
         internal void SelectTick(long tick)
         {
             var index = AllTicksData.FindIndex(x => x.Tick == tick);
-            TickListElement.SetSelection(index);
+            if (TickListElement.selectedIndex != index)
+                TickListElement.SetSelection(index);
             if (index >= 0)
                 TickListElement.ScrollToItem(index);
         }
@@ -82,6 +83,8 @@ namespace Elympics.Editor.Replay
             AllTicksData.Clear();
             _expectedTime = expectedTime;
             AllTicksData.AddRange(snapshots.Select(snapshot => new TickEntryData(snapshot, replay, numberOfPlayers)));
+            TickListElement.ClearSelection();
+            TickListElement.RefreshItems();
         }
     }
 }

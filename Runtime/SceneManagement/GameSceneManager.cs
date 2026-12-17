@@ -97,7 +97,7 @@ namespace Elympics
         private UniTask RunFromLaunchModeParameterAsync()
         {
             var parameters = ApplicationParameters.Parameters;
-            return RunFromLaunchModeAsync(parameters.LaunchMode.GetValue(), parameters.ReplayPath.GetValue(), parameters.ReplayUserId.GetValue(), parameters.ReplayPlayer.GetValue(),
+            return RunFromLaunchModeAsync(parameters.LaunchMode.GetValue(), parameters.ReplayPath.GetValue(), LaunchDataFromParameters.ParseReplayUserId(parameters.ReplayUserId.GetValue()), parameters.ReplayPlayer.GetValue(),
                 LoadGameConfig, null, ElympicsMatchLauncher.Current?.TrackParameterMatch());
         }
 

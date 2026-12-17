@@ -240,18 +240,8 @@ namespace Elympics
         public bool TryToLaunchData(out LaunchData? data, out ElympicsLaunchFailure? failure)
         {
             data = null;
-            Guid? parsedUserId = null;
-            if (!string.IsNullOrEmpty(userId))
-            {
-                if (!Guid.TryParse(userId, out var guid))
-                {
-                    failure = new ElympicsLaunchFailure(ElympicsLaunchErrorCode.InvalidPayload, $"{nameof(userId)} must be a GUID.");
-                    return false;
-                }
-                parsedUserId = guid;
-            }
             failure = null;
-            data = new SnapshotReplayLaunchData(path, parsedUserId, player < 0 ? null : player);
+            data = new SnapshotReplayLaunchData(path, LaunchDataFromParameters.ParseReplayUserId(userId), player < 0 ? null : player);
             return true;
         }
     }

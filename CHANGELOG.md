@@ -1,3 +1,81 @@
+## [0.32.0](https://github.com/Elympics/Unity-SDK/compare/v0.31.1...v0.32.0) (2026-12-18)
+
+
+### Bug Fixes 🪲
+
+* address review of replay format 0.3.0 ([387abe0](https://github.com/Elympics/Unity-SDK/commit/387abe0fbbe115ff158157c9487a890608014b21))
+* address review of the client-role replay ([528b04d](https://github.com/Elympics/Unity-SDK/commit/528b04d3e13bbacf4b98386ba62cee335a7e5217))
+* address review of the client-role replay ([7a39636](https://github.com/Elympics/Unity-SDK/commit/7a396365fca68bb406fa90341f93e22a95cf8ad5))
+* address review of the replay control protocol ([801cc0d](https://github.com/Elympics/Unity-SDK/commit/801cc0d34026d1397c8b9062029ff89e6c0a87f8))
+* address review of the replay format ([5d65efc](https://github.com/Elympics/Unity-SDK/commit/5d65efc5cd4053f0fe547c23284001bf08c518e6))
+* address the re-check of the replay launch fixes ([6596fba](https://github.com/Elympics/Unity-SDK/commit/6596fba76b69f666403cce52d50d543dc3c008f3))
+* apply a server-view seek made before the replay starts and finish on a seek to the last tick ([f3435e6](https://github.com/Elympics/Unity-SDK/commit/f3435e684f69bb41e7d08035bee93d389c4f9a1f))
+* count game exceptions in the replay report ([edc2c67](https://github.com/Elympics/Unity-SDK/commit/edc2c67c3ebad92e9ca1cea5c195460796e75774))
+* dispatch game callbacks while client prediction is blocked ([755812f](https://github.com/Elympics/Unity-SDK/commit/755812fc116739649dca7d7aa9856241d0bec520))
+* do not end the match again when seeking to the end of a finished replay ([b1ae127](https://github.com/Elympics/Unity-SDK/commit/b1ae127b33e10fc4f331b0737ea7a5903c0d4465))
+* drop a replaced pending seek before the server-view replay starts ([fcafd57](https://github.com/Elympics/Unity-SDK/commit/fcafd57c42be63599dea783a8a4a51e3472415c3))
+* exit with code 1 when a batchmode replay can't write its divergence report ([12b46bd](https://github.com/Elympics/Unity-SDK/commit/12b46bdf9dce47c2bbcbdf62f88db0c900a9e98f))
+* follow the Replay property and the per-version replay test folders in the client-role replay ([6996b80](https://github.com/Elympics/Unity-SDK/commit/6996b806ac484aab2b0cc0c0d4a24be33b8b9fb0))
+* follow the Replay property and the per-version replay test folders in the server-role replay ([722dbeb](https://github.com/Elympics/Unity-SDK/commit/722dbeb22ae06b00155a44c0a7d96f819069d150))
+* harden replay speed and teardown after review ([c7fd757](https://github.com/Elympics/Unity-SDK/commit/c7fd757925d9735a55a5dd8a21316b6b4948eae5))
+* harden the server-view replay against game exceptions and report errors ([a0da567](https://github.com/Elympics/Unity-SDK/commit/a0da5676496a843546241f46cb6a9d1fb5888c2d))
+* harden the server-view replay and its divergence report ([84cd510](https://github.com/Elympics/Unity-SDK/commit/84cd5102c83c0e23721b26036a8b6614e1975131))
+* ignore a WebRTC data channel that closes during a send ([c30777f](https://github.com/Elympics/Unity-SDK/commit/c30777fbc804ff5b46447110e2e1a18e2463c3ea))
+* keep an ended replay open without the post-match reminder or timeout ([a864299](https://github.com/Elympics/Unity-SDK/commit/a864299f77ef17e0213f11dddce9f94bbc6df3e7))
+* keep the replay speed subscription free of a nullable warning ([8bc7acb](https://github.com/Elympics/Unity-SDK/commit/8bc7acb4d6d5902feee78ab6623e87e235e6068e))
+* keep the replay tick selection in step with the loaded replay ([b46cd5b](https://github.com/Elympics/Unity-SDK/commit/b46cd5bf3762cae5bc8fd9d88e51915ea9f9b2b9))
+* keep who a behaviour is predictable for in replay metadata, add its visibility and update interval ([9d48de0](https://github.com/Elympics/Unity-SDK/commit/9d48de081ddbe8a427bd0104c28a028e0cdff6a9))
+* let any replay user ID fall back instead of failing the launch ([0704eed](https://github.com/Elympics/Unity-SDK/commit/0704eed474de35a7327b412e28e6d2ad3d2e7cb6))
+* let the newest server-view seek win over one made before initialization ([665f2d4](https://github.com/Elympics/Unity-SDK/commit/665f2d4857a49eaf863c679e4f167a2457ee6036))
+* make replay state available in Initialize, release the controller with its client and open cut replays at the first tick ([7b644c7](https://github.com/Elympics/Unity-SDK/commit/7b644c72aa8db66c8930f7a9d9bd640e0d442634))
+* name a snapshot failure as such and warn once about ignored replay jumps ([530272a](https://github.com/Elympics/Unity-SDK/commit/530272a57e4c365542a0398d870e68c1b37494f8))
+* parse replay player leniently and only in snapshotReplay mode ([f8e18c2](https://github.com/Elympics/Unity-SDK/commit/f8e18c27f5bcef597e60db20e6966b60f96a7663))
+* read a downloaded replay without copying it and reset the test world ([df7764e](https://github.com/Elympics/Unity-SDK/commit/df7764e35d756a369691fc94a6cf537e3dcd0852))
+* read a replay package from a file stream at its exact size ([acc66c0](https://github.com/Elympics/Unity-SDK/commit/acc66c085dcf96c8c5af45f9355d498e0319cfce))
+* read a replay's packages from one buffer ([aef0624](https://github.com/Elympics/Unity-SDK/commit/aef0624bc4fa9bc97a63002095d6ef9fb750906d))
+* report each game exception type once and skip comparing a thrown tick ([4cd9d31](https://github.com/Elympics/Unity-SDK/commit/4cd9d3130ceaa6039a3ba8fa1dc550587b1040c4))
+* report every replay launch failure, stop the splash screen in time, harden ReplayController ([cf8d3d3](https://github.com/Elympics/Unity-SDK/commit/cf8d3d33c9fabfb0b847c6ff047b9ad29eb5556d))
+* restore recorded player indexes when reading a replay ([9f23794](https://github.com/Elympics/Unity-SDK/commit/9f23794313874888ac22f7084fd824d0696cf1bd))
+* run game callbacks raised before the first tick in the next frame ([4ac146c](https://github.com/Elympics/Unity-SDK/commit/4ac146c5c4b892d54fab7edcdbcc03417d345faf))
+* stop a batchmode replay when its recorded state cannot be installed ([8e06f34](https://github.com/Elympics/Unity-SDK/commit/8e06f34e98cf88501208a167e911b44db0fd83b0))
+* sync 2D physics transforms after a server-view replay applies a recorded tick ([7e2310d](https://github.com/Elympics/Unity-SDK/commit/7e2310d19bdddfed22e2e0c9be120dd426692f31))
+* treat a negative replay player as none, like the launch data ([2729355](https://github.com/Elympics/Unity-SDK/commit/27293558943ec8fbdc3d5cc40907d12606928294))
+* write server replay packages synchronously and check them with Hash128 ([e52f68c](https://github.com/Elympics/Unity-SDK/commit/e52f68c311182dfb09fc46bc6931da7d283dcc12))
+
+
+* feat!: let games follow the replay speed ([3c4003f](https://github.com/Elympics/Unity-SDK/commit/3c4003f99536920affe1d374c96e07b03b719edf))
+* feat!: write the replay divergence report as versioned JSON ([42ecbb5](https://github.com/Elympics/Unity-SDK/commit/42ecbb55ea4b4aab9039ffb83443db4f872cb8a0))
+* feat!: re-simulate server-role replays and report divergence ([03aa5f7](https://github.com/Elympics/Unity-SDK/commit/03aa5f74588548440e0b564eb10115a4cd8f18c0))
+* feat!: replay matches in the client role ([003e7bf](https://github.com/Elympics/Unity-SDK/commit/003e7bf7d22a09a374067abec5551430fbe17bad))
+* refactor!: pass the loaded replay to IReplayManipulator.LoadReplay directly ([b10c286](https://github.com/Elympics/Unity-SDK/commit/b10c2860a1a3af99315d7efdfe6464616f632589))
+* feat!: run game callbacks at a dispatch point inside the tick ([4cdf221](https://github.com/Elympics/Unity-SDK/commit/4cdf221e0a7239fc9acd9b85f7487437507c424d))
+
+
+### Features
+
+* add replay control for hosts, open replays at the game start ([8066e2c](https://github.com/Elympics/Unity-SDK/commit/8066e2c01420d8eb3bb011678ee5d1b5132370c4))
+* raise a seek event on replay params ([a7c8bc3](https://github.com/Elympics/Unity-SDK/commit/a7c8bc3507e40ae1f1c4bb49ad592e3d9135d34f))
+* record applied inputs, received packets, RPCs and match end in replay format 0.3.0 ([0be8042](https://github.com/Elympics/Unity-SDK/commit/0be804221ecf33df7036507584d886cd3ab89878))
+* scroll the replay tick list to the current and the selected tick ([2fc6044](https://github.com/Elympics/Unity-SDK/commit/2fc60447f1e7c9478cc1872ea31652ffb44617e8))
+* show live synced values for the installed tick in the replay Tick data panel ([68de1d3](https://github.com/Elympics/Unity-SDK/commit/68de1d3f0fe82590a0699852c90df42b10866545))
+* tell PlayPad when a replay is playing ([c2ea6ab](https://github.com/Elympics/Unity-SDK/commit/c2ea6abcbe33cabc75b1f24eacd34b08eaaab65f))
+* tell renderers when state jumped ([b29f679](https://github.com/Elympics/Unity-SDK/commit/b29f679465a8cea83e5c75d7137273387e085ba7))
+
+
+### BREAKING CHANGES :warning:
+
+* IElympics gains ReplaySpeed and ReplaySpeedChanged.
+* the replay divergence report is JSON and its default file name
+ends in .report.json instead of .report.txt.
+* NullReplayManipulator is removed.
+* IElympics gained the IsReplay property.
+* IReplayManipulator.LoadReplay takes SnapshotReplayData instead of ReplayData, which is removed.
+* OnStandaloneClientInit, OnConnected, OnAuthenticated,
+OnMatchJoined, OnGameStartMoved, OnPlayerConnected and OnPlayerDisconnected
+now run inside the next tick instead of on the next frame.
+
+
+
 ## [0.31.1](https://github.com/Elympics/Unity-SDK/compare/v0.31.0...v0.31.1) (2026-12-14)
 
 

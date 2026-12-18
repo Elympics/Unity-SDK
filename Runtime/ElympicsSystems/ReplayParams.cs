@@ -14,8 +14,16 @@ namespace Elympics
         /// <summary>Raised on the main thread with the new <see cref="Speed"/> after each actual change of it.</summary>
         public event Action<double>? SpeedChanged;
 
+        /// <summary>
+        /// Raised on the main thread after a seek has installed the recorded state, with the tick now shown (the recorded snapshot at or before the requested tick).
+        /// Only client-role replays raise it, and not for a seek made before the replay starts, which only picks the start tick.
+        /// </summary>
+        public event Action<long>? Seeked;
+
         internal ReplayParams()
         { }
+
+        internal void RaiseSeeked(long tick) => ReplayController.RaiseSafely(Seeked, tick);
 
         internal void SetSpeed(double speed)
         {

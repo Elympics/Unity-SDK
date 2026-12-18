@@ -32,7 +32,7 @@ namespace Elympics
         /// <value>Is the match a recording played back? Equals <c>Replay != null</c>. A replay never sends anything, so game code must not rely on input or RPCs reaching a server.</value>
         bool IsReplay { get; }
 
-        /// <value>The state of the replay being played, null outside replays. In a server-role replay its speed stays 1 and it never raises <see cref="ReplayParams.SpeedChanged"/>.</value>
+        /// <value>The state of the replay being played, null outside replays. In a server-role replay its speed stays 1 and it never raises <see cref="ReplayParams.SpeedChanged"/> or <see cref="ReplayParams.Seeked"/>.</value>
         ReplayParams Replay { get; }
 
         /// <value>The interval in seconds at which network synchronization occurs. It is equal to <see cref="UnityEngine.Time.fixedDeltaTime"/> and calculated as 1/<see cref="TicksPerSecond"/>.</value>

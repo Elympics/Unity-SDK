@@ -373,6 +373,7 @@ namespace Elympics
             if (!snapWasPending && delivered - tickBeforeSeek is 0 or 1)
                 ClearRenderSnap();
             _started = true;
+            _replayParams?.RaiseSeeked(delivered);
         }
 
         /// <summary>Logs once per network id a recorded snapshot holds state for, but the scene has no behaviour with. The scene differs from the one recorded.</summary>

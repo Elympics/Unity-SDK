@@ -3,6 +3,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using System.Threading;
 using Elympics.Cysharp.Threading.Tasks;
 using NUnit.Framework;
@@ -112,15 +113,122 @@ namespace Elympics.Tests
             Assert.That(replay.Player, Is.Null);
         }
 
-        [Test]
-        public void ReplayLaunchDataDtoRejectsAnInvalidUserId()
+        [TestCase("abc")]
+        [TestCase("0")]
+        [TestCase("1")]
+        public void ReplayLaunchDataDtoIgnoresANonGuidUserIdWithAWarning(string userId)
         {
-            var dto = new SnapshotReplayLaunchDataDto { path = "Replays/x", userId = "not-a-guid" };
+            var dto = new SnapshotReplayLaunchDataDto { path = "Replays/x", userId = userId };
+            LogAssert.Expect(LogType.Warning, new Regex($"replay user ID \"{userId}\" is not a user ID"));
 
-            Assert.That(dto.TryToLaunchData(out var data, out var failure), Is.False);
+            Assert.That(dto.TryToLaunchData(out var data, out var failure), Is.True);
 
-            Assert.That(data, Is.Null);
-            Assert.That(failure!.Code, Is.EqualTo(ElympicsLaunchErrorCode.InvalidPayload));
+            Assert.That(failure, Is.Null);
+            Assert.That(((SnapshotReplayLaunchData)data!).UserId, Is.Null);
+        }
+
+        [TestCase(null)]
+        [TestCase("")]
+        [TestCase("  ")]
+        public void MissingOrBlankReplayUserIdIsNoUserIdWithoutWarning(string? raw)
+        {
+            var warnings = CaptureWarnings(() => Assert.That(LaunchDataFromParameters.ParseReplayUserId(raw), Is.Null));
+
+            Assert.That(warnings, Is.Empty);
+        }
+
+        [TestCase(null)]
+        [TestCase("")]
+        [TestCase("  ")]
+        [TestCase("-1")]
+        [TestCase("-2")]
+        public void MissingBlankOrNegativeReplayPlayerIsNoPlayerWithoutWarning(string? raw)
+        {
+            var warnings = CaptureWarnings(() => Assert.That(LaunchDataFromParameters.ParseReplayPlayer(raw), Is.Null));
+
+            Assert.That(warnings, Is.Empty);
+        }
+
+        [TestCase("0", 0)]
+        [TestCase("1", 1)]
+        [TestCase(" 2 ", 2)]
+        public void ReplayPlayerIndexIsPassedOn(string raw, int expected)
+        {
+            var warnings = CaptureWarnings(() => Assert.That(LaunchDataFromParameters.ParseReplayPlayer(raw), Is.EqualTo(expected)));
+
+            Assert.That(warnings, Is.Empty);
+        }
+
+        [TestCase("x")]
+        [TestCase("1.5")]
+        public void InvalidReplayPlayerWarnsAndIsNoPlayer(string raw)
+        {
+            LogAssert.Expect(LogType.Warning, new Regex($"replay player \"{raw}\" is not a player index"));
+
+            Assert.That(LaunchDataFromParameters.ParseReplayPlayer(raw), Is.Null);
+        }
+
+        [Test]
+        public void BlankReplayParametersParseSuccessfully()
+        {
+            var parameters = new ParameterList();
+            parameters.ReplayUserId.SetRawValue("0");
+            parameters.ReplayPlayer.SetRawValue("");
+            var replayParameters = new Parameter[] { parameters.ReplayUserId, parameters.ReplayPlayer };
+            var names = new Dictionary<Parameter, string> { [parameters.ReplayUserId] = "userId", [parameters.ReplayPlayer] = "player" };
+
+            Assert.That(ParameterList.TryParseAllParameters(replayParameters, names), Is.True);
+        }
+
+        private static List<string> CaptureWarnings(Action action)
+        {
+            var warnings = new List<string>();
+            void Record(string message, string _, LogType type)
+            {
+                if (type == LogType.Warning)
+                    warnings.Add(message);
+            }
+            Application.logMessageReceived += Record;
+            try
+            {
+                action();
+            }
+            finally
+            {
+                Application.logMessageReceived -= Record;
+            }
+            return warnings;
+        }
+
+        [Test]
+        public void GuidReplayUserIdIsPassedOn()
+        {
+            var userId = Guid.NewGuid();
+
+            Assert.That(LaunchDataFromParameters.ParseReplayUserId(userId.ToString()), Is.EqualTo(userId));
+            Assert.That(LaunchDataFromParameters.ParseReplayUserId($" {userId} "), Is.EqualTo(userId));
+        }
+
+        [TestCase("abc")]
+        [TestCase("0")]
+        [TestCase("1")]
+        public void NonGuidReplayUserIdWarnsAndIsNoUserId(string raw)
+        {
+            LogAssert.Expect(LogType.Warning, new Regex($"replay user ID \"{raw}\" is not a user ID"));
+
+            Assert.That(LaunchDataFromParameters.ParseReplayUserId(raw), Is.Null);
+        }
+
+        [TestCase("abc")]
+        [TestCase("0")]
+        [TestCase("")]
+        public void ReplayUserIdParameterAcceptsAnyValueWhenParsed(string raw)
+        {
+            var parameter = new ParameterList().ReplayUserId;
+            parameter.SetRawValue(raw);
+
+            Assert.DoesNotThrow(parameter.ValidateAndParseRawValue);
+            Assert.That(parameter.GetValue(), Is.EqualTo(raw));
         }
 
         [Test]

@@ -2,7 +2,9 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using Elympics.Core.Logger;
 
 namespace Elympics
 {
@@ -17,6 +19,31 @@ namespace Elympics
 
         /// <returns>The launch mode matching <paramref name="mode"/> case-insensitively, or null.</returns>
         public static string? Normalize(string? mode) => All.FirstOrDefault(known => string.Equals(known, mode, StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>Reads an optional replay user ID. Missing or blank gives null; anything but a GUID gives null and a warning, since it is never a player index.</summary>
+        public static Guid? ParseReplayUserId(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return null;
+            if (Guid.TryParse(value!.Trim(), out var userId))
+                return userId;
+            ElympicsLogger.LogWarning($"The replay user ID \"{value}\" is not a user ID (a GUID), so it is ignored. Use the player index to pick a player by number.");
+            return null;
+        }
+
+        /// <summary>
+        /// Reads an optional replay player index. Missing, blank or negative gives null (a negative index means none, like <c>player</c> -1
+        /// in the host's launch data); anything but an integer gives null and a warning.
+        /// </summary>
+        public static int? ParseReplayPlayer(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return null;
+            if (int.TryParse(value!.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var player))
+                return player >= 0 ? player : null;
+            ElympicsLogger.LogWarning($"The replay player \"{value}\" is not a player index (an integer), so it is ignored.");
+            return null;
+        }
 
         public static bool IsSet => !string.IsNullOrEmpty(ApplicationParameters.Parameters.LaunchMode.GetValue());
 

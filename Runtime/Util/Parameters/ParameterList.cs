@@ -55,12 +55,19 @@ namespace Elympics
         /// <summary>Where a server-role replay writes its divergence report: a file path or a directory (an existing one, or a path ending with a separator). Defaults to next to the replay file, else the persistent data path.</summary>
         public readonly Parameter<string> ReplayReport = new("ELYMPICS_REPLAY_REPORT", "elympicsReplayReport", "elympics-replay-report");
 
-        /// <summary>The user ID of the player to replay as in <see cref="LaunchMode"/> snapshotReplay. If unset or not in the replay, <see cref="ReplayPlayer"/> picks the player, else the lowest-numbered human player.</summary>
-        public readonly ValueParameter<Guid> ReplayUserId = new("ELYMPICS_REPLAY_USER_ID", "elympicsReplayUserId", "elympics-replay-user-id",
-            validate: value => Guid.TryParse(value, out _), parse: Guid.Parse);
+        /// <summary>
+        /// The raw, optional user ID of the player to replay as in <see cref="LaunchMode"/> snapshotReplay. Read it with <see cref="LaunchDataFromParameters.ParseReplayUserId"/>:
+        /// a missing or blank value counts as unset, and any other non-GUID counts as unset with a warning, never as an error or a player index.
+        /// If unset or not in the replay, <see cref="ReplayPlayer"/> picks the player, else the lowest-numbered human player.
+        /// </summary>
+        public readonly Parameter<string> ReplayUserId = new("ELYMPICS_REPLAY_USER_ID", "elympicsReplayUserId", "elympics-replay-user-id");
 
-        /// <summary>The index of the player to replay as in <see cref="LaunchMode"/> snapshotReplay, when <see cref="ReplayUserId"/> is not set.</summary>
-        public readonly ValueParameter<int> ReplayPlayer = new("ELYMPICS_REPLAY_PLAYER", "elympicsReplayPlayer", "elympics-replay-player");
+        /// <summary>
+        /// The raw, optional index of the player to replay as in <see cref="LaunchMode"/> snapshotReplay, used when <see cref="ReplayUserId"/> is unset or not in the replay.
+        /// Read it with <see cref="LaunchDataFromParameters.ParseReplayPlayer"/>: a missing, blank or negative value counts as unset, and a value that is not an integer
+        /// counts as unset with a warning. Without a player, the lowest-numbered human player is used.
+        /// </summary>
+        public readonly Parameter<string> ReplayPlayer = new("ELYMPICS_REPLAY_PLAYER", "elympicsReplayPlayer", "elympics-replay-player");
 
         /// <summary>Custom matchmaking data of a half-remote match, e.g. <c>:pub:seed=42;mode=fast</c>. Empty means unset.</summary>
         public readonly Parameter<IReadOnlyDictionary<string, string>> CustomMatchmakingData = new("ELYMPICS_CUSTOM_MATCHMAKING_DATA",

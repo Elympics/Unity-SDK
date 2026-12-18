@@ -279,6 +279,36 @@ namespace Elympics.Tests.SnapshotAnalysis
         }
 
         [UnityTest]
+        public IEnumerator SeekRaisesSeekedOnceWithTheDeliveredTick()
+        {
+            StartClient(CreateReplay());
+            yield return WaitFor(() => _client.Tick >= 0);
+            _client.ReplayControl.SetIsPlaying(false);
+            var raised = new List<long>();
+            _client.Replay.Seeked += raised.Add;
+
+            _client.ReplayControl.JumpToTick(10);
+            for (var i = 0; i < 5; i++)
+                yield return null;
+
+            Assert.That(raised, Is.EqualTo(new[] { _matchClient.InstalledTick }));
+            Assert.That(raised[0], Is.LessThanOrEqualTo(10));
+        }
+
+        [Test]
+        public void SeekBeforeTheReplayStartsRaisesNoSeeked()
+        {
+            StartClient(CreateReplay());
+            var raised = new List<long>();
+            _client.Replay.Seeked += raised.Add;
+
+            _client.ReplayControl.JumpToTick(10);
+
+            Assert.That(_matchClient.HasStarted, Is.False);
+            Assert.That(raised, Is.Empty);
+        }
+
+        [UnityTest]
         public IEnumerator MatchEndedFiresOncePerPassToTheEnd()
         {
             StartClient(CreateReplay());

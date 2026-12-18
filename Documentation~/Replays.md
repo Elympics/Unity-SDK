@@ -41,6 +41,9 @@ In the Editor, the Replay Controller drives play, pause and seeking.
 - **Read the speed** with `IElympics.Replay` (null outside replays): `Replay.Speed`, and `Replay.SpeedChanged`, raised on the main thread after each
   actual change, with the new value. In a server-role replay the speed stays 1 and the event never fires. Both work whether or not the game defined
   `ELYMPICS_DISABLE_REPLAY_TIME_SCALE`. In C# 9, subscribe with `if (Elympics.Replay is { } replay) replay.SpeedChanged += ...;`.
+- **React to a seek** with `Replay.Seeked`, raised on the main thread after a seek has installed the recorded state, with the tick now shown.
+  Games whose client logic latches on match end (state machines, end flags) reset it there, since a seek back from the end leaves them in the
+  ended state. It is client-role only, and a seek before the replay starts (which only picks the start tick) doesn't raise it.
 - **A page-side clock warp is invisible to the SDK.** A web page that speeds up the player's clock (today's JoyFlick URL launches) makes
   `Replay.Speed` read 1, while Unity's frame time is warped too.
 - **Game logic in `ElympicsUpdate` must not use `Time.deltaTime` anyway.** Use the tick duration; `Time.timeScale` only matters for

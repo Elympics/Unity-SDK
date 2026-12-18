@@ -25,6 +25,27 @@ namespace Elympics
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics() => Shutdown();
 
+#if !UNITY_EDITOR
+        /// <summary>A replay host shows its own page, so the Unity logo is skipped for a replay launch. Live games keep it.</summary>
+        /// <remarks>A stop before the splash screen starts may be ignored, so it is repeated before the first scene loads.</remarks>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSplashScreen)]
+        private static void StopSplashScreenForReplayBeforeSplashScreen() => StopSplashScreenForReplay(onlyWhileRunning: false);
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void StopSplashScreenForReplayBeforeSceneLoad() => StopSplashScreenForReplay(onlyWhileRunning: true);
+
+        private static void StopSplashScreenForReplay(bool onlyWhileRunning)
+        {
+            var launchMode = ParameterList.ReadLaunchMode(System.Environment.GetEnvironmentVariables(), System.Environment.GetCommandLineArgs(),
+                ElympicsJsApi.GetUrlQuery(), ElympicsJsApi.GetElympicsUrlQuery());
+            if (LaunchDataFromParameters.Normalize(launchMode) != LaunchDataFromParameters.SnapshotReplay)
+                return;
+            if (onlyWhileRunning && UnityEngine.Rendering.SplashScreen.isFinished)
+                return;
+            UnityEngine.Rendering.SplashScreen.Stop(UnityEngine.Rendering.SplashScreen.StopBehavior.StopImmediate);
+        }
+#endif
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         internal static void Create()
         {

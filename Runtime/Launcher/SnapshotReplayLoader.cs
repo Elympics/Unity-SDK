@@ -57,11 +57,16 @@ namespace Elympics
                 }
                 catch (Exception e) when (e is not OperationCanceledException)
                 {
-                    return Result.Failed(ElympicsLaunchErrorCode.ConnectionFailed, $"Could not download replay {data.Path}: {e.Message}");
+                    var reason = IsBlobOutsideWebGl(data.Path) ? "blob: URLs load only in WebGL builds" : e.Message;
+                    return Result.Failed(ElympicsLaunchErrorCode.ConnectionFailed, $"Could not download replay {data.Path}: {reason}");
                 }
+                if (bytes == null || bytes.Length == 0)
+                    return Result.Failed(ElympicsLaunchErrorCode.InvalidPayload, EmptyMessage);
+                if (IsGzipped(bytes))
+                    return Result.Failed(ElympicsLaunchErrorCode.InvalidPayload, GzippedMessage);
                 try
                 {
-                    retriever = new InMemorySnapshotAnalysisRetriever(SnapshotDeserializer.DeserializeSnapshots(new MemoryStream(bytes)));
+                    retriever = new InMemorySnapshotAnalysisRetriever(SnapshotDeserializer.DeserializeSnapshots(new MemoryStream(bytes, 0, bytes.Length, false, true)));
                 }
                 catch (Exception e)
                 {
@@ -73,6 +78,8 @@ namespace Elympics
 #if UNITY_WEBGL && !UNITY_EDITOR
                 return Result.Failed(ElympicsLaunchErrorCode.UnsupportedMode, $"The replay path {ElympicsLaunchPlatform.NoLocalFilesMessage}.");
 #else
+                if (EditorSnapshotAnalysisRetriever.TryResolvePath(data.Path, out var resolvedPath, out _) && StartsWithGzipMagic(resolvedPath))
+                    return Result.Failed(ElympicsLaunchErrorCode.InvalidPayload, GzippedMessage);
                 try
                 {
                     retriever = new EditorSnapshotAnalysisRetriever(data.Path);
@@ -85,6 +92,38 @@ namespace Elympics
             }
             return Check(retriever, gameConfig);
         }
+
+        // GZipStream has failed on Unity WebGL with native-library errors, so the host decompresses.
+        internal const string GzippedMessage = "The replay file is gzipped; decompress it before loading.";
+
+        internal const string EmptyMessage = "The replay file is empty.";
+
+        private static bool IsBlobOutsideWebGl(string url)
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            return false;
+#else
+            return url.StartsWith(SnapshotReplayLaunchData.BlobScheme, StringComparison.OrdinalIgnoreCase);
+#endif
+        }
+
+        private static bool IsGzipped(byte[]? bytes) => bytes is { Length: >= 2 } && bytes[0] == 0x1F && bytes[1] == 0x8B;
+
+#if !(UNITY_WEBGL && !UNITY_EDITOR)
+        private static bool StartsWithGzipMagic(string path)
+        {
+            try
+            {
+                using var stream = File.OpenRead(path);
+                var header = new byte[2];
+                return stream.Read(header, 0, 2) == 2 && IsGzipped(header);
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+#endif
 
         private static Result Check(SnapshotAnalysisRetriever retriever, ElympicsGameConfig gameConfig) =>
             TryCheckVersion(retriever, gameConfig, out var failure) ? Result.Loaded(retriever) : Result.Failed(failure!.Code, failure.message);
@@ -109,7 +148,7 @@ namespace Elympics
         internal static bool TryCheckVersion(SnapshotAnalysisRetriever retriever, ElympicsGameConfig gameConfig, out ElympicsLaunchFailure? failure)
         {
             failure = null;
-            var replayVersion = retriever.RetrieveInitData().GameVersion;
+            var replayVersion = retriever.Replay.InitData.GameVersion;
             if (replayVersion == gameConfig.GameVersion)
                 return true;
             failure = new ElympicsLaunchFailure(ElympicsLaunchErrorCode.InvalidPayload,

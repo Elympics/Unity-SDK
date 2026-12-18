@@ -442,6 +442,27 @@ namespace Elympics.Tests
         }
 
         [Test]
+        public void ReplayReportParameterIsReadFromItsEnvironmentVariableQueryKeyAndArgument()
+        {
+            var parameter = new ParameterList().ReplayReport;
+
+            Assert.That(parameter.EnvironmentVariableName, Is.EqualTo("ELYMPICS_REPLAY_REPORT"));
+            Assert.That(parameter.QueryKey, Is.EqualTo("elympicsReplayReport"));
+            Assert.That(parameter.LongArgumentName, Is.EqualTo("elympics-replay-report"));
+        }
+
+        [Test]
+        public void ReplayReportParameterKeepsThePathAsGiven()
+        {
+            var parameter = new ParameterList().ReplayReport;
+            parameter.SetRawValue("C:/replays/out/report.json");
+
+            parameter.ValidateAndParseRawValue();
+
+            Assert.That(parameter.GetValue(), Is.EqualTo("C:/replays/out/report.json"));
+        }
+
+        [Test]
         public void CustomMatchmakingDataParameterParsesPairs()
         {
             var parameter = new ParameterList().CustomMatchmakingData;
@@ -520,6 +541,35 @@ namespace Elympics.Tests
                 Assert.DoesNotThrow(parameter.ValidateAndParseRawValue);
             else
                 _ = Assert.Throws<ArgumentException>(parameter.ValidateAndParseRawValue);
+        }
+
+        [TestCase("env", null, null, null, "env")]
+        [TestCase(null, "url", null, null, "url")]
+        [TestCase(null, null, "elympicsUrl", null, "elympicsUrl")]
+        [TestCase(null, null, null, "arg", "arg")]
+        [TestCase("env", "url", null, null, "url")]
+        [TestCase("env", "url", "elympicsUrl", null, "elympicsUrl")]
+        [TestCase("env", "url", "elympicsUrl", "arg", "arg")]
+        [TestCase(null, null, null, null, null)]
+        public void ReadLaunchModeFollowsTheInitializePrecedenceAndSources(string env, string url, string elympicsUrl, string arg, string expected)
+        {
+            var envVariables = new System.Collections.Hashtable();
+            if (env != null)
+                envVariables["ELYMPICS_LAUNCH_MODE"] = env;
+            var args = arg == null ? Array.Empty<string>() : new[] { $"--elympics-launch-mode={arg}" };
+            var urlQuery = new NameValueCollection();
+            if (url != null)
+                urlQuery["elympicsLaunchMode"] = url;
+            var elympicsUrlQuery = new NameValueCollection();
+            if (elympicsUrl != null)
+                elympicsUrlQuery["elympicsLaunchMode"] = elympicsUrl;
+
+            var read = ParameterList.ReadLaunchMode(envVariables, args, urlQuery, elympicsUrlQuery);
+
+            Assert.That(read, Is.EqualTo(expected));
+            var list = new ParameterList();
+            Assert.That(list.Initialize(envVariables, args, urlQuery, elympicsUrlQuery), Is.True);
+            Assert.That(list.LaunchMode.GetRawValue(), Is.EqualTo(read));
         }
     }
 }

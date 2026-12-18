@@ -28,5 +28,12 @@ namespace Elympics
 #else
             false;
 #endif
+
+        public static bool ReplayTimeScaleDisabled =>
+#if ELYMPICS_DISABLE_REPLAY_TIME_SCALE
+            true;
+#else
+            false;
+#endif
     }
 }

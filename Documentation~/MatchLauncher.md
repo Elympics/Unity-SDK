@@ -124,10 +124,19 @@ The custom matchmaking data sources are never merged: the first one that is set 
 **`SnapshotReplayLaunchData`**: `Path` is one of:
 
 - an http(s) URL, downloaded while the launch is loading. This works on every platform.
+- a `blob:` URL, such as a file a web page picked. It loads in WebGL builds only; elsewhere the launch fails with `ConnectionFailed`.
 - a local replay file, with or without its extension. On WebGL, a local path is `UnsupportedMode`.
 - a directory ending with a separator, in which case its newest replay is used.
 
 The replay must have been recorded with the game's current version.
+
+A replay plays in the client role. `UserId` (a GUID) or `Player` (an index) picks whose view to play: the player with that
+user ID, else the one with that index, else the lowest-numbered human player. The launch parameters are
+`ELYMPICS_REPLAY_USER_ID` and `ELYMPICS_REPLAY_PLAYER`. The user ID is optional and means only a user ID: a missing or blank
+value is no user ID, and a value that isn't a GUID (such as `0` or `1`) logs a warning and is ignored, never read as a player
+index and never a launch failure. The same goes for `UserId` in the host's snapshot replay launch data. The player index works alike: a missing, blank or negative value
+is no player (like `player` -1 in the host's launch data), and a value that isn't an integer logs a warning and is ignored. Both are read only in the `snapshotReplay` mode. A server build (`UNITY_SERVER`) re-simulates the match in the server role instead
+and writes a versioned JSON divergence report to the path in `ELYMPICS_REPLAY_REPORT`. See [Replays](Replays.md) for what game code must do to look right.
 
 ### Launch options
 
@@ -267,8 +276,12 @@ The `ELYMPICS_LAUNCH_MODE` parameter (`--elympics-launch-mode=…`, an environme
 `halfRemoteServer`, `singlePlayer` and `snapshotReplay`.
 
 Its data comes from the half-remote parameters (`--half-remote-url` (client only), `--half-remote-ip`, `--half-remote-port`,
-`--half-remote-player-index`), from `ELYMPICS_CUSTOM_MATCHMAKING_DATA` (see below) and from `ELYMPICS_REPLAY_PATH`
-(`--elympics-replay-path`, a path or URL). Everything else comes from `ElympicsGameConfig`.
+`--half-remote-player-index`), from `ELYMPICS_CUSTOM_MATCHMAKING_DATA` (see below), from `ELYMPICS_REPLAY_PATH`
+(`--elympics-replay-path`, a path or URL), from `ELYMPICS_REPLAY_USER_ID` and `ELYMPICS_REPLAY_PLAYER`
+(`--elympics-replay-user-id`, `--elympics-replay-player`), and from `ELYMPICS_REPLAY_REPORT` (`--elympics-replay-report`, a file or directory path for the
+server-role JSON divergence report, see [Replays](Replays.md)). Everything else comes from `ElympicsGameConfig`.
+
+A `snapshotReplay` process quits when the replay ends only in batchmode; otherwise it keeps running, so you can seek and watch again.
 
 `ELYMPICS_CUSTOM_MATCHMAKING_DATA` (`--elympics-custom-matchmaking-data=…`, or the URL query `elympicsCustomMatchmakingData`)
 sets the custom matchmaking data of a half-remote server or client, e.g. `--elympics-custom-matchmaking-data=:pub:seed=42;mode=fast`.

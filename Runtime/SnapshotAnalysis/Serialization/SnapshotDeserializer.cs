@@ -16,12 +16,9 @@ namespace Elympics.SnapshotAnalysis.Serialization
 
         private static Deserializer CreateMatchingDeserializer(string version)
         {
-            return version switch
-            {
-                SerializationUtil.LatestVersion => new LatestMessagePackDeserializer(),
-                //Legacy deserializers can be addede here in the future
-                _ => throw new ArgumentException($"Unknown deserializer version: {version}", nameof(version)),
-            };
+            return Array.IndexOf(SerializationUtil.ReadableVersions, version) >= 0
+                ? new LatestMessagePackDeserializer(Version.Parse(version))
+                : throw new ArgumentException($"Unknown deserializer version: {version}", nameof(version));
         }
 
         private abstract class Deserializer

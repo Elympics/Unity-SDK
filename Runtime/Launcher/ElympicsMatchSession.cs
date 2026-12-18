@@ -102,5 +102,11 @@ namespace Elympics
             if (!Detached)
                 _owner.Disconnected(byServer);
         }
+
+        void IElympicsMatchLifecycleSink.MatchFailed(string message)
+        {
+            if (!Detached)
+                _owner.MatchFailed(message);
+        }
     }
 }

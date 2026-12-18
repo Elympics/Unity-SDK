@@ -13,6 +13,9 @@ namespace Elympics
         [Key(4)] public long SentOnTick { get; set; }
         [Key(5)] public long ExecuteNotBeforeTick { get; set; }
 
+        /// <summary>Where the server received this message from. Only set for the replay log.</summary>
+        [IgnoreMember] internal SnapshotAnalysis.ReplayRpcOrigin ReplayOrigin;
+
         public override string ToString() =>
             $"{nameof(ElympicsRpcMessage)}: Caller network ID {NetworkId}, RPC method ID {MethodId}, arguments count {Arguments.Length}";
     }

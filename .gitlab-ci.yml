@@ -3,7 +3,9 @@ variables:
   DOTNET_VERSION: "8.0"
   DOTNET_ROOT: /usr/share/dotnet
   MESSAGEPACK_VERSION: "2.5.124"
+  # A new protoc or yq version also needs its file in the package registry, see download_package.sh.
   PROTOC_VERSION: "34.1"
+  PROTOC_SHA256: "af27ea66cd26938fe48587804ca7d4817457a08350021a1c6e23a27ccc8c6904"
   UNITY_ACTIVATION_FILE: ./unity3d.alf
   YQ_VERSION: "v4.54.1"
   YQ_SHA256: "8e34fc298390875de416e6a4afcb8cabeceb25d9aa8506c1a2f9353cf702ea5f"
@@ -16,6 +18,8 @@ variables:
   PACKAGE_DIR: ${UNITY_DIR}/Packages/com.daftmobile.elympics
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
   FF_ENABLE_BASH_EXIT_CODE_CHECK: 1
+  # A clone or fetch that fails, e.g. while GitLab is briefly unreachable, is tried again.
+  GET_SOURCES_ATTEMPTS: 3
   ASSEMBLY_INFO_FILES: |-
     Runtime/AssemblyInfo.cs
     Editor/AssemblyInfo.cs
@@ -49,6 +53,8 @@ stages:
 
 default:
   cache: {}
+  # A newer pipeline on the same branch cancels this one. Jobs that push or publish opt out.
+  interruptible: true
   tags:
     - docker
 
@@ -105,6 +111,14 @@ workflow:
       when: never
     - !reference [.cond.code, rules]
 
+# Jobs for Unity versions other than UNITY_VERSION skip feature-branch pushes. To run them on a feature branch, run a
+# pipeline for it from the UI (Build > Pipelines > New pipeline).
+.cond.code.license.other_unity_versions:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE != "web" && $CI_COMMIT_BRANCH !~ /^(develop|main|(release|hotfix)\/v[0-9]+\.[0-9]+\.[0-9]+)$/'
+      when: never
+    - !reference [.cond.code.license, rules]
+
 .skip_if_tested:
   before_script: &skip_if_tested
     - 'if [ "$SKIP_CODE_JOBS" = 1 ]; then echo "Skipped: develop already tested this code"; exit 0; fi'
@@ -144,12 +158,14 @@ workflow:
 
 .unity_image:
   image: unityci/editor:ubuntu-$UNITY_VERSION-$UNITY_ARCH
-  # Retry once on a Unity crash (exit 134/139) or a timeout.
+  # Retry once on a Unity crash (exit 134/139), a build tool killed for lack of memory (75, see unity_editor.sh) or a
+  # timeout.
   retry:
     max: 1
     when:
       - job_execution_timeout
     exit_codes:
+      - 75
       - 134
       - 139
 
@@ -175,9 +191,6 @@ workflow:
 .bash_image:
   image: bash
 
-.ubuntu_image:
-  image: ubuntu
-
 .unity_default:
   before_script: &unity_default_before_script
     - ./.scripts/ci/before_script.sh
@@ -189,17 +202,16 @@ workflow:
 
 .install_yq:
   script: &install_yq
-    - wget -qO /usr/local/bin/yq "https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}/yq_linux_amd64"
-      && echo "${YQ_SHA256}  /usr/local/bin/yq" | sha256sum -c -
+    - ./.scripts/ci/download_package.sh yq "$YQ_VERSION" yq_linux_amd64 "$YQ_SHA256"
+      "https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}/yq_linux_amd64" /usr/local/bin/yq
       && chmod +x /usr/local/bin/yq
 
 .install_dotnet:
   script: &install_dotnet
     # The Unity 6 image is Ubuntu 22.04; Microsoft's install script avoids mixing its apt repo with Ubuntu's .NET packages.
     - wget -q https://dot.net/v1/dotnet-install.sh -O /tmp/dotnet-install.sh && bash /tmp/dotnet-install.sh --channel $DOTNET_VERSION --install-dir "$DOTNET_ROOT"
+    # The image's libicu70 provides ICU; invariant globalization would change mpc's culture-sorted output.
     - ln -sf "$DOTNET_ROOT/dotnet" /usr/local/bin/dotnet
-    # .NET needs ICU; invariant globalization would change mpc's culture-sorted output.
-    - apt-get update && apt-get install -y --no-install-recommends libicu-dev
 
 get-package-version:
   extends:
@@ -260,7 +272,8 @@ detect-tested-release-merge:
   variables:
     GIT_DEPTH: 0
   before_script:
-    - apk add --no-cache bash git curl jq
+    # Alpine's built-in wget lacks the options download_package.sh uses.
+    - apk add --no-cache bash git curl jq wget
     - *install_yq
   script:
     - ./.scripts/ci/detect_tested_release_merge.sh skip.env
@@ -323,7 +336,9 @@ create-testing-project:
     expire_in: 1 hour
 
 create-testing-project:newest:
-  extends: create-testing-project
+  extends:
+    - create-testing-project
+    - .cond.code.license.other_unity_versions
   variables:
     UNITY_VERSION: $NEWEST_UNITY_VERSION
 
@@ -372,7 +387,9 @@ build:sample:
     - ./.scripts/ci/build_sample.sh
 
 build:sample:newest:
-  extends: build:sample
+  extends:
+    - build:sample
+    - .cond.code.license.other_unity_versions
   needs:
     - job: detect-tested-release-merge
       optional: true
@@ -385,13 +402,14 @@ build:sample:newest:
     - .unity_image
     - .cond.code.license
   stage: test
+  timeout: 40m
   needs:
     - job: detect-tested-release-merge
       optional: true
     - job: create-testing-project
   before_script:
     - *unity_code_before_script
-    - apt-get update && apt-get install -y --no-install-recommends jq xsltproc
+    - ./.scripts/ci/install_xsltproc.sh
   script:
     - ./.scripts/ci/test.sh
   artifacts:
@@ -441,13 +459,14 @@ test:disable-defines:
       - TEST_PLATFORM: [editmode, playmode]
   script:
     - *install_yq
-    - ./.scripts/ci/set_scripting_defines.sh "ELYMPICS_LAZY_WEBRTC_CONTEXT;ELYMPICS_DISABLE_BUILD_SCENE_VALIDATION;ELYMPICS_DISABLE_RUN_IN_BACKGROUND;ELYMPICS_DISABLE_PHYSICS2D_SCENE_CHECK"
+    - ./.scripts/ci/set_scripting_defines.sh "ELYMPICS_LAZY_WEBRTC_CONTEXT;ELYMPICS_DISABLE_BUILD_SCENE_VALIDATION;ELYMPICS_DISABLE_RUN_IN_BACKGROUND;ELYMPICS_DISABLE_PHYSICS2D_SCENE_CHECK;ELYMPICS_DISABLE_REPLAY_TIME_SCALE"
     - ./.scripts/ci/test.sh
 
 test:editmode:unity-versions:
   extends:
     - .test
     - .library_cache
+    - .cond.code.license.other_unity_versions
   # Compiles and runs EditMode tests around the version cut-offs: 6.4 (hierarchy EntityId event) and 6.5 (Unity's own Unsafe).
   image: unityci/editor:ubuntu-$TEST_UNITY_VERSION-base-3
   needs:
@@ -471,7 +490,9 @@ test:editmode:unity-versions:
     - ./.scripts/ci/test.sh
 
 test:editmode:newest:
-  extends: .test
+  extends:
+    - .test
+    - .cond.code.license.other_unity_versions
   needs:
     - job: detect-tested-release-merge
       optional: true
@@ -528,7 +549,6 @@ verify-formatting:
   before_script:
     - *unity_code_before_script
     - *install_dotnet
-    - apt-get install -y --no-install-recommends jq
   script:
     # Library/ comes from create-testing-project, so Unity resolves packages and writes the csprojs here.
     - ./.scripts/ci/generate_solution_files.sh
@@ -554,7 +574,6 @@ audit:project-auditor:
     GIT_DEPTH: 1
   before_script:
     - *unity_code_before_script
-    - apt-get update && apt-get install -y --no-install-recommends jq
   script:
     - ./.scripts/ci/project_auditor.sh
   artifacts:
@@ -592,7 +611,7 @@ verify-messagepack-generated:
 
 verify-compiled-protos:
   extends:
-    - .unity_image
+    - .node_image
     - .cond.code.license
   stage: verify
   needs:
@@ -607,8 +626,8 @@ verify-compiled-protos:
   cache: []
   before_script:
     - *skip_if_tested
-    - apt-get update && apt-get install -y --no-install-recommends unzip
-    - wget "https://github.com/protocolbuffers/protobuf/releases/download/v${PROTOC_VERSION}/protoc-${PROTOC_VERSION}-linux-x86_64.zip" -O protoc.zip
+    - ./.scripts/ci/download_package.sh protoc "$PROTOC_VERSION" "protoc-${PROTOC_VERSION}-linux-x86_64.zip" "$PROTOC_SHA256"
+      "https://github.com/protocolbuffers/protobuf/releases/download/v${PROTOC_VERSION}/protoc-${PROTOC_VERSION}-linux-x86_64.zip" protoc.zip
     - unzip -o protoc.zip -d /usr/local
   script:
     - cd "$PROTO_SCHEMAS_DIR"
@@ -621,6 +640,7 @@ verify-compiled-protos:
     expire_in: 1 day
 
 create-changelog:
+  interruptible: false
   extends:
     - .node_image
     - .cond.releasebranch
@@ -637,10 +657,10 @@ create-changelog:
     - git remote remove gitlab_origin || true
     - git remote add gitlab_origin https://oauth2:$GITLAB_ACCESS_TOKEN@$CI_SERVER_HOST/$CI_PROJECT_NAMESPACE/$CI_PROJECT_NAME
   script:
-    - ./.scripts/ci/bump_version_and_generate_changelog.sh || exit 137
+    # The bot pushes its bump with ci.skip, so later pipelines of a release branch (from the next push on) find the version already bumped.
+    - 'if [ "$BRANCH_VERSION" = "$PACKAGE_VERSION" ]; then echo "package.json already has $PACKAGE_VERSION"; exit 0; fi'
+    - ./.scripts/ci/bump_version_and_generate_changelog.sh
     - ./.scripts/ci/commit_changelog_and_version.sh
-  allow_failure:
-    exit_codes: 137
 
 get-changelog-for-release:
   extends:
@@ -673,7 +693,7 @@ get-changelog-for-release:
 check-if-release-possible:
   extends:
     - .cond.release.auto
-    - .ubuntu_image
+    - .node_image
   stage: pre-release
   needs:
     - job: get-package-version
@@ -707,12 +727,11 @@ check-if-release-possible:
     - job: test:disable-defines
       artifacts: false
       optional: true
-  before_script:
-    - apt-get update && apt-get install -y --no-install-recommends git
   script:
     - ./.scripts/ci/ensure_tag_does_not_exist.sh $RELEASE_TAG_VERSION
 
 release:gitlab:
+  interruptible: false
   stage: release
   image: registry.gitlab.com/gitlab-org/release-cli:latest
   extends:
@@ -727,13 +746,3 @@ release:gitlab:
   release:
     tag_name: $RELEASE_TAG_VERSION
     description: ./release.description
-
-release:github:
-  stage: release
-  image: ghcr.io/supportpal/github-gh-cli:latest
-  extends:
-    - .cond.release.post
-  needs:
-    - job: get-changelog-for-release
-  script:
-    - gh release create "$CI_COMMIT_TAG" -t "$CI_COMMIT_TAG" -F ./release.description --repo "$GH_REPO" --verify-tag

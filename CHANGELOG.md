@@ -1,3 +1,41 @@
+## [0.32.0](https://github.com/Elympics/Unity-SDK/compare/v0.31.1...v0.32.0) (2026-12-18)
+
+
+### Features
+
+* Replay matches in the client role: the game runs its own client code with the recorded inputs of the chosen player (picked with ELYMPICS_REPLAY_USER_ID or ELYMPICS_REPLAY_PLAYER), the recorded snapshots correct it as in a live match, nothing is sent, and the Editor's Replay Controller plays, pauses and seeks. Games check IElympics.IsReplay, and PlayPad is told when a replay is playing ([003e7bf](https://github.com/Elympics/Unity-SDK/commit/003e7bf7d22a09a374067abec5551430fbe17bad), [c2ea6ab](https://github.com/Elympics/Unity-SDK/commit/c2ea6abcbe33cabc75b1f24eacd34b08eaaab65f))
+* Let games follow the replay speed through IElympics.Replay (ReplayParams.Speed and SpeedChanged) and react to a seek with ReplayParams.Seeked. Time.timeScale follows the speed unless ELYMPICS_DISABLE_REPLAY_TIME_SCALE is defined ([3c4003f](https://github.com/Elympics/Unity-SDK/commit/3c4003f99536920affe1d374c96e07b03b719edf), [316dfa2](https://github.com/Elympics/Unity-SDK/commit/316dfa2674645150b3e5c231207659e06a6c3f60), [a7c8bc3](https://github.com/Elympics/Unity-SDK/commit/a7c8bc3507e40ae1f1c4bb49ad592e3d9135d34f))
+* Re-simulate server-role replays (server builds and the Editor's "Server view") from the recorded state, callbacks, RPCs and inputs, and write the first divergence per behaviour and field to a versioned JSON report, by default <replay file>.report.json ([03aa5f7](https://github.com/Elympics/Unity-SDK/commit/03aa5f74588548440e0b564eb10115a4cd8f18c0), [42ecbb5](https://github.com/Elympics/Unity-SDK/commit/42ecbb55ea4b4aab9039ffb83443db4f872cb8a0))
+* Record applied inputs, received packets, RPCs, dispatched callbacks and the match end in replay format 0.3.0. Files in format 0.2.0 still load ([0be8042](https://github.com/Elympics/Unity-SDK/commit/0be804221ecf33df7036507584d886cd3ab89878))
+* Let hosts control a replay (play, stop, speed, seeking), open replays at the game start, and skip the Unity splash screen in replays launched with elympicsLaunchMode=snapshotReplay ([8066e2c](https://github.com/Elympics/Unity-SDK/commit/8066e2c01420d8eb3bb011678ee5d1b5132370c4))
+* Run connection, authentication, match and server player callbacks at a dispatch point inside the tick, in tick order, so a replay can record them ([4cdf221](https://github.com/Elympics/Unity-SDK/commit/4cdf221e0a7239fc9acd9b85f7487437507c424d))
+* Tell renderers when the state jumped, with RenderData.Snap ([b29f679](https://github.com/Elympics/Unity-SDK/commit/b29f679465a8cea83e5c75d7137273387e085ba7))
+* Scroll the replay tick list to the current and the selected tick ([2fc6044](https://github.com/Elympics/Unity-SDK/commit/2fc60447f1e7c9478cc1872ea31652ffb44617e8))
+* Show live synced values for the installed tick in the replay Tick data panel ([68de1d3](https://github.com/Elympics/Unity-SDK/commit/68de1d3f0fe82590a0699852c90df42b10866545))
+
+
+### Bug Fixes 🪲
+
+* Ignore a WebRTC data channel that closes during a send ([c30777f](https://github.com/Elympics/Unity-SDK/commit/c30777fbc804ff5b46447110e2e1a18e2463c3ea))
+* Restore recorded player indexes when reading a replay ([9f23794](https://github.com/Elympics/Unity-SDK/commit/9f23794313874888ac22f7084fd824d0696cf1bd))
+* Keep who a behaviour is predictable for when reading replay metadata ([9d48de0](https://github.com/Elympics/Unity-SDK/commit/9d48de081ddbe8a427bd0104c28a028e0cdff6a9))
+
+
+### Code Refactoring
+
+* Pass the loaded replay to IReplayManipulator.LoadReplay as a SnapshotReplayData, and expose it from the replay retriever as one Replay property ([b10c286](https://github.com/Elympics/Unity-SDK/commit/b10c2860a1a3af99315d7efdfe6464616f632589), [3f64f95](https://github.com/Elympics/Unity-SDK/commit/3f64f95ca6eb7a978a43541c9c5afb33dba9a5c7))
+
+
+### BREAKING CHANGES :warning:
+
+* OnStandaloneClientInit, OnSynchronized, OnConnected, OnConnectingFailed, OnDisconnectedByServer, OnDisconnectedByClient, OnAuthenticated, OnAuthenticatedFailed, OnMatchJoined, OnMatchJoinedFailed, OnMatchEnded, OnGameStartMoved, OnPlayerConnected and OnPlayerDisconnected no longer run on the next frame. They run once per tick at a dispatch point: on a client right before the received RPCs, on the server right before OnGameStarted. A client frame without a tick (before it connects, or while its prediction is blocked) and a server after the match end still run them in that frame.
+* Replays run in the client role. IElympics gains IsReplay and Replay (null outside replays), so custom implementations must add them. ElympicsBase.IsReplay is no longer virtual, and ElympicsServer.IsClient is no longer true in a replay.
+* The state-only replay mode is removed, together with NullReplayManipulator. A server-role replay re-simulates each tick and writes the JSON divergence report instead.
+* IReplayManipulator.LoadReplay takes SnapshotReplayData instead of ReplayData, which is removed.
+* Replays are written in format 0.3.0 (SerializationUtil.LatestVersion), which earlier SDK versions can't load. SnapshotAnalysisUtils, ElympicsBehavioursManager.AddStateMetaData and ElympicsBehaviourMetadata.WithStateMetadata are removed.
+
+
+
 ## [0.31.1](https://github.com/Elympics/Unity-SDK/compare/v0.31.0...v0.31.1) (2026-12-14)
 
 

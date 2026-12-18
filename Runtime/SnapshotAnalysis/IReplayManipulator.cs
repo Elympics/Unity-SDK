@@ -1,10 +1,8 @@
-using System.Collections.Generic;
-
 namespace Elympics.SnapshotAnalysis
 {
     public interface IReplayManipulator
     {
-        void LoadReplay(IReplayManipulatorClient replayClient, ReplayData data);
+        void LoadReplay(IReplayManipulatorClient replayClient, SnapshotReplayData replay);
         /// <summary>Called when the match is torn down. The manipulator must not keep the client given to <see cref="LoadReplay"/>.</summary>
         void UnloadReplay();
         void SetCurrentTick(long tick);
@@ -14,11 +12,5 @@ namespace Elympics.SnapshotAnalysis
     {
         void SetIsPlaying(bool isPlaying);
         void JumpToTick(long tick);
-    }
-
-    public readonly struct ReplayData
-    {
-        public SnapshotSaverInitData InitData { get; init; }
-        public Dictionary<long, ElympicsSnapshotWithMetadata> Snapshots { get; init; }
     }
 }

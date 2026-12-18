@@ -8,6 +8,7 @@ using Elympics.Core.Logger;
 using Elympics.Cysharp.Threading.Tasks;
 using Elympics.GameEngine.Libraries.WebRtc;
 using Elympics.Replication;
+using Elympics.SnapshotAnalysis;
 using UnityEngine;
 
 namespace Elympics
@@ -58,6 +59,9 @@ namespace Elympics
                 world?.Dispose();
             });
             Try("reset behaviours manager statics", ElympicsBehavioursManager.ResetStatics);
+            ReplayPlayback.IsActive = false;
+            Try("restore time scale", ReplayPlayback.RestoreTimeScale);
+            Try("release replay controller", ReplayController.Release);
             Try("clear logger match state", () =>
             {
                 ElympicsLogger.State.ClearRoom();

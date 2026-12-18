@@ -20,14 +20,21 @@ namespace Elympics
             MinTick = 0;
         }
 
-        public bool TryAddData(T data)
+        public bool TryAddData(T data) => TryAddData(data, out _);
+
+        /// <param name="isDuplicate">Data for this tick was already added; the new data is dropped.</param>
+        internal bool TryAddData(T data, out bool isDuplicate)
         {
             lock (_inputs)
             {
+                isDuplicate = false;
                 if (!IsTickInRange(data.Tick))
                     return false;
                 if (_inputs.ContainsKey(data.Tick))
+                {
+                    isDuplicate = true;
                     return true;
+                }
                 _inputs[data.Tick] = data;
                 return true;
             }

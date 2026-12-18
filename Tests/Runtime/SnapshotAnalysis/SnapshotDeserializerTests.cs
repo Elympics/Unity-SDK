@@ -30,7 +30,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             await _sut.SerializeToStream(stream, initData);
 
             for (var i = 0; i < count; i++)
-                await _sut.SerializeToStream(stream,
+                await ReplayPackageChecksum.WritePackageAsync(_sut, stream,
                     new SnapshotSerializationPackage
                     {
                         Snapshots = new ElympicsSnapshotWithMetadata[]
@@ -62,8 +62,8 @@ namespace Elympics.Tests.SnapshotAnalysis
 
             await _sut.SerializeVersionToStream(stream, SerializationUtil.LatestVersion);
             await _sut.SerializeToStream(stream, CreateTestInitData());
-            await _sut.SerializeToStream(stream, new SnapshotSerializationPackage { Snapshots = new[] { first, second } });
-            await _sut.SerializeToStream(stream, new SnapshotSerializationPackage { Snapshots = new[] { third } });
+            await ReplayPackageChecksum.WritePackageAsync(_sut, stream, new SnapshotSerializationPackage { Snapshots = new[] { first, second } });
+            await ReplayPackageChecksum.WritePackageAsync(_sut, stream, new SnapshotSerializationPackage { Snapshots = new[] { third } });
 
             stream.Position = 0;
             var deserialized = SnapshotDeserializer.DeserializeSnapshots(stream);
@@ -93,9 +93,9 @@ namespace Elympics.Tests.SnapshotAnalysis
             MemoryStream stream = new();
             await _sut.SerializeVersionToStream(stream, SerializationUtil.LatestVersion);
             await _sut.SerializeToStream(stream, CreateTestInitData());
-            await _sut.SerializeToStream(stream, new SnapshotSerializationPackage { Snapshots = new[] { CreateTestSnapshot(0) } });
-            await _sut.SerializeToStream(stream, new SnapshotSerializationPackage { Snapshots = new[] { CreateTestSnapshot(1) }, GameStartTick = 40 });
-            await _sut.SerializeToStream(stream, new SnapshotSerializationPackage { Snapshots = new[] { CreateTestSnapshot(2) } });
+            await ReplayPackageChecksum.WritePackageAsync(_sut, stream, new SnapshotSerializationPackage { Snapshots = new[] { CreateTestSnapshot(0) } });
+            await ReplayPackageChecksum.WritePackageAsync(_sut, stream, new SnapshotSerializationPackage { Snapshots = new[] { CreateTestSnapshot(1) }, GameStartTick = 40 });
+            await ReplayPackageChecksum.WritePackageAsync(_sut, stream, new SnapshotSerializationPackage { Snapshots = new[] { CreateTestSnapshot(2) } });
 
             stream.Position = 0;
             var deserialized = SnapshotDeserializer.DeserializeSnapshots(stream);
@@ -109,7 +109,7 @@ namespace Elympics.Tests.SnapshotAnalysis
             MemoryStream stream = new();
             await _sut.SerializeVersionToStream(stream, SerializationUtil.LatestVersion);
             await _sut.SerializeToStream(stream, CreateTestInitData());
-            await _sut.SerializeToStream(stream, new SnapshotSerializationPackage { Snapshots = new[] { CreateTestSnapshot(0) } });
+            await ReplayPackageChecksum.WritePackageAsync(_sut, stream, new SnapshotSerializationPackage { Snapshots = new[] { CreateTestSnapshot(0) } });
 
             stream.Position = 0;
             var deserialized = SnapshotDeserializer.DeserializeSnapshots(stream);
@@ -149,8 +149,8 @@ namespace Elympics.Tests.SnapshotAnalysis
                 tickEndUtc,
                 new()
                 {
-                    new() { Name = "test", NetworkId = 27, PredictableFor = ElympicsPlayer.All, PrefabName = "test"},
-                    new() { Name = "test", NetworkId = 28, PredictableFor = ElympicsPlayer.All, PrefabName = "test"}
+                    new() { Name = "test", NetworkId = 27, PredictableFor = ElympicsPlayer.FromIndex(1), VisibleFor = ElympicsPlayer.World, NetUpdateInterval = 3, PrefabName = "test"},
+                    new() { Name = "test", NetworkId = 28, PredictableFor = ElympicsPlayer.All, VisibleFor = ElympicsPlayer.FromIndex(0), NetUpdateInterval = 1, PrefabName = "test"}
                 });
         }
 
@@ -159,16 +159,14 @@ namespace Elympics.Tests.SnapshotAnalysis
             public int Compare(object x, object y)
             {
                 var a = (ElympicsBehaviourMetadata)x;
-                var b = (ElympicsBehaviourMetadata)x;
+                var b = (ElympicsBehaviourMetadata)y;
 
                 var equal = a.Name == b.Name;
                 equal &= a.NetworkId == b.NetworkId;
                 equal &= a.PredictableFor == b.PredictableFor;
+                equal &= a.VisibleFor == b.VisibleFor;
+                equal &= a.NetUpdateInterval == b.NetUpdateInterval;
                 equal &= a.PrefabName == b.PrefabName;
-
-
-                if (!equal)
-                    return 1;
 
                 return equal ? 0 : 1;
             }

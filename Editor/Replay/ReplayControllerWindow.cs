@@ -22,7 +22,15 @@ namespace Elympics.Editor.Replay
         private TickDataDisplayer _tickDataDisplayer;
         private EditorReplayController _replayController;
 
-        static ReplayControllerWindow() => EditorSnapshotReplayInitializer.GetManipulator = () => GetWindow<ReplayControllerWindow>().ReplayManipulator;
+        [SerializeField] private bool _serverView;
+
+        static ReplayControllerWindow() => ReplayControllerHooks.Host = new EditorHost();
+
+        private sealed class EditorHost : IReplayEditorHost
+        {
+            public IReplayManipulator GetManipulator() => GetWindow<ReplayControllerWindow>().ReplayManipulator;
+            public bool UseServerView => HasOpenInstances<ReplayControllerWindow>() && GetWindow<ReplayControllerWindow>()._serverView;
+        }
 
         [MenuItem(MenuPath)]
         public static void OpenWindow() => _ = GetWindow<ReplayControllerWindow>();
@@ -31,6 +39,14 @@ namespace Elympics.Editor.Replay
         {
             minSize = MinWindowSize;
             titleContent = new GUIContent(EditorTitle);
+
+            var serverViewToggle = new Toggle("Server view")
+            {
+                tooltip = "Re-simulate the recorded match with the game's server code and report where it diverges. Applies to the next replay.",
+                value = _serverView,
+            };
+            _ = serverViewToggle.RegisterValueChangedCallback(change => _serverView = change.newValue);
+            rootVisualElement.Add(serverViewToggle);
 
             uxml.CloneTree(rootVisualElement);
 

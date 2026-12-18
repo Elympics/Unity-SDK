@@ -108,5 +108,8 @@ namespace Elympics
         /// </summary>
         /// <returns>Null if this launcher isn't limited to the parameter match or isn't idle.</returns>
         internal abstract IElympicsMatchLifecycleSink? TrackParameterMatch();
+
+        /// <summary>Makes <see cref="ActiveLaunchData"/> report the match tracked by <see cref="TrackParameterMatch"/>.</summary>
+        internal abstract void SetParameterMatchData(LaunchData data);
     }
 }

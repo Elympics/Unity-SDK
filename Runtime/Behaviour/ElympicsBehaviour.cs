@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Reflection;
 using Elympics.Communication.Models.Public;
 using Elympics.Core.Logger;
@@ -314,19 +313,19 @@ namespace Elympics
             return bytes;
         }
 
-        // returns name list of components and their ElympicsVars with values
-        internal List<(string, List<(string, string)>)> GetStateMetadata()
+#if UNITY_EDITOR
+        internal void AppendStateValues(System.Text.StringBuilder builder)
         {
-            var metadata = new List<(string, List<(string, string)>)>();
             foreach (var (componentName, vars) in _backingFieldsByComponents)
             {
-                var varsWithValues = vars.Select(elympicsVar => (_backingFieldsNames[elympicsVar], elympicsVar.ToString())).ToList();
+                if (_backingFieldsByComponents.Count > 1)
+                    _ = builder.Append(' ').Append(componentName).AppendLine(":");
 
-                metadata.Add((componentName, varsWithValues));
+                foreach (var elympicsVar in vars)
+                    _ = builder.Append("    - ").Append(_backingFieldsNames[elympicsVar]).Append(" = ").Append(elympicsVar).AppendLine();
             }
-
-            return metadata;
         }
+#endif
 
         internal void ApplyState(byte[] data, bool ignoreTolerance = false)
         {
@@ -344,36 +343,71 @@ namespace Elympics
         internal bool AreStatesEqual(byte[] data1, byte[] data2, long tick, out string mismatchDetail)
         {
             mismatchDetail = null;
+            if (AreStatesEqual(data1, data2, out var componentName, out var fieldName, out var difference1, out var difference2))
+                return true;
+#if !ELYMPICS_PRODUCTION
+            mismatchDetail = $"State not equal on field {fieldName} of {componentName} component "
+                + $"attached to {gameObject.name} game object with network ID: {networkId} in history tick {tick}. "
+                + $"Last simulated tick: {Elympics.Tick}. State in history: '{difference1}' received state: '{difference2}'.";
+            if (!ElympicsBase.IsServer)
+                ElympicsLogger.WithUnityContext(this).LogWarning(mismatchDetail);
+#endif
+            return false;
+        }
+
+        /// <summary>Stops at the first differing field, which it names with its component.</summary>
+        internal bool AreStatesEqual(byte[] data1, byte[] data2, out string componentName, out string fieldName, out string difference1, out string difference2)
+        {
+            var areEqual = CompareStates(data1, data2, null, out var first);
+            componentName = first.Component;
+            fieldName = first.Field;
+            difference1 = first.Value1;
+            difference2 = first.Value2;
+            return areEqual;
+        }
+
+        /// <summary>Adds every differing field to <paramref name="differences"/>.</summary>
+        internal bool CollectStateDifferences(byte[] data1, byte[] data2, List<StateDifference> differences) =>
+            CompareStates(data1, data2, differences, out _);
+
+        private bool CompareStates(byte[] data1, byte[] data2, List<StateDifference> differences, out StateDifference first)
+        {
+            first = default;
             _memoryStream1.Write(data1, 0, data1.Length);
             _ = _memoryStream1.Seek(0, SeekOrigin.Begin);
             _memoryStream2.Write(data2, 0, data2.Length);
             _ = _memoryStream2.Seek(0, SeekOrigin.Begin);
 
-            // bool areEqual = _backingFields.All(backingField => backingField.Equals(_binaryReader1, _binaryReader2));
-            // todo use in future for debug mode ~pprzestrzelski 06.06.2022
             var areEqual = true;
-            foreach (var (componentName, backingFields) in _backingFieldsByComponents)
+            try
             {
-                foreach (var backingField in backingFields)
-                    if (!backingField.Equals(_binaryReader1, _binaryReader2, out var difference1, out var difference2))
+                for (var componentIndex = 0; componentIndex < _backingFieldsByComponents.Count; componentIndex++)
+                {
+                    var (component, backingFields) = _backingFieldsByComponents[componentIndex];
+                    foreach (var backingField in backingFields)
                     {
-#if !ELYMPICS_PRODUCTION
-                        mismatchDetail = $"State not equal on field {_backingFieldsNames[backingField]} of {componentName} component "
-                            + $"attached to {gameObject.name} game object with network ID: {networkId} in history tick {tick}. "
-                            + $"Last simulated tick: {Elympics.Tick}. State in history: '{difference1}' received state: '{difference2}'.";
-                        if (!ElympicsBase.IsServer)
-                            ElympicsLogger.WithUnityContext(this).LogWarning(mismatchDetail);
-#endif
+                        if (backingField.Equals(_binaryReader1, _binaryReader2, out var difference1, out var difference2))
+                            continue;
+                        var difference = new StateDifference(component, componentIndex, _backingFieldsNames[backingField], difference1, difference2);
+                        if (areEqual)
+                            first = difference;
                         areEqual = false;
-                        break;
+                        if (differences == null)
+                            break;
+                        differences.Add(difference);
+                        if (backingField is IPartiallyReadingVar)
+                            return false;
                     }
 
-                if (!areEqual)
-                    break;
+                    if (!areEqual && differences == null)
+                        break;
+                }
             }
-
-            _ = _memoryStream1.Seek(0, SeekOrigin.Begin);
-            _ = _memoryStream2.Seek(0, SeekOrigin.Begin);
+            finally
+            {
+                _ = _memoryStream1.Seek(0, SeekOrigin.Begin);
+                _ = _memoryStream2.Seek(0, SeekOrigin.Begin);
+            }
             return areEqual;
         }
 

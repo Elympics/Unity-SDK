@@ -18,6 +18,7 @@ namespace Elympics.SnapshotAnalysis.Retrievers
             {
                 using var stream = new FileStream(resolvedPath, FileMode.Open, FileAccess.Read);
                 Replay = SnapshotDeserializer.DeserializeSnapshots(stream);
+                SourcePath = resolvedPath;
             }
             catch (Exception e)
             {

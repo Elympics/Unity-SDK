@@ -3,11 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Text.RegularExpressions;
-using System.Threading;
-using Elympics.Communication.Models.Public;
-using Elympics.Cysharp.Threading.Tasks;
 using Elympics.Replication;
-using MatchTcpClients.Synchronizer;
 using MessagePack;
 using NUnit.Framework;
 using UnityEngine;
@@ -165,6 +161,22 @@ namespace Elympics.Tests
         }
 
         [UnityTest]
+        public IEnumerator CallbackRunsInATickOfAStartedClientWhosePredictionIsBlocked()
+        {
+            typeof(ElympicsClient).GetField("_started", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(_client, true);
+            yield return ReceiveStartDelay(3);
+            _client.MarkReady();
+            _client.SendReadyIfPending(Tick);
+            _matchClient.RaiseGameStart(new ElympicsGameStartMessage { StartTick = Tick + 5 });
+
+            var deadline = Time.realtimeSinceStartup + 2f;
+            while (_handler.Moves.Count == 0 && Time.realtimeSinceStartup < deadline)
+                yield return null;
+
+            Assert.That(_handler.Moves, Is.EqualTo(new[] { (Tick + 3, Tick + 5) }));
+        }
+
+        [UnityTest]
         public IEnumerator StartEqualToThePredictionDoesNotCallOnGameStartMoved()
         {
             yield return ReceiveStartDelay(3);
@@ -287,6 +299,14 @@ namespace Elympics.Tests
             LogAssert.Expect(LogType.Error, new Regex("server's prefab registry .* differs from this client's.*Fix:"));
         }
 
+        [UnityTest]
+        public IEnumerator CallbackRaisedBeforeTheFirstSnapshotRunsWithoutATick()
+        {
+            yield return null;
+
+            Assert.That(_handler.StandaloneClientInits, Is.EqualTo(1));
+        }
+
         [Test]
         public void GameStartUtcIsServerOnly() => _ = Assert.Throws<SupportedOnlyByServerException>(() => _ = _client.GameStartUtc);
 
@@ -313,82 +333,21 @@ namespace Elympics.Tests
             yield return null;
         }
 
+        /// <remarks>Game callbacks such as <see cref="IGameStartHandler.OnGameStartMoved"/> run at the tick's dispatch point, called here directly.</remarks>
         private IEnumerator ReceiveGameStart(long startTick)
         {
             _matchClient.RaiseGameStart(new ElympicsGameStartMessage { StartTick = startTick });
             yield return null;
+            _client.DispatchTickCallbacks();
         }
 
-        private class RecordingGameStartHandler : MonoBehaviour, IGameStartHandler
+        private class RecordingGameStartHandler : MonoBehaviour, IGameStartHandler, IClientHandlerGuid
         {
             public List<(long Predicted, long Actual)> Moves { get; } = new();
+            public int StandaloneClientInits { get; private set; }
+            void IClientHandlerGuid.OnStandaloneClientInit(InitialMatchPlayerDataGuid data) => StandaloneClientInits++;
             public void OnGameStarted(long startTick) { }
             public void OnGameStartMoved(long predictedStartTick, long actualStartTick) => Moves.Add((predictedStartTick, actualStartTick));
-        }
-
-        private class FakeMatchClient : IMatchClient
-        {
-            public int SendReadyCalls { get; private set; }
-            public long? LastReadyTick { get; private set; }
-            public bool ThrowOnNextSendReady { get; set; }
-
-#pragma warning disable CS0067 // The client only subscribes to these.
-            public event Action<TimeSynchronizationData> Synchronized;
-            public event Action<ElympicsSnapshot> SnapshotReceived;
-            public event Action<ElympicsRpcMessageList> RpcMessageListReceived;
-            public event Action<ElympicsGameStartMessage> GameStartReceived;
-            public event Action<ElympicsStartDelayMessage> StartDelayReceived;
-#pragma warning restore CS0067
-            public event Action<ElympicsServerHelloMessage> ServerHelloReceived;
-
-            public List<string> SentClientHellos { get; } = new();
-
-            public void SendClientHello(string prefabRegistryHash) => SentClientHellos.Add(prefabRegistryHash);
-
-            public void ReceiveServerHello(string prefabRegistryHash) =>
-                ServerHelloReceived?.Invoke(new ElympicsServerHelloMessage { PrefabRegistryHash = prefabRegistryHash });
-
-            public void RaiseGameStart(ElympicsGameStartMessage message) => GameStartReceived?.Invoke(message);
-            public void RaiseStartDelay(ElympicsStartDelayMessage message) => StartDelayReceived?.Invoke(message);
-
-            public void SendReady(long? tick)
-            {
-                SendReadyCalls++;
-                LastReadyTick = tick;
-                if (!ThrowOnNextSendReady)
-                    return;
-                ThrowOnNextSendReady = false;
-                throw new InvalidOperationException("Simulated send failure.");
-            }
-
-            public void AddInputToSendBuffer(ElympicsInput input) { }
-            public void SendRpcMessageList(ElympicsRpcMessageList rpcMessageList, bool reliable) { }
-            public void SendBufferInput(long tick) { }
-            public void SetLastReceivedSnapshot(long tick) { }
-            public void Dispose() { }
-        }
-
-        /// <summary>Never finishes connecting, so the client started by <see cref="ElympicsClient.InitializeInternal"/> stays idle.</summary>
-        private class PendingMatchConnectClient : IMatchConnectClient
-        {
-#pragma warning disable CS0067 // The client only subscribes to these.
-            public event Action<TimeSynchronizationData> ConnectedWithSynchronizationData;
-            public event Action ConnectingFailed;
-            public event Action<Guid> AuthenticatedUserMatchWithUserId;
-            public event Action<string> AuthenticatedUserMatchFailedWithError;
-            public event Action AuthenticatedAsSpectator;
-            public event Action<string> AuthenticatedAsSpectatorWithError;
-            public event Action<string> MatchJoinedWithError;
-            public event Action<MatchInitialData> MatchJoinedWithMatchInitData;
-            public event Action<Guid> MatchEndedWithMatchId;
-            public event Action DisconnectedByServer;
-            public event Action DisconnectedByClient;
-#pragma warning restore CS0067
-
-            public UniTask ConnectAndJoinAsPlayerAsync(CancellationToken ct) => UniTask.Never(ct);
-            public UniTask ConnectAndJoinAsSpectatorAsync(CancellationToken ct) => UniTask.Never(ct);
-            public void Disconnect() { }
-            public void Dispose() { }
         }
     }
 }

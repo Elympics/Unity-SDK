@@ -75,7 +75,7 @@ Important, non-obvious knowledge about this package. Use this file as your memor
 - **Time scope:** If com.unity.webrtc fixes its Editor lifecycle, or Elympics stops depending on it, remove the define and this entry.
 
 ### WebGL size: unused components in a linked assembly keep their engine modules
-- **Rule:** keep optional components that use an engine module (2D physics, Animation, uGUI…) in their own assembly that runtime code of the always-linked assemblies never references, and give that assembly no load-time hooks (`[RuntimeInitializeOnLoadMethod]`, static self-registration, `[Preserve]`). Core code reaches them only through interfaces they implement (e.g. `IReplayPhysicsStep`). Don't enable vendored-library features that add components (UniTask's uGUI/physics triggers). Measure size changes with a fresh project's WebGL build, not the host.
+- **Rule:** keep optional components that use an engine module (2D physics, Animation, uGUI…) in their own assembly that runtime code of the always-linked assemblies never references, and give that assembly no load-time hooks (`[RuntimeInitializeOnLoadMethod]`, static self-registration, `[Preserve]`). Core code reaches them only through interfaces or base types they implement (e.g. `ElympicsPhysicsSimulatorBase<T>`). Don't enable vendored-library features that add components (UniTask's uGUI/physics triggers). Measure size changes with a fresh project's WebGL build, not the host.
 - **Reason:** IL2CPP stripping keeps MonoBehaviour-derived types of a linked assembly even when no scene uses them, and each keeps its engine module and the module's dependencies. The host project can't show a minimal game's size: its config pulls in the samples, which link uGUI.
 - **Example:** UniTask's triggers kept uGUI, UI Toolkit, TextCore, IMGUI, Tilemap and 2D physics in every Elympics WebGL build (a minimal game went from 29.8 to 20.2 MB raw when they were disabled). Moving the 2D and Animator synchronizers to `Elympics.Physics2D`/`Elympics.Animation` took it to 18.5 MB; a scene with the 2D synchronizer links `Elympics.Physics2D` and the 2D module again. An empty 6.3 project is 13.9 MB.
 - **Time scope:** If Unity's linker stops preserving unused MonoBehaviours, or CoreCLR players change stripping, re-measure and update.
@@ -282,9 +282,9 @@ Important, non-obvious knowledge about this package. Use this file as your memor
 - **Time scope:** If MPPM keeps virtual players running unfocused, or the SDK stops changing Run In Background, update this.
 
 ### CI: an il2cpp step that ends in "Killed" ran out of memory; retry the job
-- **Rule:** when a WebGL `build:sample` job fails in `IL2CPP_CodeGen` with `Killed` and `ExitCode 137`, retry the job before you look at the code.
-- **Reason:** exit code 137 is SIGKILL: the runner's out-of-memory killer stopped `il2cpp --convert-to-cpp`. It isn't a compile or conversion error, and the log shows no other error.
-- **Example:** `build:sample: [WebGL, webgl-3]` in pipeline 181796 (2026-12-03) failed this way after about 80 s of IL2CPP_CodeGen. A retry with no changes passed.
+- **Rule:** when a WebGL `build:sample` job fails in `IL2CPP_CodeGen` with `Killed` and `ExitCode 137`, it's the runner's memory, not the code. `unity_editor.sh` turns it into exit 75, which CI retries once; if the retry fails the same way too, retry it by hand before you look at the code.
+- **Reason:** exit code 137 is SIGKILL: the runner's out-of-memory killer stopped `il2cpp --convert-to-cpp`. It isn't a compile or conversion error, and the log shows no other error. Unity itself exits with 1 then, so before exit 75 no automatic retry caught it. Two il2cpp builds on one autoscaler instance at once are the usual cause (PlayPad's kept-lobby build waits for the plain WebGL build).
+- **Example:** `build:sample: [WebGL, webgl-3]` in pipeline 181796 (2026-12-03) failed this way after about 80 s of IL2CPP_CodeGen. A retry with no changes passed. Between 2026-11-14 and 2026-12-14 this happened 17 times (15 in PlayPad), always to a 6000.3 WebGL build sharing its instance with other Unity jobs.
 - **Time scope:** If the WebGL runners get more memory and this stops happening, remove this.
 
 ### A newer Unity Editor rewrites package sources

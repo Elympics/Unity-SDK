@@ -492,6 +492,7 @@ namespace Elympics.Tests
 
         [TestCase("https://replays.example/match.snapshots")]
         [TestCase("http://localhost:8080/match")]
+        [TestCase("blob:https://host.example/6f0d6a43-6d6b-4a6e-9a5b-0a6f7c1f6a10")]
         public void SnapshotReplayByUrlIsAcceptedEverywhere(string url) =>
             _ = Validate(new SnapshotReplayLaunchData(url), platform: WebGlPlayer);
 

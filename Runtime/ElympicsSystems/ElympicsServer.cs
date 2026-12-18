@@ -23,16 +23,18 @@ namespace Elympics
         public override ElympicsPlayer Player => _currentPlayer;
         public override bool IsServer => true;
         public override bool IsBot => _currentIsBot;
-        public override bool IsClient => HandlingClientsInServer || _isReplay;
+        public override bool IsClient => HandlingClientsInServer;
         public override long Tick => _serverElympicsUpdate.Tick;
 
-        public override bool IsReplay => _isReplay;
+        public override ReplayParams? Replay => _replayParams;
+        private ReplayParams? _replayParams;
 
         private bool HandlingClientsInServer { get; set; }
 
-        private bool _isReplay;
+        private ReplayResimulationLoop? _replayLoop;
 
         private bool _endGameRequested;
+        private MatchEndReason _endReason;
         private bool _gameEnded;
         private ResultMatchPlayerDatas? _matchResult;
         private GameEngineAdapter? _gameEngineAdapter;
@@ -75,19 +77,27 @@ namespace Elympics
             IServerPlayerHandler playerHandler,
             SnapshotAnalysisCollector snapshotAnalysisCollector,
             IServerElympicsUpdateLoop serverElympicsUpdate,
-            bool handlingClientsOverride = false,
-            long? replayGameStartTick = null)
+            bool handlingClientsOverride = false)
         {
             _serverPlayerHandler = playerHandler;
             _snapshotCollector = snapshotAnalysisCollector;
             _serverElympicsUpdate = serverElympicsUpdate;
-            _isReplay = _serverElympicsUpdate is SnapshotReplayElympicsUpdateLoop;
-            if (_isReplay)
-                _gameStartTick = replayGameStartTick;
+            _replayLoop = _serverElympicsUpdate as ReplayResimulationLoop;
+            if (_replayLoop != null)
+            {
+                _replayParams = new ReplayParams();
+                _gameStartTick = _replayLoop.GameStartTick;
+            }
             InitializeInternal(elympicsGameConfig, elympicsBehavioursManager);
             SwitchBehaviourToServer();
             HandlingClientsInServer = handlingClientsOverride;
             _gameEngineAdapter = gameEngineAdapter;
+            if (!IsReplay && snapshotAnalysisCollector is { IsRecording: true })
+            {
+                ReplayRecorder = snapshotAnalysisCollector;
+                if (_gameEngineAdapter != null)
+                    _gameEngineAdapter.ReplayRecorder = snapshotAnalysisCollector;
+            }
             SetupCallbacks();
         }
 
@@ -105,7 +115,7 @@ namespace Elympics
                 CreateScore(args.Data.Count);
                 HumanPlayers.UnionWith(args.Data.Where(data => !data.IsBot).Select(data => data.Player));
                 InitializedUtc = DateTime.UtcNow;
-                if (!_isReplay)
+                if (!IsReplay)
                     LogMatchData(args.Data);
                 _snapshotCollector?.Initialize(
                     Config,
@@ -124,21 +134,29 @@ namespace Elympics
 
         private void InitializeBotsAndClientInServer(InitialMatchPlayerDatasGuid data) => _serverPlayerHandler.InitializePlayersOnServer(data);
 
-        protected override bool ShouldDoElympicsUpdate() => Initialized;
+        protected override double MaxUpdateTimeWarningThreshold => IsReplay ? TickDuration : base.MaxUpdateTimeWarningThreshold;
+
+        protected override bool ShouldDoElympicsUpdate() => Initialized && (_replayLoop?.IsRunning ?? true);
+
+        private protected override bool ShouldContinueElympicsUpdates() => _replayLoop?.IsRunning ?? true;
+
+        /// <remarks>Callbacks wait for the first tick. Once the game has ended, the rest run every frame.</remarks>
+        protected override bool ShouldDispatchWhileIdle() => _gameEnded;
 
         internal override void ElympicsFixedUpdate()
         {
+            ReplayRecorder?.DrainReceivedPackets(Tick);
             using (ElympicsMarkers.Elympics_GatheringClientInputMarker.Auto())
                 _serverPlayerHandler.RetrieveInput(Tick);
 
-            if (!_isReplay)
+            if (!IsReplay)
             {
                 UpdateGameStart();
                 SendStartMessages();
             }
 
             var snapshot = _serverElympicsUpdate.GenerateSnapshot();
-            if (!_isReplay)
+            if (!IsReplay)
                 TerminateIfPlayersLeft();
             _currentSnapshot = ElympicsBehavioursManager.AddMetadataToSnapshot(snapshot);
         }
@@ -154,14 +172,20 @@ namespace Elympics
                 _snapshotCollector?.CaptureSnapshot(_previousSnapshot, _currentSnapshot);
             _previousSnapshot = _currentSnapshot;
 
-            SendQueuedRpcMessages();
-            _score?.SubmitIfEnabled(forceSend: _endGameRequested);
+            if (IsReplay)
+                DiscardQueuedRpcMessages();
+            else
+            {
+                SendQueuedRpcMessages();
+                _score?.SubmitIfEnabled(forceSend: _endGameRequested);
+            }
             _serverElympicsUpdate.FinalizeTick(_currentSnapshot);
             if (_endGameRequested)
             {
                 _endGameRequested = false;
                 _gameEnded = true;
                 SetDeInitialized();
+                _snapshotCollector?.RecordMatchEnd(_endReason);
                 _snapshotCollector?.Dispose();
                 _gameEngineAdapter?.EndGame(ResolveMatchResult(_matchResult));
             }
@@ -254,7 +278,7 @@ namespace Elympics
                 return;
             _logger.LogError($"Ending the match without a result, because no player connected within {Config.NoPlayerTimeoutSeconds} s "
                 + $"(see {nameof(ElympicsGameConfig)}.{nameof(ElympicsGameConfig.NoPlayerTimeoutSeconds)}).");
-            EndGame();
+            RequestEndGame(null, MatchEndReason.NoPlayerJoined);
         }
 
         private void EndGameIfReadyTimedOut(DateTime firstConnectedUtc)
@@ -268,7 +292,7 @@ namespace Elympics
                 : "";
             _logger.LogError($"Ending the match without a result, because not all players were ready within {Config.ReadyTimeoutSeconds} s from the first connection. "
                 + $"Not ready: {notReady}. Fix: call {nameof(IElympics)}.{nameof(MarkReady)}() on every player client from a player action.{localModeHint}");
-            EndGame();
+            RequestEndGame(null, MatchEndReason.ReadyTimeout);
         }
 
         private static bool HasElapsed(DateTime sinceUtc, float seconds) => (DateTime.UtcNow - sinceUtc).TotalSeconds >= seconds;
@@ -287,12 +311,12 @@ namespace Elympics
         /// A start scheduled later is after the current tick, so only RPCs sent after it are held, and only within a client's prediction lead.
         /// </remarks>
         internal override bool ShouldHoldPlayerRpc(ElympicsRpcMessage rpcMessage) =>
-            !IsLocalMode && rpcMessage.Sender >= 0 && !_gameStartTick.HasValue
+            !IsReplay && !IsLocalMode && rpcMessage.Sender >= 0 && !_gameStartTick.HasValue
             && rpcMessage.SentOnTick > Tick && rpcMessage.SentOnTick <= Tick + Config.PredictionHorizonTicks;
 
         internal override bool ShouldIgnorePlayerRpc(ElympicsRpcMessage rpcMessage)
         {
-            if (IsGameStartedAt(rpcMessage.SentOnTick))
+            if (IsReplay || IsGameStartedAt(rpcMessage.SentOnTick))
                 return false;
             if (IsSentFromMovedRequestedStart(rpcMessage))
             {
@@ -334,6 +358,18 @@ namespace Elympics
             return result;
         }
 
+        /// <summary>Sets how many recorded ticks run per tick duration of wall time.</summary>
+        internal void SetReplaySpeed(double speed) => ElympicsUpdateDuration = TickDuration / Math.Max(speed, 0.01);
+
+        /// <summary>Runs a recorded connection callback at the dispatch point of the next tick, as the live one did.</summary>
+        internal void QueueRecordedPlayerCallback(ReplayCallbackKind kind, ElympicsPlayer player)
+        {
+            if (kind == ReplayCallbackKind.PlayerConnected)
+                QueueTickCallback(() => ElympicsBehavioursManager.OnPlayerConnected(player));
+            else
+                QueueTickCallback(() => ElympicsBehavioursManager.OnPlayerDisconnected(player));
+        }
+
         private void OnPlayerReadyReceived(ElympicsPlayer player, long? tick) => Enqueue(() => AddReadyPlayer(player, tick));
 
         internal void AddReadyPlayer(ElympicsPlayer player, long? tick)
@@ -371,28 +407,42 @@ namespace Elympics
             return true;
         }
 
-        private void OnPlayerConnected(ElympicsPlayer player) => Enqueue(() =>
+        private void OnPlayerConnected(ElympicsPlayer player)
         {
-            // A rejoin from another client (e.g. a refreshed browser tab) can arrive without a disconnect.
-            _ = _playersGreeted.Remove(player);
-            ElympicsBehavioursManager.OnPlayerConnected(player);
-            if (!HumanPlayers.Contains(player))
-                return;
-            _ = ConnectedHumans.Add(player);
-            // A rejoin can replace a connection whose disconnect is never reported, so a new connection gets the start messages again.
-            _ = _gameStartSentTo.Remove(player);
-            _ = _startDelaySentTo.Remove(player);
-            FirstHumanConnectedUtc ??= DateTime.UtcNow;
-        });
+            QueueTickCallback(() =>
+            {
+                ReplayRecorder?.RecordDispatchedCallback(Tick, ReplayCallbackKind.PlayerConnected, (int)player);
+                ElympicsBehavioursManager.OnPlayerConnected(player);
+            });
+            Enqueue(() =>
+            {
+                // A rejoin from another client (e.g. a refreshed browser tab) can arrive without a disconnect.
+                _ = _playersGreeted.Remove(player);
+                if (!HumanPlayers.Contains(player))
+                    return;
+                _ = ConnectedHumans.Add(player);
+                // A rejoin can replace a connection whose disconnect is never reported, so a new connection gets the start messages again.
+                _ = _gameStartSentTo.Remove(player);
+                _ = _startDelaySentTo.Remove(player);
+                FirstHumanConnectedUtc ??= DateTime.UtcNow;
+            });
+        }
 
-        private void OnPlayerDisconnected(ElympicsPlayer player) => Enqueue(() =>
+        private void OnPlayerDisconnected(ElympicsPlayer player)
         {
-            ElympicsBehavioursManager.OnPlayerDisconnected(player);
-            _ = ConnectedHumans.Remove(player);
-            _ = _playersGreeted.Remove(player);
-            _ = _gameStartSentTo.Remove(player);
-            _ = _startDelaySentTo.Remove(player);
-        });
+            QueueTickCallback(() =>
+            {
+                ReplayRecorder?.RecordDispatchedCallback(Tick, ReplayCallbackKind.PlayerDisconnected, (int)player);
+                ElympicsBehavioursManager.OnPlayerDisconnected(player);
+            });
+            Enqueue(() =>
+            {
+                _ = ConnectedHumans.Remove(player);
+                _ = _playersGreeted.Remove(player);
+                _ = _gameStartSentTo.Remove(player);
+                _ = _startDelaySentTo.Remove(player);
+            });
+        }
 
         /// <summary>Ends the match once players have left (see <see cref="ElympicsGameConfig.TerminateWhenPlayersLeave"/>) and haven't rejoined in time.</summary>
         private void TerminateIfPlayersLeft()
@@ -425,7 +475,7 @@ namespace Elympics
                 return;
             _logger.LogWarning($"Ending the match, because {Config.TerminateWhenPlayersLeave} players left "
                 + $"(see {nameof(ElympicsGameConfig)}.{nameof(ElympicsGameConfig.TerminateWhenPlayersLeave)}).");
-            EndGame();
+            RequestEndGame(null, Config.RejoinTimeoutTicks > 0 ? MatchEndReason.RejoinTimeout : MatchEndReason.PlayersLeft);
         }
 
         private void CancelRejoinDeadline()
@@ -455,8 +505,11 @@ namespace Elympics
         private TimeSpan GetGameplayTime(int playerIndex, DateTime currentTime) =>
             currentTime - (GameStartUtc ?? throw new InvalidOperationException("The game has not started yet"));
 
-        private void SubmitIntermediateScore(int playerIndex, float score, string metadata, DateTime utcTime, TimeSpan gameplayTime) =>
-            _gameEngineAdapter?.SubmitIntermediateScore(score, ElympicsPlayer.FromIndex(playerIndex), metadata, utcTime, gameplayTime);
+        private void SubmitIntermediateScore(int playerIndex, float score, string metadata, DateTime utcTime, TimeSpan gameplayTime)
+        {
+            if (!IsReplay)
+                _gameEngineAdapter?.SubmitIntermediateScore(score, ElympicsPlayer.FromIndex(playerIndex), metadata, utcTime, gameplayTime);
+        }
 
         internal override void SendRpcMessageList(ElympicsRpcMessageList rpcMessageList, bool reliable) =>
             _gameEngineAdapter?.BroadcastDataToPlayers(rpcMessageList, reliable);
@@ -482,8 +535,15 @@ namespace Elympics
 
         #region IElympics
 
-        public override void EndGame(ResultMatchPlayerDatas? result = null)
+        public override void EndGame(ResultMatchPlayerDatas? result = null) => RequestEndGame(result, MatchEndReason.GameCode);
+
+        private void RequestEndGame(ResultMatchPlayerDatas? result, MatchEndReason reason)
         {
+            if (_replayLoop != null)
+            {
+                _replayLoop.RecordEndGameCall(Tick, reason);
+                return;
+            }
             if (_gameEnded)
             {
                 _logger.LogWarning("EndGame was called after the game had ended. Ignored.");
@@ -491,6 +551,7 @@ namespace Elympics
             }
             _endGameRequested = true;
             _matchResult = result;
+            _endReason = reason;
         }
 
         public override ElympicsScore Score => Initialized ? _score! : throw new InvalidOperationException("Not initialized");

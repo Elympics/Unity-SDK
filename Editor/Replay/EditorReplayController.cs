@@ -57,6 +57,7 @@ namespace Elympics.Editor.Replay
             });
 
             _autoSelectTickToggle = root.Q<Toggle>("auto-select-control");
+            root.Q<Button>("scroll-to-selected-button").clicked += _tickListDisplayer.ScrollToSelectedTick;
 
             // referring to play mode state
             EditorApplication.playModeStateChanged += AdjustControlsToPlayMode;
@@ -93,15 +94,15 @@ namespace Elympics.Editor.Replay
             }
         }
 
-        public void LoadReplay(IReplayManipulatorClient replayClient, ReplayData data)
+        public void LoadReplay(IReplayManipulatorClient replayClient, SnapshotReplayData replay)
         {
             _currentTick = -1;
-            _lastTick = data.Snapshots.Keys.Max();
-            _tickListDisplayer.SetSnapshots(data.Snapshots.Values, data.InitData.Players, 1000 * ElympicsConfig.LoadCurrentElympicsGameConfig().TickDuration);
-            _tickDataDisplayer.InitializeInputs(data.InitData.PlayerData.Select(player => player.IsBot).ToArray());
+            _lastTick = replay.Snapshots.Keys.Max();
+            _tickListDisplayer.SetSnapshots(replay.Snapshots.Values, replay, replay.InitData.Players, 1000 * ElympicsConfig.LoadCurrentElympicsGameConfig().TickDuration);
+            _tickDataDisplayer.InitializeInputs(replay.InitData.PlayerData.Select(player => player.IsBot).ToArray());
 
             _replayClient = replayClient;
-            _replayClient.JumpToTick(data.Snapshots.Keys.Min());
+            _replayClient.JumpToTick(replay.Snapshots.Keys.Min());
             _replayClient.SetIsPlaying(false);
         }
 
@@ -110,6 +111,7 @@ namespace Elympics.Editor.Replay
         {
             _replayClient = null;
             _currentTick = -1;
+            _tickDataDisplayer.ShowInstalledTick(-1);
         }
 
         public void SetCurrentTick(long tick)
@@ -118,6 +120,7 @@ namespace Elympics.Editor.Replay
                 return;
 
             _currentTick = tick;
+            _tickDataDisplayer.ShowInstalledTick(tick);
 
             if (AutoSelectTick)
                 _tickListDisplayer.SelectTick(tick);

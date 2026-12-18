@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Elympics.SnapshotAnalysis;
 using UnityEngine;
 
 namespace Elympics.Editor.Replay
@@ -11,7 +12,7 @@ namespace Elympics.Editor.Replay
         internal ElympicsSnapshotWithMetadata Snapshot { get; }
         internal InputInfo[] InputInfos { get; }
 
-        internal TickEntryData(ElympicsSnapshotWithMetadata snapshot, int numberOfPlayers)
+        internal TickEntryData(ElympicsSnapshotWithMetadata snapshot, SnapshotReplayData replay, int numberOfPlayers)
         {
             Snapshot = snapshot;
             ExecutionTime = (float)(snapshot.TickEndUtc - snapshot.TickStartUtc).TotalMilliseconds;
@@ -19,7 +20,7 @@ namespace Elympics.Editor.Replay
             InputInfos = new InputInfo[numberOfPlayers];
             for (var i = 0; i < InputInfos.Length; i++)
             {
-                InputInfos[i] = new InputInfo(snapshot, i);
+                InputInfos[i] = new InputInfo(snapshot.Tick, replay, i);
             }
         }
     }
@@ -27,17 +28,18 @@ namespace Elympics.Editor.Replay
     internal struct InputInfo
     {
         private static readonly string ReceivedInputInfo = "Received ({0}B)";
+        private static readonly string RepeatedInputInfo = "Repeated ({0}B)";
         private static readonly string MissingInputInfo = "Missing";
 
         internal string Message { get; }
         internal Color Color { get; }
 
-        internal InputInfo(ElympicsSnapshotWithMetadata snapshot, int i)
+        internal InputInfo(long tick, SnapshotReplayData replay, int player)
         {
-            if (snapshot.TickToPlayersInputData != null && snapshot.TickToPlayersInputData.TryGetValue(i, out var tickToPlayerInput) && tickToPlayerInput.Data.TryGetValue(snapshot.Tick, out var input))
+            if (replay.TryGetAppliedInput(tick, player, out var applied))
             {
-                Message = string.Format(ReceivedInputInfo, input.Data.Count);
-                Color = input.Data.Count > 0 ? EditorReplayUtils.PositiveColor : EditorReplayUtils.WarningColor;
+                Message = string.Format(applied.IsRepeated ? RepeatedInputInfo : ReceivedInputInfo, applied.Input.Data.Count);
+                Color = applied.Input.Data.Count > 0 && !applied.IsRepeated ? EditorReplayUtils.PositiveColor : EditorReplayUtils.WarningColor;
             }
             else
             {

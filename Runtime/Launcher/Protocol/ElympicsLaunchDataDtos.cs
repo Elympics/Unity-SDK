@@ -234,11 +234,13 @@ namespace Elympics
     internal class SnapshotReplayLaunchDataDto : ILaunchDataDto
     {
         public string path = "";
+        public string userId = "";
+        public int player = -1;
 
         public bool TryToLaunchData(out LaunchData? data, out ElympicsLaunchFailure? failure)
         {
             failure = null;
-            data = new SnapshotReplayLaunchData(path);
+            data = new SnapshotReplayLaunchData(path, LaunchDataFromParameters.ParseReplayUserId(userId), player < 0 ? null : player);
             return true;
         }
     }

@@ -1,4 +1,3 @@
-using Elympics.ElympicsSystems;
 using UnityEngine;
 
 namespace Elympics
@@ -8,7 +7,7 @@ namespace Elympics
     /// (the Physics object of the Elympics System) in scenes that use 2D physics.
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed class ElympicsUnityPhysics2DSimulator : ElympicsPhysicsSimulatorBase<ElympicsUnityPhysics2DSimulator>, IReplayPhysicsStep
+    public sealed class ElympicsUnityPhysics2DSimulator : ElympicsPhysicsSimulatorBase<ElympicsUnityPhysics2DSimulator>
     {
         private PhysicsScene2D _physicsScene;
         private SimulationMode2D? _previousSimulationMode;
@@ -26,12 +25,6 @@ namespace Elympics
         {
             if (_previousSimulationMode is { } previousMode)
                 Physics2D.simulationMode = previousMode;
-        }
-
-        void IReplayPhysicsStep.StepForReplay()
-        {
-            if (IsInitialized)
-                Simulate(float.Epsilon);
         }
     }
 }

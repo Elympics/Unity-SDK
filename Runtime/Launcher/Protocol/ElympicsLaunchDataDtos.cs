@@ -239,7 +239,6 @@ namespace Elympics
 
         public bool TryToLaunchData(out LaunchData? data, out ElympicsLaunchFailure? failure)
         {
-            data = null;
             failure = null;
             data = new SnapshotReplayLaunchData(path, LaunchDataFromParameters.ParseReplayUserId(userId), player < 0 ? null : player);
             return true;

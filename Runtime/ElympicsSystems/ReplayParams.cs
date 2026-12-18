@@ -23,7 +23,7 @@ namespace Elympics
         internal ReplayParams()
         { }
 
-        internal void RaiseSeeked(long tick) => ReplayController.RaiseSafely(() => Seeked?.Invoke(tick));
+        internal void RaiseSeeked(long tick) => ReplayController.RaiseSafely(Seeked, tick);
 
         internal void SetSpeed(double speed)
         {

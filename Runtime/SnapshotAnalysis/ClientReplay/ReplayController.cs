@@ -286,6 +286,20 @@ namespace Elympics.SnapshotAnalysis
             return end == _start ? 0 : (double)(tick - _start) / (end - _start);
         }
 
+        internal static void RaiseSafely<T>(Action<T>? handler, T arg)
+        {
+            if (handler == null)
+                return;
+            try
+            {
+                handler(arg);
+            }
+            catch (Exception e)
+            {
+                ElympicsLogger.LogException(e);
+            }
+        }
+
         internal static void RaiseSafely(Action raise)
         {
             try

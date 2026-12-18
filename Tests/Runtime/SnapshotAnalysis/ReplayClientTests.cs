@@ -279,33 +279,47 @@ namespace Elympics.Tests.SnapshotAnalysis
         }
 
         [UnityTest]
-        public IEnumerator SeekRaisesSeekedOnceWithTheDeliveredTick()
+        public IEnumerator SeekRaisesSeekedOnceWithTheDeliveredTickAfterTheStateIsInstalled()
         {
-            StartClient(CreateReplay());
+            StartClient(CreateReplay().CopyWithoutSnapshot(10));
             yield return WaitFor(() => _client.Tick >= 0);
             _client.ReplayControl.SetIsPlaying(false);
-            var raised = new List<long>();
-            _client.Replay.Seeked += raised.Add;
+            var raised = new List<(long Delivered, long ClientTick, int Sum)>();
+            _client.Replay.Seeked += delivered => raised.Add((delivered, _client.Tick, _counter.Sum.Value));
 
             _client.ReplayControl.JumpToTick(10);
             for (var i = 0; i < 5; i++)
                 yield return null;
 
-            Assert.That(raised, Is.EqualTo(new[] { _matchClient.InstalledTick }));
-            Assert.That(raised[0], Is.LessThanOrEqualTo(10));
+            Assert.That(raised, Is.EqualTo(new[] { (9L, 9L, CalculateExpectedSum(9)) }));
         }
 
-        [Test]
-        public void SeekBeforeTheReplayStartsRaisesNoSeeked()
+        [UnityTest]
+        public IEnumerator ThrowingSeekedHandlerIsLoggedAndTheSeekStillCompletes()
+        {
+            StartClient(CreateReplay());
+            yield return WaitFor(() => _client.Tick >= 0);
+            _client.Replay.Seeked += _ => throw new InvalidOperationException("seeked handler broke");
+            LogAssert.Expect(LogType.Exception, new Regex("seeked handler broke"));
+
+            Assert.DoesNotThrow(() => _client.ReplayControl.JumpToTick(10));
+
+            Assert.That(_matchClient.InstalledTick, Is.EqualTo(10));
+        }
+
+        [UnityTest]
+        public IEnumerator SeekBeforeTheReplayStartsRaisesNoSeeked()
         {
             StartClient(CreateReplay());
             var raised = new List<long>();
             _client.Replay.Seeked += raised.Add;
 
             _client.ReplayControl.JumpToTick(10);
-
             Assert.That(_matchClient.HasStarted, Is.False);
+            yield return WaitFor(() => _client.Tick >= 0);
+
             Assert.That(raised, Is.Empty);
+            Assert.That(_client.Tick, Is.GreaterThanOrEqualTo(10));
         }
 
         [UnityTest]
@@ -943,6 +957,23 @@ namespace Elympics.Tests.SnapshotAnalysis
             SentRpcs = sentRpcs,
             DispatchedCallbacks = data.DispatchedCallbacks,
             SentSnapshots = data.SentSnapshots,
+            End = data.End,
+            IsTruncated = data.IsTruncated,
+            AppliedInputsByTick = data.AppliedInputsByTick,
+        };
+
+        public static SnapshotReplayData CopyWithoutSnapshot(this SnapshotReplayData data, long tick) => new()
+        {
+            InitData = data.InitData,
+            Snapshots = data.Snapshots.Where(x => x.Key != tick).ToDictionary(x => x.Key, x => x.Value),
+            GameStartTick = data.GameStartTick,
+            AppliedInputs = data.AppliedInputs,
+            ReceivedInputPackets = data.ReceivedInputPackets,
+            ReceivedRpcPackets = data.ReceivedRpcPackets,
+            InvokedRpcs = data.InvokedRpcs,
+            SentRpcs = data.SentRpcs,
+            DispatchedCallbacks = data.DispatchedCallbacks,
+            SentSnapshots = data.SentSnapshots.Where(x => x.Tick != tick).ToArray(),
             End = data.End,
             IsTruncated = data.IsTruncated,
             AppliedInputsByTick = data.AppliedInputsByTick,
